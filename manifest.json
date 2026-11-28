@@ -6534,7 +6534,7 @@
       "checksum": "53df27d42eb6a49d77f034053cebc95c"
     },
     "app/app.R": {
-      "checksum": "f0ccca7f6bcfe33a6a6a4f988f49bb8a"
+      "checksum": "f25512a574743690cd0fbc768336c40b"
     },
     "app/db.R": {
       "checksum": "2cb27ff91759aa4bed839891b21a5742"
@@ -6558,7 +6558,7 @@
       "checksum": "f527238cdef4d450d51db0fdb4939f54"
     },
     "app/modules/oath.R": {
-      "checksum": "7389b9ab9c4e2d1bf1a68fd5333efe29"
+      "checksum": "77d7216e0a4f878ca6ee903f64a82380"
     },
     "app/modules/plan.R": {
       "checksum": "402f45795af11211653102720f06217d"
@@ -6576,7 +6576,7 @@
       "checksum": "673a5eb911ee40c2c73a496ac37eeae3"
     },
     "app/modules/scenarios.R": {
-      "checksum": "c804e03fcb9f15a53870131e51fd1b38"
+      "checksum": "ae9f457a36a0e5195eb8e808b5302899"
     },
     "app/modules/strength.R": {
       "checksum": "e5b286b88fe1e7442d2be8ad36516835"
@@ -6591,10 +6591,10 @@
       "checksum": "aa8ea6f9046c4b66b52483bdec70805c"
     },
     "app/www/oath.css": {
-      "checksum": "6da73a45c336f578069496340e35d8e7"
+      "checksum": "d4ad82ffc79b69f086ea10dd3e42338d"
     },
     "demo/demo.db": {
-      "checksum": "dd592fbd151f93a28adc425a84c81e1b"
+      "checksum": "66a6bd272b64e42be2c7e31537a0fd35"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
@@ -6621,7 +6621,7 @@
       "checksum": "48ba3b3151dc7d1291eeed4df35959ba"
     },
     "R/consistency.R": {
-      "checksum": "9315c62e51dd9e3b9911bbd3d640ec77"
+      "checksum": "32ea68d7ff9a8e93138d29aad2855e8f"
     },
     "R/e1rm.R": {
       "checksum": "6496689187f6ad2031c0e01ff349181b"
@@ -6668,6 +6668,9 @@
     "R/plot_forecast.R": {
       "checksum": "c6c9bfdd2c1f421f24b3cfa6bf8ec955"
     },
+    "R/plot_quests.R": {
+      "checksum": "827e32801c229696f93fcc4f33e5e42a"
+    },
     "R/plot_riding.R": {
       "checksum": "25d087cbb1f7c577d979ac605fab932a"
     },
@@ -6687,7 +6690,7 @@
       "checksum": "4c6f23422be4a18e72c0bf9bb33b77c3"
     },
     "R/quests.R": {
-      "checksum": "b72f846a8235e145a258900c614b79c7"
+      "checksum": "6f6ac21b9e8d180f5d29155e46d59eac"
     },
     "R/relics.R": {
       "checksum": "1f6b4c50989f37083ec36fba271bad3a"
@@ -6702,7 +6705,7 @@
       "checksum": "950be760ae9cfc6dfbe16031b668d9f2"
     },
     "R/scenarios.R": {
-      "checksum": "7b170b17ebc8e995a1ae6ee90de70887"
+      "checksum": "59783e7a67c7e7da22cd685793609fce"
     },
     "R/seed_climbs.R": {
       "checksum": "4ff85a583df5f9b782983e5220fc22e0"

@@ -209,3 +209,14 @@ test_that("the app starts and renders the Vitals plot", {
     expect_match(output$`analytics-footer`, "by chance")
   })
 })
+
+test_that("a verdict chip never fails the page, even for a verdict it doesn't know", {
+  env <- new.env()
+  source(testthat::test_path("..", "..", "R", "scenarios.R"), local = env)
+  with(env, library(shiny))
+  source(testthat::test_path("..", "..", "app", "modules", "scenarios.R"), local = env)
+  expect_match(as.character(env$verdict_chip("met")), "Met")
+  chip <- as.character(env$verdict_chip("something_new"))
+  expect_match(chip, "something_new")
+  expect_match(chip, "verdict-icon\">–<")
+})
