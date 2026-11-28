@@ -388,7 +388,8 @@ list(
     quest_tables,
     {
       data <- list(weight = weight_daily, strength = strength_sessions, rides = strava_rides,
-                   sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events)
+                   sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events,
+                   refreshed = landing_refreshed(macrofactor_file, strava_activity_files))
       write_quest_tables(quest_board(oath_config, as_of = pdd_as_of(), data = data), oath_config,
                          history = quest_history(oath_config, data, as_of = pdd_as_of()),
                          db_path = "db/health.db")

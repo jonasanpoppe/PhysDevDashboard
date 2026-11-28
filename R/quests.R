@@ -13,6 +13,7 @@ library(dplyr)
 #   sessions (date, kind)                sessions_daily: attendance only, never outcomes
 #   climbs   (date, climb, status, bike_id)  strava_climb_efforts: our own matching on streams
 #   events   (date, relic, note)         config/relic_events.csv: the Reliquary's manual log
+#   refreshed list(macrofactor, strava)  landing_refreshed(): each source's last refresh
 #
 # No "on track" verdict yet: that needs the scenarios of milestone 7. Each
 # card shows now against target, and how far along the way it is.
@@ -58,6 +59,32 @@ quest_scale <- function(v, ratio) {
 }
 quest_single_ratio <- function(quest) {
   if (identical(quest$metric, "e1rm_bar_kg")) as.numeric(quest$single_ratio %||% 1) else 1
+}
+
+# ── Freshness ────────────────────────────────────────────────────────────────
+
+# Where each metric's data comes from, and how that source is refreshed
+quest_data_sources <- c(weight_trend_kg = "macrofactor", e1rm_bar_kg = "macrofactor",
+                        ride_km_ytd = "strava", bjj_sessions_per_week = "strava", climb_clean = "strava")
+quest_source_labels <- c(macrofactor = "MacroFactor export", strava = "Strava fetch")
+
+# The day each source was last refreshed, from its newest raw file's name:
+# MacroFactor-<YYYYMMDDhhmmss>.* and <YYYY-MM-DD>T<hhmmss>Z_strava_activities.json
+landing_refreshed <- function(macrofactor_files = character(), strava_files = character()) {
+  newest <- function(x, pattern, fmt) {
+    d <- regmatches(basename(x), regexpr(pattern, basename(x), perl = TRUE))
+    if (length(d)) max(as.Date(d, fmt)) else as.Date(NA)
+  }
+  list(macrofactor = newest(macrofactor_files, "(?<=MacroFactor-)[0-9]{8}", "%Y%m%d"),
+       strava = newest(strava_files, "^[0-9]{4}-[0-9]{2}-[0-9]{2}", "%Y-%m-%d"))
+}
+# Provisional: the source behind a card hasn't been refreshed for more than
+# stale_after_days (oath.yml, 7 by default) on `today`, the day it is viewed.
+# NA when the quest has no source (manual stages) or the day is unknown.
+quest_stale <- function(refreshed_on, today = Sys.Date(), cfg = list()) {
+  days <- as.numeric(cfg$stale_after_days %||% 7)
+  age <- as.numeric(as.Date(today) - as.Date(refreshed_on))
+  ifelse(is.na(age), NA, age > days)
 }
 
 # ── Now ──────────────────────────────────────────────────────────────────────
@@ -329,7 +356,11 @@ quest_board <- function(cfg, data, as_of = Sys.Date()) {
       target_value = quest_value_num(q$target), met_at = as.numeric(q$met_at %||% NA_real_),
       exercise = q$exercise %||% NA_character_, metric = q$metric,
       # Event and step quests: how many stages (the card's pips)
-      n_stages = if (q$kind %in% c("event", "steps")) length(q$stages %||% list()) else NA_integer_
+      n_stages = if (q$kind %in% c("event", "steps")) length(q$stages %||% list()) else NA_integer_,
+      # Freshness: the source and the day it was last refreshed (quest_stale())
+      data_source = unname(quest_data_sources[q$metric]) %||% NA_character_,
+      refreshed_on = as.Date(if (is.na(quest_data_sources[q$metric])) NA else
+        data$refreshed[[quest_data_sources[[q$metric]]]] %||% NA)
     )
   })
   dplyr::bind_rows(rows)

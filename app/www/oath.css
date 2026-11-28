@@ -239,7 +239,16 @@
 .verdict-behind, .verdict-overdue { background: #F4DEDA; border-color: #9B2C2C; }
 .verdict-behind .verdict-icon, .verdict-overdue .verdict-icon { color: #8B2222; }
 .verdict-none { background: transparent; border-color: var(--oath-subtle); }
-.oath-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* Before the plan's start: nothing judged yet */
+.verdict-preparing { background: #E4E8F0; border-color: #4A5A78; }
+.verdict-preparing .verdict-icon { color: #3A4A68; }
+/* The data behind a card is old (a week without a refresh) */
+.verdict-stale { background: transparent; border-style: dashed; border-color: #9A7020; color: #7A5A10; }
+.oath-card-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.oath-main-now .verdict-stale { margin-left: 6px; color: var(--oath-on-purple); border-color: var(--oath-on-purple-muted); }
+.oath-card-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+.oath-card-top .oath-card-label { flex: 1 1 auto; }
+.oath-card-tags { margin-left: auto; }
 .oath-main-now .verdict { margin-left: 8px; }
 .scenario-table td { vertical-align: middle; }
 .scenario-table caption { caption-side: bottom; }

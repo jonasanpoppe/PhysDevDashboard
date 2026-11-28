@@ -54,10 +54,19 @@ oath_card_picture <- function(q, hist, w, year) {
   div(class = "oath-card-picture", spark, quest_spark_axis(w$from, w$to, key))
 }
 
+# Provisional: the card's source hasn't been refreshed for a while (quest_stale())
+oath_stale_tag <- function(q, cfg) {
+  if (!isTRUE(quest_stale(q$refreshed_on, Sys.Date(), cfg))) return(NULL)
+  span(class = "verdict verdict-stale",
+       title = sprintf("Last %s: %s. The numbers may be behind.",
+                       quest_source_labels[[q$data_source]], fmt_day(q$refreshed_on)),
+       span(class = "verdict-icon", "⧗"), "Provisional")
+}
+
 # A card; with a link, clicking it opens the page with its data. The
 # headline and the picture up front; the progress line, notes and source
 # folded under Details.
-oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA) {
+oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, cfg = list()) {
   accents <- physdev_palettes$oath$quest_accents   # corporate mode recolours them in oath.css
   accent <- accents[min(max(q$accent, 1L), length(accents))]
   linked <- !is.na(q$link_tab)
@@ -71,7 +80,8 @@ oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA) {
     title = if (linked) "Open the data behind this quest",
     div(class = "oath-card-top",
         div(class = "oath-card-label", if (plain) q$plain else q$label),
-        if (!is.null(q$verdict) && !is.na(q$verdict)) verdict_chip(q$verdict)),
+        div(class = "oath-card-tags", oath_stale_tag(q, cfg),
+            if (!is.null(q$verdict) && !is.na(q$verdict)) verdict_chip(q$verdict))),
     div(class = "oath-card-headline", if (plain) q$plain_headline else q$headline),
     div(class = "oath-card-by", q$by),
     # Without a picture, the share of the way as a bar (as before)
@@ -183,7 +193,8 @@ oath_server <- function(id) {
                     if (nrow(main)) div(class = "oath-main-now",
                         sprintf("%s now: %s. %s", if (plain) main$plain[1] else main$label[1],
                                 main$headline[1], main$progress[1]),
-                        if (!is.null(main$verdict) && !is.na(main$verdict[1])) verdict_chip(main$verdict[1])),
+                        if (!is.null(main$verdict) && !is.na(main$verdict[1])) verdict_chip(main$verdict[1]),
+                      oath_stale_tag(main[1, ], cfg)),
                     if (nrow(main) && !is.null(hist)) div(class = "oath-main-picture", oath_card_picture(main[1, ], hist, win, year)))),
             if (!is.null(relics) && nrow(relics)) oath_shelf(relics, session$ns, plain),
             if (!plain) div(class = "oath-footer",
@@ -196,7 +207,7 @@ oath_server <- function(id) {
                     h2(if (plain) pc$board_title %||% "Goals" else copy$board_title %||% "The Quest Board"),
                     div(class = "oath-note", sprintf("%s \u00B7 as of %s", copy$board_note %||% "now \u2192 target",
                                                      fmt_day(board$as_of[1])))),
-                div(class = "oath-board", lapply(seq_len(nrow(side)), \(i) oath_card(side[i, ], session$ns, plain, hist, win, year))),
+                div(class = "oath-board", lapply(seq_len(nrow(side)), \(i) oath_card(side[i, ], session$ns, plain, hist, win, year, cfg))),
                 div(class = "oath-strip-foot", span(),
                     oath_more(session$ns, "scenarios", "What if? \u2192"))),
             if (!is.null(rules)) div(class = "oath-section oath-rules-section",

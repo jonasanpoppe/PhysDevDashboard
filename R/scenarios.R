@@ -26,7 +26,8 @@ library(dplyr)
 
 
 scenario_verdict_labels <- c(on_track = "On track", at_risk = "At risk", behind = "Behind",
-                             done = "Done", due = "Due", overdue = "Overdue", none = "No projection")
+                             done = "Done", due = "Due", overdue = "Overdue", none = "No projection",
+                             preparing = "Preparing")
 
 # The assumptions: oath.yml `scenarios:` over the built-in defaults
 scenario_defaults <- function(cfg) {
@@ -278,6 +279,14 @@ quest_scenarios <- function(cfg, data, as_of = Sys.Date(), a = scenario_defaults
   dplyr::bind_rows(lapply(seq_along(cfg$quests), function(i) {
     q <- cfg$quests[[i]]
     sc <- quest_scenario(q, data, as_of, a, cfg)
+    # Before progress_start nothing is judged yet: every quest is preparing
+    # (the projection stays in the summary)
+    start <- as.Date(cfg$progress_start %||% NA)
+    if (!is.na(start) && as.Date(as_of) < start) {
+      sc$verdict <- "preparing"
+      sc$summary <- paste0(sprintf("Progress counts from %s.", fmt_day(start)),
+                           if (nzchar(sc$summary %||% "")) paste0(" ", sc$summary) else "")
+    }
     tibble::tibble(ord = i, id = q$id, label = q$label, plain = q$plain %||% q$label,
                    verdict = sc$verdict, verdict_label = unname(scenario_verdict_labels[sc$verdict]),
                    model = sc$model %||% NA_character_, summary = sc$summary,

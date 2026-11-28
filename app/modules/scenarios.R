@@ -7,7 +7,7 @@
 scenario_figure_metrics <- c("weight_trend_kg", "e1rm_bar_kg", "ride_km_ytd")
 
 scenario_icons <- c(on_track = "✓", at_risk = "!", behind = "✕", done = "✓", due = "○",
-                    overdue = "!", none = "–")
+                    overdue = "!", none = "–", preparing = "◷")
 
 # A verdict as a chip: icon plus words, never colour alone
 verdict_chip <- function(verdict, label = scenario_verdict_labels[[verdict]]) {

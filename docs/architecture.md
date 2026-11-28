@@ -161,6 +161,10 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   under Details. From 1400 px wide Home fits one screen: the poster (title,
   Today, main quest, relics) left, the board and the rules right, three
   cards a row (four from 1800 px), charts sized by the screen's height.
+  Before `progress_start` every verdict is Preparing (`quest_scenarios()`);
+  a card whose source (MacroFactor export, Strava fetch, dated by the newest
+  raw file: `landing_refreshed()`) is older than `stale_after_days` (7) on
+  the day it is viewed reads Provisional (`quest_stale()`).
   A link names a page (`link: {tab}` in `config/oath.yml`); `oath_follow()`
   opens its tab and pill through `app_pages`.
 - Tab and pill names exist in both looks (`look_label()`); the corporate

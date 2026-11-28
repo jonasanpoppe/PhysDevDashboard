@@ -204,4 +204,11 @@ test_that("the example config: a verdict per quest", {
   expect_equal(s$verdict_label[s$id == "hill"], "Due")
   expect_equal(scenario_defaults(cfg)$rate_kg_week, 0.4)
   expect_null(scenario_defaults(cfg)$km_week)                  # null in YAML: the even pace
+  # Before progress_start nothing is judged: every quest preparing, the
+  # projection kept in the summary
+  early <- quest_scenarios(cfg, d, as.Date(cfg$progress_start) - 1)
+  expect_true(all(early$verdict == "preparing"))
+  expect_true(all(early$verdict_label == "Preparing"))
+  expect_true(all(startsWith(early$summary, sprintf("Progress counts from %s.", fmt_day(as.Date(cfg$progress_start))))))
+  expect_false(any(quest_scenarios(cfg, d, cfg$progress_start)$verdict == "preparing"))
 })

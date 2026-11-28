@@ -204,3 +204,28 @@ test_that("history: the card's number week by week, ending on as_of", {
   # A year's running total: only the counted year (no drop on 1 January)
   expect_true(all(format(h$date[h$id == "km"], "%Y") == "2030"))
 })
+
+test_that("freshness: each source's last refresh from its newest raw file, stale after a week", {
+  r <- landing_refreshed(c("x/MacroFactor-20301110093000.xlsx", "x/MacroFactor-20301101120000.xlsx"),
+                         c("2030-11-05T101010Z_strava_activities.json", "2030-11-12T090000Z_strava_activities.json"))
+  expect_equal(r$macrofactor, as.Date("2030-11-10"))
+  expect_equal(r$strava, as.Date("2030-11-12"))
+  expect_true(is.na(landing_refreshed()$strava))
+  # More than seven days (or stale_after_days) since the refresh, on the day viewed
+  expect_false(quest_stale(as.Date("2030-11-10"), as.Date("2030-11-17")))
+  expect_true(quest_stale(as.Date("2030-11-10"), as.Date("2030-11-18")))
+  expect_false(quest_stale(as.Date("2030-11-10"), as.Date("2030-11-18"), list(stale_after_days = 14)))
+  expect_true(is.na(quest_stale(as.Date(NA), as.Date("2030-11-18"))))
+  # A build frozen in the future (the demo) is never stale
+  expect_false(quest_stale(as.Date("2030-07-15"), as.Date("2026-11-28")))
+  # The board carries each card's source and its refresh day; manual stages have none
+  d <- fake_quest_data()
+  d$refreshed <- r
+  cfg <- list(year = 2030, quests = list(
+    list(id = "w", kind = "decreasing", metric = "weight_trend_kg", target = 75),
+    list(id = "km", kind = "cumulative", metric = "ride_km_ytd", target = 2000),
+    list(id = "m", kind = "steps", metric = "milestones_done", stages = list(list(label = "a", done = "2030-01-02")))))
+  b <- quest_board(cfg, d, as.Date("2030-02-01"))
+  expect_equal(b$data_source, c("macrofactor", "strava", NA))
+  expect_equal(b$refreshed_on, as.Date(c("2030-11-10", "2030-11-12", NA)))
+})
