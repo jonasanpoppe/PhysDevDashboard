@@ -26,7 +26,9 @@ library(dplyr)
 
 
 scenario_verdict_labels <- c(on_track = "On track", at_risk = "At risk", behind = "Behind",
-                             done = "Done", due = "Due", overdue = "Overdue", none = "No projection")
+                             done = "Done", due = "Due", overdue = "Overdue", none = "No projection",
+                             preparing = "Preparing", awaiting = "Awaiting data", met = "Met",
+                             missed = "Missed")
 
 # The assumptions: oath.yml `scenarios:` over the built-in defaults
 scenario_defaults <- function(cfg) {
@@ -273,11 +275,62 @@ quest_scenario <- function(quest, data, as_of, a, cfg) {
   )
 }
 
+# A numeric quest's deadline: its own, or for a year's total the year's end
+quest_deadline <- function(quest, cfg) {
+  d <- quest$deadline %||% if (identical(quest$kind, "cumulative") && !is.null(cfg$year)) sprintf("%s-12-31", cfg$year)
+  as.Date(d %||% NA)
+}
+
+# Reached on the deadline? The card's own value on that day (quest_now())
+# against the target (a range by its low end; a rate by met_at; a hold
+# within its band). NA without a value then.
+quest_outcome <- function(quest, data, deadline, cfg) {
+  n <- quest_now(quest, data, deadline, cfg)
+  if (!identical(n$source, "live") || is.na(n$value)) return(NA)
+  t <- quest_value_num(quest$target)
+  switch(quest$kind,
+    increasing = , cumulative = n$value >= t,
+    decreasing = n$value <= t,
+    hold = n$value >= t - (quest$hold_band_kg %||% cfg$hold_band_kg %||% 2.5),
+    rate = n$value >= (quest$met_at %||% t),
+    NA)
+}
+
+# The status that overrides the projection, or NULL:
+#   preparing  before progress_start: nothing is judged yet
+#   met/missed a numeric quest after its deadline
+#   awaiting   a numeric quest with nothing logged yet (the card shows the baseline)
+quest_status <- function(quest, data, as_of, cfg) {
+  as_of <- as.Date(as_of)
+  start <- as.Date(cfg$progress_start %||% NA)
+  if (!is.na(start) && as_of < start) {
+    return(list(verdict = "preparing", note = sprintf("Progress counts from %s.", fmt_day(start))))
+  }
+  if (quest$kind %in% c("event", "steps")) return(NULL)
+  deadline <- quest_deadline(quest, cfg)
+  if (!is.na(deadline) && as_of > deadline) {
+    ok <- quest_outcome(quest, data, deadline, cfg)
+    if (!is.na(ok)) return(list(verdict = if (ok) "met" else "missed",
+                                note = sprintf("%s by the deadline, %s.", if (ok) "Reached" else "Not reached", fmt_day(deadline))))
+  }
+  if (!identical(quest_now(quest, data, as_of, cfg)$source, "live")) {
+    return(list(verdict = "awaiting", note = "Nothing logged yet: the card shows the plan's baseline."))
+  }
+  NULL
+}
+
 # One row per quest: the verdict and its summary, with the assumptions used
 quest_scenarios <- function(cfg, data, as_of = Sys.Date(), a = scenario_defaults(cfg)) {
   dplyr::bind_rows(lapply(seq_along(cfg$quests), function(i) {
     q <- cfg$quests[[i]]
     sc <- quest_scenario(q, data, as_of, a, cfg)
+    # A status overrides the projection's verdict (quest_status()); the
+    # projection stays in the summary
+    st <- quest_status(q, data, as_of, cfg)
+    if (!is.null(st)) {
+      sc$verdict <- st$verdict
+      sc$summary <- paste0(st$note, if (nzchar(sc$summary %||% "")) paste0(" ", sc$summary) else "")
+    }
     tibble::tibble(ord = i, id = q$id, label = q$label, plain = q$plain %||% q$label,
                    verdict = sc$verdict, verdict_label = unname(scenario_verdict_labels[sc$verdict]),
                    model = sc$model %||% NA_character_, summary = sc$summary,
