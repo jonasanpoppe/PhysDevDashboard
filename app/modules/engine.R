@@ -4,7 +4,8 @@
 # dropdown switches both (bslib navset_hidden).
 
 engine_views <- list(
-  Climbs  = c("Climb record" = "climbs", "Power by duration" = "power", "Benchmark" = "benchmark"),
+  # Power by duration first: the view Engine opens on
+  Climbs  = c("Power by duration" = "power", "Climb record" = "climbs", "Benchmark" = "benchmark"),
   Fitness = c("Watts at the same heart rate" = "fitness", "Training load" = "load"),
   Riding  = c("Distance and best rides" = "rides", "Plan: time in heart-rate bands" = "plan")
 )
@@ -20,7 +21,7 @@ engine_ui <- function(id) {
     sidebar = sidebar(
       open = sidebar_open,   # closed on phones: the figure first
       title = "Engine",
-      selectInput(ns("view"), "View", choices = engine_views),
+      selectInput(ns("view"), "View", choices = engine_views, selected = "power"),
       # Each view's own options, under the dropdown (same ids as its module)
       do.call(navset_hidden, c(list(id = ns("controls")), lapply(views, \(v) {
         nav_panel_hidden(v, if (!is.null(engine_controls[[v]])) engine_controls[[v]](ns(v)))
@@ -28,8 +29,8 @@ engine_ui <- function(id) {
     ),
     navset_hidden(
       id = ns("views"),
+      nav_panel_hidden("power", power_ui(ns("power"))),     # first: shown before the server answers
       nav_panel_hidden("climbs", climbs_ui(ns("climbs"))),
-      nav_panel_hidden("power", power_ui(ns("power"))),
       nav_panel_hidden("benchmark", benchmark_ui(ns("benchmark"))),
       nav_panel_hidden("fitness", fitness_ui(ns("fitness"), "fitness")),
       nav_panel_hidden("load", fitness_ui(ns("load"), "load")),
