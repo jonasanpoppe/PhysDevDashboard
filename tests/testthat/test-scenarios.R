@@ -212,3 +212,29 @@ test_that("the example config: a verdict per quest", {
   expect_true(all(startsWith(early$summary, sprintf("Progress counts from %s.", fmt_day(as.Date(cfg$progress_start))))))
   expect_false(any(quest_scenarios(cfg, d, cfg$progress_start)$verdict == "preparing"))
 })
+
+test_that("status: met or missed on the deadline, awaiting data, preparing first", {
+  days <- as.Date("2030-01-01") + 0:200
+  d <- list(weight = tibble::tibble(date = days, trend_kg = 82 - 0.05 * seq_along(days)),
+            sessions = tibble::tibble(date = as.Date(character()), kind = character()))
+  cfg <- list(year = 2030, progress_start = "2030-01-01")
+  w <- function(target) list(id = "w", kind = "decreasing", metric = "weight_trend_kg", target = target,
+                             deadline = "2030-05-01")
+  # Before the deadline: no status (the projection decides)
+  expect_null(quest_status(w(76), d, "2030-04-01", cfg))
+  # After it: the card's value on the deadline against the target
+  at_dl <- d$weight$trend_kg[d$weight$date == as.Date("2030-05-01")]
+  expect_equal(quest_status(w(at_dl + 0.5), d, "2030-06-01", cfg)$verdict, "met")
+  expect_equal(quest_status(w(at_dl - 0.5), d, "2030-06-01", cfg)$verdict, "missed")
+  # A year's total: the deadline is the year's end
+  expect_equal(quest_deadline(list(kind = "cumulative"), cfg), as.Date("2030-12-31"))
+  # Nothing logged yet: awaiting data (the card shows the baseline)
+  bjj <- list(id = "b", kind = "rate", metric = "bjj_sessions_per_week", target = 2)
+  expect_equal(quest_status(bjj, d, "2030-03-01", cfg)$verdict, "awaiting")
+  # Events and steps keep their own verdicts
+  expect_null(quest_status(list(kind = "steps", metric = "milestones_done"), d, "2030-03-01", cfg))
+  # Before progress_start: preparing, whatever else holds
+  expect_equal(quest_status(bjj, d, "2029-12-01", cfg)$verdict, "preparing")
+  # Every status has a label
+  expect_true(all(c("preparing", "awaiting", "met", "missed") %in% names(scenario_verdict_labels)))
+})

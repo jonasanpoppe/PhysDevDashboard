@@ -239,6 +239,12 @@
 .verdict-behind, .verdict-overdue { background: #F4DEDA; border-color: #9B2C2C; }
 .verdict-behind .verdict-icon, .verdict-overdue .verdict-icon { color: #8B2222; }
 .verdict-none { background: transparent; border-color: var(--oath-subtle); }
+/* After the deadline: met or missed; nothing logged yet: awaiting data */
+.verdict-met { background: #E3EFE3; border-color: #3F7A4A; }
+.verdict-met .verdict-icon { color: #2F6A3A; }
+.verdict-missed { background: #F4DEDA; border-color: #9B2C2C; }
+.verdict-missed .verdict-icon { color: #8B2222; }
+.verdict-awaiting { background: transparent; border-style: dashed; border-color: var(--oath-muted); }
 /* Before the plan's start: nothing judged yet */
 .verdict-preparing { background: #E4E8F0; border-color: #4A5A78; }
 .verdict-preparing .verdict-icon { color: #3A4A68; }

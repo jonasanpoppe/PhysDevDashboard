@@ -7,11 +7,16 @@
 scenario_figure_metrics <- c("weight_trend_kg", "e1rm_bar_kg", "ride_km_ytd")
 
 scenario_icons <- c(on_track = "✓", at_risk = "!", behind = "✕", done = "✓", due = "○",
-                    overdue = "!", none = "–", preparing = "◷")
+                    overdue = "!", none = "–", preparing = "◷", awaiting = "…", met = "✓", missed = "✕")
 
-# A verdict as a chip: icon plus words, never colour alone
-verdict_chip <- function(verdict, label = scenario_verdict_labels[[verdict]]) {
-  span(class = paste("verdict", paste0("verdict-", verdict)), span(class = "verdict-icon", scenario_icons[[verdict]]), label)
+# A verdict as a chip: icon plus words, never colour alone. A verdict this
+# code doesn't know (a database built by newer code) shows as its name
+# instead of failing the page.
+verdict_chip <- function(verdict, label = NULL) {
+  label <- label %||% unname(scenario_verdict_labels[verdict])
+  if (is.na(label)) label <- verdict
+  icon <- unname(scenario_icons[verdict])
+  span(class = paste("verdict", paste0("verdict-", verdict)), span(class = "verdict-icon", if (is.na(icon)) "–" else icon), label)
 }
 
 scenarios_ui <- function(id) {
