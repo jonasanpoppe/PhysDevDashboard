@@ -252,7 +252,8 @@ shows needs no code change.
 ## Checklist for every PR
 
 - No personal values in code, tests, docs or commit messages; fixtures are
-  synthetic.
+  synthetic. The pre-push leak guard checks what it can (`just hooks`, once
+  per clone; `docs/architecture.md`); values stay a review item.
 - No rendered outputs committed.
 - Every new source has a system-of-record decision, a day convention, a fixture
   and a data check.

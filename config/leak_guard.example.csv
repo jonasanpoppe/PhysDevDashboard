@@ -1,0 +1,5 @@
+kind,value,note
+identifier,Jane Example,your name as you write it (the Strava profile's name is found by itself)
+identifier,jane.example@mail.example,an old email address
+word,Hillbrake,a private word that lives only in private/ (config words are found by themselves)
+allow,granite,a false alarm: a config word that is fine in public

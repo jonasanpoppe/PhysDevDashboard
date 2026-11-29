@@ -6552,7 +6552,7 @@
       "checksum": "39e643fcd4d75d5707064499e208237f"
     },
     "app/modules/engine.R": {
-      "checksum": "ba3ac5a9a5bedb6264f1a46500ca810f"
+      "checksum": "71e4ea59c924cb76806257654d6dc695"
     },
     "app/modules/fitness.R": {
       "checksum": "f527238cdef4d450d51db0fdb4939f54"
@@ -6594,7 +6594,7 @@
       "checksum": "d4ad82ffc79b69f086ea10dd3e42338d"
     },
     "demo/demo.db": {
-      "checksum": "66a6bd272b64e42be2c7e31537a0fd35"
+      "checksum": "3a22a34a7b9d688534a0400aba1c407c"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
