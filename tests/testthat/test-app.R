@@ -121,7 +121,11 @@ test_that("the app starts and renders the Vitals plot", {
     session$setInputs(`engine-climbs-surface` = "asphalt")
     expect_match(as.character(output$`engine-climbs-table`$html), "No ascents with these filters")
 
-    # Power by duration: clean ascents only, filters by year and short efforts
+    # Power by duration before its year filter is drawn (a phone: the sidebar
+    # starts closed): every year, not a blank figure
+    session$setInputs(`engine-view` = "power", `engine-power-range` = TRUE, `engine-power-short` = TRUE)
+    expect_gt(nchar(output$`engine-power-plot`$src), 1000)
+    # Clean ascents only, filters by year and short efforts
     session$setInputs(`engine-view` = "power", `engine-power-years` = "2024",
                       `engine-power-range` = TRUE, `engine-power-short` = TRUE)
     expect_gt(nchar(output$`engine-power-plot`$src), 1000)

@@ -38,8 +38,12 @@ power_server <- function(id) {
       checkboxGroupInput(ns("years"), "Years", choices = years, selected = years, inline = TRUE)
     })
     shown <- reactive({
-      req(input$years)
-      e <- efforts[lubridate_year(efforts$date) %in% as.integer(input$years), ]
+      # Every year until the filter is drawn: it sits in the sidebar, which
+      # starts closed on phones, and Shiny draws nothing hidden (a req() here
+      # left the figure blank on a phone). Rides, climbs and strength fall
+      # back the same way.
+      picked <- input$years %||% years
+      e <- efforts[lubridate_year(efforts$date) %in% as.integer(picked), ]
       if (!isTRUE(input$short)) e <- e[!e$short, ]
       validate(need(nrow(e) > 0, "No clean ascents with these filters."))
       e
