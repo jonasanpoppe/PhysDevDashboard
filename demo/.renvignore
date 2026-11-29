@@ -1,0 +1,3 @@
+# renv: not project dependencies. write_manifest.R uses rsconnect, a deploy
+# tool that `just demo-manifest` installs into a temporary library on purpose.
+write_manifest.R
