@@ -1,0 +1,21 @@
+# The app as a systemd user service. `just service-install` copies it to
+# ~/.config/systemd/user with @REPO@ filled in. It restarts itself after a
+# crash and, with linger on, starts when WSL starts. Only this user's;
+# Tailscale serves 127.0.0.1:3838 to the tailnet, nothing else changes.
+# Logs: journalctl --user -u pdd-app. After a change to R/ or app/:
+# `just app-restart` (R code loads at start).
+[Unit]
+Description=PhysDevDashboard app on 127.0.0.1:3838
+
+[Service]
+WorkingDirectory=@REPO@
+# uv lives in ~/.local/bin, which systemd's own PATH leaves out
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env just app
+# A stop or restart ends `just` with SIGTERM (exit 143): a clean stop
+SuccessExitStatus=143
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

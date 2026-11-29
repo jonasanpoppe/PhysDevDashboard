@@ -47,6 +47,7 @@ Three rules hold the flow together:
 | Task runner | `just` | The entry point for everything; see below |
 | Backups | `restic` to an S3-compatible bucket | Encrypted snapshots of `data/`, `config/`, `private/`, `.env` |
 | Remote access | Tailscale (`tailscale serve`) | The app on the tailnet only; never `funnel` |
+| Running it | systemd user units (`tools/systemd/`) | The app as a service; the weekly routine on a timer (see "Running it") |
 | Leak guard | Python (standard library) in a git pre-push hook | `tools/check_leaks.py` checks every push for private data (see "Secrets and private data") |
 
 ## Commands
@@ -54,12 +55,39 @@ Three rules hold the flow together:
 `just --list` prints every recipe with what it does; the justfile is the one
 place they are defined. The everyday ones: `doctor` (tools, secrets, personal
 config and that the plan's config agrees with itself), `fetch`, `build`,
-`test`, `app`, `backup`.
+`test`, `app`, `backup`; with the app as a service, `app-restart`,
+`service-status` and `weekly`.
 
 ## Environment
 
 Everything lives inside WSL2's Linux filesystem, never under `/mnt/c`: file
 locks across the Windows/WSL boundary are unreliable and I/O is slow.
+
+## Running it
+
+The app and the weekly routine run as systemd user units of this user
+(`tools/systemd/`). `just service-install` puts them in place, once per
+machine; `just service-remove` takes them out again.
+
+- **`pdd-app.service`** runs `just app`. It restarts itself after a crash
+  and, with linger on (the install turns it on), starts when WSL starts.
+  Its log: `journalctl --user -u pdd-app`. R code loads at start, so after
+  a change to `R/` or `app/`: `just app-restart`. The CSS is read live, and
+  the data follows a rebuild by itself (see "The app").
+- **`pdd-weekly.timer`** starts `just weekly` on Sunday evening, or as soon
+  as WSL runs again after a missed Sunday: fetch, build, backup, a restore
+  test every 28 days, doctor; a log per run in `logs/` (gitignored). It
+  builds only on `main` with nothing uncommitted (a build from a work
+  branch could write tables the running app doesn't know), then restarts
+  the app, so the app runs the code that built the database. A failed step
+  (Garmin asking for a new login, say) doesn't stop the others; `just
+  service-status` shows how the last run ended.
+- **WSL has to keep running.** systemd services don't keep a WSL instance
+  alive: WSL stops it once its last terminal has been closed for
+  `instanceIdleTimeout` (`[general]` in `%UserProfile%\.wslconfig`,
+  default 15 s), and the services with it; `-1` turns that off. After a
+  Windows restart, WSL starts with the first terminal, or with a task at
+  logon.
 
 ## Repository layout
 
@@ -74,7 +102,9 @@ app/               app.R, db.R, modules/<view>.R
 config/            personal config (gitignored); *.example.* twins committed (see "Config")
 tests/testthat/    tests
 docs/              this file, sources.md
-tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it
+tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it;
+                   systemd/: the app as a service, the weekly routine's timer (see "Running it")
+logs/              the weekly routine's logs (gitignored)
 demo/              the public demo: synthetic data generator, demo.db (see "The demo")
 app.R              the demo's entry point (Posit Connect Cloud)
 private/           private specs and plans (gitignored)

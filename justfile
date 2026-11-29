@@ -1,5 +1,6 @@
 # Task runner for PhysDevDashboard. See ROADMAP.md.
-# Recipes: doctor, fetch, build, build-fixture, test, app, backup, hooks, leaks.
+# Recipes: doctor, fetch, build, build-fixture, test, app, backup, weekly, hooks,
+# leaks; the app as a service: service-install, service-status, app-restart.
 #
 # Backups: an encrypted restic repository in a Backblaze B2 bucket, reached
 # through B2's S3-compatible API (restic's recommended route for B2).
@@ -133,6 +134,55 @@ app-demo:
 app:
     Rscript -e 'shiny::runApp("app", port = 3838, launch.browser = FALSE)'
 
+# Restart the app service and wait until it answers (after a change to R/ or app/: R code loads at start)
+app-restart:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    systemctl --user restart pdd-app
+    for i in $(seq 90); do
+        curl -fs -o /dev/null http://127.0.0.1:3838/ && { echo "app up after ${i} s"; exit 0; }
+        sleep 1
+    done
+    echo "the app isn't answering after 90 s: journalctl --user -u pdd-app -n 30" >&2
+    exit 1
+
+# Install the app as a user service and the weekly routine's timer (tools/systemd/; once per machine, again after a unit changes)
+service-install:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! systemctl --user --quiet is-active pdd-app && ss -ltn | grep -q ':3838 '; then
+        echo "port 3838 is taken, by an app started by hand? Stop it first (its PID: ss -ltnp | grep 3838)" >&2
+        exit 1
+    fi
+    dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    mkdir -p "$dir"
+    for unit in tools/systemd/*.service tools/systemd/*.timer; do
+        sed "s|@REPO@|{{justfile_directory()}}|g" "$unit" > "$dir/$(basename "$unit")"
+    done
+    systemctl --user daemon-reload
+    systemctl --user enable pdd-app.service pdd-weekly.timer
+    systemctl --user restart pdd-app.service pdd-weekly.timer
+    # Linger: this user's services start when WSL starts and keep running with
+    # no terminal open. WSL itself must keep running: docs/architecture.md.
+    loginctl enable-linger "$USER"
+    just service-status
+
+# Whether the app service runs, when the weekly routine runs next, and how its last run ended
+service-status:
+    #!/usr/bin/env bash
+    systemctl --user --no-pager status pdd-app.service | head -n 3
+    systemctl --user --no-pager list-timers pdd-weekly.timer
+    log=$(ls -t logs/weekly-*.log 2>/dev/null | head -n 1)
+    if [[ -n "$log" ]]; then echo "--- $log, the end:"; tail -n 3 "$log"; else echo "no weekly run yet"; fi
+    echo "linger: $(loginctl show-user "$USER" -p Linger --value)"
+
+# Undo service-install: stop and remove the units, linger off
+service-remove:
+    -systemctl --user disable --now pdd-app.service pdd-weekly.timer
+    cd "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user" && rm -f pdd-app.service pdd-weekly.service pdd-weekly.timer
+    systemctl --user daemon-reload
+    loginctl disable-linger "$USER"
+
 # Run the R tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'
@@ -187,3 +237,42 @@ restore-test:
 # Verify repository structure and re-read a random 5% of stored data
 backup-check:
     restic check --read-data-subset=5%
+
+# The weekly routine (pdd-weekly.timer, Sunday evening): fetch, build, backup, a restore test every 28 days, doctor
+weekly:
+    #!/usr/bin/env bash
+    # A log per run in logs/ (gitignored). A failed step doesn't stop the
+    # others; the run fails if any did. It builds only on main with nothing
+    # uncommitted: a build from a work branch could write tables the running
+    # app doesn't know. After the build it restarts the app service, so the
+    # app runs the code that built the database.
+    set -uo pipefail
+    mkdir -p logs
+    routine() {
+        local failed=()
+        step() { echo "== $(date '+%F %T') $*"; "$@" || { failed+=("$*"); return 1; }; }
+        step just fetch-strava
+        step just fetch-garmin
+        local branch
+        branch=$(git rev-parse --abbrev-ref HEAD)
+        if [[ "$branch" != main || -n "$(git status --porcelain)" ]]; then
+            echo "== build skipped: the working tree is on $branch or has uncommitted files"
+            failed+=("build (skipped)")
+        elif step just build && systemctl --user --quiet is-active pdd-app; then
+            step systemctl --user restart pdd-app
+        fi
+        step just backup
+        local last
+        last=$(cat logs/restore-test.last 2>/dev/null || echo 1970-01-01)
+        if (( $(date +%s) - $(date -d "$last" +%s) >= 28 * 86400 )); then
+            step just restore-test && date +%F > logs/restore-test.last
+        fi
+        step just doctor
+        if (( ${#failed[@]} )); then
+            printf '== failed: %s\n' "${failed[@]}"
+            return 1
+        fi
+        echo "== $(date '+%F %T') done"
+    }
+    routine 2>&1 | tee -a "logs/weekly-$(date +%F).log"
+    exit "${PIPESTATUS[0]}"
