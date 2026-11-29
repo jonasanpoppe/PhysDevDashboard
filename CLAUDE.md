@@ -21,7 +21,9 @@ live in `pyproject.toml`. R uses `renv`.
   personal routes or results in code, tests, docs or commit messages. New
   personal config goes in `config/` with an invented `*.example.*` twin.
   Fixtures are synthetic. Content from `private/` never leaks into tracked
-  files.
+  files. The pre-push hook checks every push (`just hooks`); never skip it
+  with `--no-verify` unasked, and run `just leaks --worktree` before
+  proposing a commit.
 - **Raw files are the truth.** Never edit `data/landing/`; the database is
   rebuilt from it. Back up (`just backup`) before moving or deleting data.
 - **One writer.** Python writes files; R builds and reads the database.
