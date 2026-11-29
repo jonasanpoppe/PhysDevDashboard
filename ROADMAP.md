@@ -240,18 +240,20 @@ the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 
 ### 8. Remote access · in progress
 
-*Learn: private networking, services and timers, containers. PRs: none yet
+*Learn: private networking, services and timers, containers. PRs: #33
 (Tailscale is set up outside the repo).*
 
 - Tailscale for access from your phone; nothing exposed to the public
   internet. Done: the app is served to the tailnet only.
 - For v1.0, on this PC: the app as a systemd user service (it restarts by
   itself and starts with WSL), and the weekly update on a timer (fetch,
-  build, backup, doctor; a restore test once a month).
+  build, backup, doctor; a restore test every 28 days). WSL itself runs
+  while a terminal is open and starts with the first one after a restart:
+  nothing on the Windows side keeps it running.
 - After v1.0: a Dockerfile, and the app on an always-on machine at home.
 
-**Done when:** the app opens on your phone over Tailscale only, without being
-started by hand, and the weekly update runs by itself.
+**Done when:** whenever WSL runs, the app opens on your phone over Tailscale
+only, without being started by hand, and the weekly update runs by itself.
 
 ### 9. Finishing touches · in progress
 
