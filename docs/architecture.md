@@ -37,7 +37,7 @@ Three rules hold the flow together:
 
 | Layer | Tool | Role here |
 |---|---|---|
-| Fetching | Python 3.11 via `uv` (`httpx`, `garminconnect`) | `python/fetch_*.py` write JSON to `data/landing/`. Dependencies in `pyproject.toml`, locked in `uv.lock` |
+| Fetching | Python 3.12 via `uv` (`httpx`, `garminconnect`) | `python/fetch_*.py` write JSON to `data/landing/`. Dependencies in `pyproject.toml`, locked in `uv.lock`; the interpreter is uv's own (`.python-version`), never an active conda environment's |
 | Pipeline | R 4.6 + `targets` | `_targets.R` lists every step; only changed inputs are rebuilt |
 | R packages | `renv` | Versions locked in `renv.lock`; `renv::snapshot()` after adding a package |
 | Database | DuckDB (R package `duckdb`) | One file, `db/health.db`. R's duckdb version decides the file format; every other reader must be the same version or newer |

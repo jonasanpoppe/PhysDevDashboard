@@ -2,12 +2,16 @@
 name = "physdevdashboard"
 version = "0.1.0"
 description = "Fetchers for the PhysDevDashboard data pipeline (Garmin, Strava)"
-requires-python = ">=3.10"
+requires-python = ">=3.12"
 dependencies = [
-    "garminconnect>=0.3.2",
+    "garminconnect>=0.3.5",  # 0.3.5 keeps the token store owner-only (CVE-2026-54447)
     "httpx>=0.27",
     "python-dotenv>=1.0",
 ]
 
 [tool.uv]
 package = false
+# uv's own Python (.python-version), never an active conda environment's:
+# that one would win otherwise, and the environment then hangs on another
+# project's interpreter
+python-preference = "only-managed"
