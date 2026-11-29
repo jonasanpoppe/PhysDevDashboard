@@ -1,0 +1,23 @@
+# Version updates: one grouped pull request a month per ecosystem.
+# Security alerts are on in the repository's settings. renv (R) isn't
+# supported by Dependabot.
+#
+# CI tests a bump on synthetic data only: it never calls Strava or Garmin.
+# Before merging a Python (uv) bump, run `just fetch` once on it.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
