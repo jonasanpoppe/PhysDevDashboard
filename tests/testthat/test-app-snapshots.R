@@ -129,3 +129,13 @@ test_that("the URL keeps the page: a reload opens where you were", {
   expect_equal(b$get_value(input = "main"), "body")
   expect_equal(b$get_value(input = "body_page"), "strength")
 })
+
+test_that("Engine opens on Power by duration, its options in the sidebar", {
+  skip_if_no_chrome()
+  app <- local_app("engine")
+  app$set_inputs(main = "engine", wait_ = FALSE)
+  app$wait_for_js("$('#engine-power-plot').is(':visible')", timeout = 20 * 1000)
+  expect_equal(app$get_value(input = "engine-view"), "power")
+  expect_true(app$get_js("$('#engine-power-range').is(':visible')"))
+  expect_false(app$get_js("$('#engine-climbs-table').is(':visible')"))
+})
