@@ -15,8 +15,8 @@ library(dplyr)
 #   events   (date, relic, note)         config/relic_events.csv: the Reliquary's manual log
 #   refreshed list(macrofactor, strava)  landing_refreshed(): each source's last refresh
 #
-# No "on track" verdict yet: that needs the scenarios of milestone 7. Each
-# card shows now against target, and how far along the way it is.
+# Each card shows now against target, and how far along the way it is. Its
+# verdict ("on track" and the statuses) comes from the scenarios: R/scenarios.R.
 
 
 quest_metric_units <- c(weight_trend_kg = "kg", e1rm_bar_kg = "kg", ride_km_ytd = "km",
