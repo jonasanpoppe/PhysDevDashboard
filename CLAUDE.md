@@ -48,6 +48,7 @@ live in `pyproject.toml`. R uses `renv`.
 ## Working agreements
 
 - Vertical slices: build only what a view needs.
-- One branch and one PR per milestone. Propose commits; commit only when
-  asked, never push unasked.
+- A milestone takes as many PRs as it needs; each PR names the milestone it
+  fits and goes on that milestone's PR line in ROADMAP.md. Propose commits;
+  commit only when asked, never push unasked.
 - Explain non-obvious choices; the owner reviews every change.

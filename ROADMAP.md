@@ -89,9 +89,10 @@ histograms (in R, incremental). The analysis stays in `targets`.
 
 ## Milestones
 
-Each milestone: one branch, one PR, and a short note on what you learned.
-Each heading carries the milestone's state; the line under it, the PRs that
-built it.
+A milestone takes as many branches and PRs as it needs. Each heading carries
+the milestone's state, and the line under it lists the PRs that built it, so
+every PR can be traced to the milestone it fits. Each PR has a short note on
+what you learned.
 
 **v1.0** is every milestone done by its own "done when", the app dependable
 on a phone, and the release: a README for the public repo (what it is, the
@@ -292,6 +293,8 @@ each other, with device eras kept apart.
 
 ## Checklist for every PR
 
+- Names the milestone it fits, if any, in its description, and adds its
+  number to that milestone's PR line above (a commit once the PR is open).
 - No personal values in code, tests, docs or commit messages; fixtures are
   synthetic. The pre-push leak guard checks what it can (`just hooks`, once
   per clone; `docs/architecture.md`); values stay a review item.
