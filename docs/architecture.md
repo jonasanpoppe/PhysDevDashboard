@@ -37,7 +37,7 @@ Three rules hold the flow together:
 
 | Layer | Tool | Role here |
 |---|---|---|
-| Fetching | Python 3.11 via `uv` (`httpx`, `garminconnect`) | `python/fetch_*.py` write JSON to `data/landing/`. Dependencies in `pyproject.toml`, locked in `uv.lock` |
+| Fetching | Python 3.12 via `uv` (`httpx`, `garminconnect`) | `python/fetch_*.py` write JSON to `data/landing/`. Dependencies in `pyproject.toml`, locked in `uv.lock`; the interpreter is uv's own (`.python-version`), never an active conda environment's |
 | Pipeline | R 4.6 + `targets` | `_targets.R` lists every step; only changed inputs are rebuilt |
 | R packages | `renv` | Versions locked in `renv.lock`; `renv::snapshot()` after adding a package |
 | Database | DuckDB (R package `duckdb`) | One file, `db/health.db`. R's duckdb version decides the file format; every other reader must be the same version or newer |
@@ -47,6 +47,7 @@ Three rules hold the flow together:
 | Task runner | `just` | The entry point for everything; see below |
 | Backups | `restic` to an S3-compatible bucket | Encrypted snapshots of `data/`, `config/`, `private/`, `.env` |
 | Remote access | Tailscale (`tailscale serve`) | The app on the tailnet only; never `funnel` |
+| Leak guard | Python (standard library) in a git pre-push hook | `tools/check_leaks.py` checks every push for private data (see "Secrets and private data") |
 
 ## Commands
 
@@ -73,6 +74,7 @@ app/               app.R, db.R, modules/<view>.R
 config/            personal config (gitignored); *.example.* twins committed (see "Config")
 tests/testthat/    tests
 docs/              this file, sources.md
+tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it
 demo/              the public demo: synthetic data generator, demo.db (see "The demo")
 app.R              the demo's entry point (Posit Connect Cloud)
 private/           private specs and plans (gitignored)
@@ -191,6 +193,8 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
 - Golden tests on real data (`test-golden-*.R`, expected values in
   `private/`) run locally only and skip elsewhere, as does the check that the
   real database's tabs agree.
+- The leak guard runs on a throwaway git repository with invented private
+  files (`test-leak-guard.R`), with HOME pointed at an empty folder.
 - `shinytest2` drives the app in a headless Chrome (`test-app-snapshots.R`):
   snapshots of the rendered pages in both looks (`tests/testthat/_snaps/`)
   and what only a browser runs. A changed page fails with a diff; accept it
@@ -236,10 +240,24 @@ into text instead of named.
 ## Secrets and private data
 
 - `.env` (chmod 600) holds API and backup credentials; tokens live in the
-  home directory (`~/.strava`, `~/.garminconnect`).
+  home directory (`~/.strava`, `~/.garminconnect`: folders 700, files 600,
+  set by the fetchers and checked by `just doctor`).
 - `config/` and `private/` are gitignored; each config file has a committed
   `*.example.*` twin with invented values.
 - No personal values in code, tests, docs or commit messages.
+- **The leak guard** (`tools/check_leaks.py`, run by the pre-push hook in
+  `tools/hooks/`; `just hooks` turns it on, once per clone) stops a push
+  that carries a secret, a personal identifier, a word of the real config
+  files, a place near the real climbs, a real Strava id or a file
+  `.gitignore` keeps out; on `demo`, it also reads the text inside
+  `demo/demo.db` (`tools/dump_db_text.R`). The full list, and how
+  `config/leak_guard.csv` adds names and allows false alarms, is at the top
+  of the script. It reads the private files, so it runs here, never in CI;
+  `just leaks --worktree` checks uncommitted changes. Values (targets,
+  results) are numbers like any other: those stay a review item.
+- On GitHub: secret scanning and push protection (provider tokens), Dependabot
+  alerts, and version updates for the actions and the Python packages
+  (`.github/dependabot.yml`).
 
 ## Adding things
 

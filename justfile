@@ -1,5 +1,5 @@
 # Task runner for PhysDevDashboard. See ROADMAP.md.
-# Recipes: doctor, fetch, build, build-fixture, test, app, backup.
+# Recipes: doctor, fetch, build, build-fixture, test, app, backup, hooks, leaks.
 #
 # Backups: an encrypted restic repository in a Backblaze B2 bucket, reached
 # through B2's S3-compatible API (restic's recommended route for B2).
@@ -67,8 +67,20 @@ doctor:
     fi
     [[ -f ~/.strava/tokens.json ]] && ok "Strava tokens" \
         || warn "no Strava tokens: uv run python/fetch_strava_api.py auth"
-    [[ -d ~/.garminconnect ]] && ok "Garmin tokens" \
+    [[ -f ~/.garminconnect/garmin_tokens.json ]] && ok "Garmin tokens" \
         || warn "no Garmin tokens: the first fetch will ask for a login"
+    # Tokens grant account access: readable by this user only
+    for d in ~/.strava ~/.garminconnect; do
+        [[ -d "$d" && "$(stat -c %a "$d")" != 700 ]] && bad "$d should be chmod 700"
+    done
+    for f in ~/.strava/tokens.json ~/.garminconnect/garmin_tokens.json; do
+        [[ -f "$f" && "$(stat -c %a "$f")" != 600 ]] && bad "$f should be chmod 600"
+    done
+    if [[ "$(git config --get core.hooksPath)" == tools/hooks ]]; then
+        ok "pre-push leak guard (just leaks --summary says what it looks for)"
+    else
+        warn "the pre-push leak guard is off: just hooks"
+    fi
     echo "Personal config"
     for ex in config/*.example.*; do
         real="${ex/.example/}"
@@ -124,6 +136,15 @@ app:
 # Run the R tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'
+
+# Turn on the pre-push leak guard (tools/hooks), once per clone
+hooks:
+    git config core.hooksPath tools/hooks
+    @echo "pre-push leak guard on: tools/check_leaks.py checks every push"
+
+# Look for private data by hand: commits not on origin yet, or --worktree, --text <file>, a range, --demo <rev>, --summary
+leaks *args:
+    uv run --quiet --no-project tools/check_leaks.py {{ args }}
 
 # Create the restic repository (run once)
 backup-init:

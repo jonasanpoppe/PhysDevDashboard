@@ -43,8 +43,22 @@ def call(fn, *args):
             time.sleep(wait)
 
 
+def lock_token_dir() -> None:
+    """Tokens grant account access: keep the folder and its files private to this user.
+
+    Runs on every login, not only when the folder is made: mkdir's mode applies
+    to a new folder only, and the library rewrites the token file on refresh.
+    """
+    TOKEN_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    TOKEN_DIR.chmod(0o700)
+    for f in TOKEN_DIR.iterdir():
+        if f.is_file():
+            f.chmod(0o600)
+
+
 def authenticate() -> Garmin:
     """Authenticate with Garmin Connect, reusing saved tokens when possible."""
+    lock_token_dir()
     tokenstore = str(TOKEN_DIR)
     try:
         garmin = Garmin()
@@ -63,10 +77,8 @@ def authenticate() -> Garmin:
     )
     garmin.login()
 
-    # Tokens grant account access: keep them private to this user
-    TOKEN_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     garmin.client.dump(tokenstore)
-    (TOKEN_DIR / "garmin_tokens.json").chmod(0o600)
+    lock_token_dir()
     print(f"✓ Logged in and tokens saved to {TOKEN_DIR}")
     return garmin
 

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Leak guard: checks every commit being pushed before it leaves this machine
+# (tools/check_leaks.py says what it looks for). Installed by `just hooks`
+# (git config core.hooksPath tools/hooks), once per clone.
+#
+# A false alarm: add an `allow` row to config/leak_guard.csv.
+# To push anyway, after checking by hand: git push --no-verify
+set -euo pipefail
+if ! command -v uv >/dev/null 2>&1; then
+    echo "leak guard: uv not found, so nothing was checked. Install uv, or check by hand and push with --no-verify." >&2
+    exit 1
+fi
+# --no-project: the guard needs only Python's standard library, not the fetchers' packages
+exec uv run --quiet --no-project tools/check_leaks.py --pre-push "$@"
