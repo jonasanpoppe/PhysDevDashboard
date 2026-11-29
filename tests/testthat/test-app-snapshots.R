@@ -14,8 +14,9 @@ skip_if_no_chrome <- function() {
   testthat::skip_if(is.null(chrome) || !nzchar(chrome), "no Chrome found")
 }
 
-# name: the snapshot files' prefix, one per test (shinytest2 numbers from 001)
-local_app <- function(name = "app", env = parent.frame()) {
+# name: the snapshot files' prefix, one per test (shinytest2 numbers from 001);
+# width and height: the window (412 x 915 is a phone: sidebars start closed)
+local_app <- function(name = "app", env = parent.frame(), width = 1400, height = 1000) {
   dir <- withr::local_tempdir(.local_envir = env)
   fake <- write_fake_app_db(dir)
   dir.create(file.path(dir, "relics"))   # an art folder without cards: the note asks for one
@@ -24,7 +25,7 @@ local_app <- function(name = "app", env = parent.frame()) {
                       .local_envir = env)
   app <- shinytest2::AppDriver$new(
     testthat::test_path("..", "..", "app"), name = name, variant = NULL,
-    load_timeout = 60 * 1000, timeout = 20 * 1000, height = 1000, width = 1400
+    load_timeout = 60 * 1000, timeout = 20 * 1000, height = height, width = width
   )
   withr::defer(app$stop(), envir = env)
   app
@@ -138,4 +139,13 @@ test_that("Engine opens on Power by duration, its options in the sidebar", {
   expect_equal(app$get_value(input = "engine-view"), "power")
   expect_true(app$get_js("$('#engine-power-range').is(':visible')"))
   expect_false(app$get_js("$('#engine-climbs-table').is(':visible')"))
+})
+
+test_that("on a phone, Engine draws its figure while the sidebar is closed", {
+  skip_if_no_chrome()
+  app <- local_app("engine-phone", width = 412, height = 915)
+  app$set_inputs(main = "engine", wait_ = FALSE)
+  app$wait_for_js("$('#engine-power-plot img').length > 0", timeout = 20 * 1000)
+  # The year filter isn't drawn (the sidebar is closed): the figure didn't wait for it
+  expect_false(app$get_js("$('#engine-power-year_filter input').length > 0"))
 })
