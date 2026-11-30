@@ -62,6 +62,8 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
     weight_trend = \(pal) plot_weight_trend(daily, goal, pal = pal),
     weight_weeks = \(pal) plot_weight_weeks(weekly, pal = pal),
     weight_intake = \(pal) plot_weight_intake(weekly, "protein_g", goal_value = 140, pal = pal),
+    weight_steps_not_worn = \(pal) plot_weight_intake(dplyr::mutate(weekly, steps = 8000, not_worn_days = 1L,
+                                                                     steps_all = 7000), "steps", pal = pal),
     weight_intake_underreported = \(pal) plot_weight_intake(dplyr::mutate(weekly, underreported_days = 1L,
                                                                            kcal_all = kcal - 300), "kcal", pal = pal),
     vitals = \(pal) plot_vitals(vitals, pal = pal),

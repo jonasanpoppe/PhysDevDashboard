@@ -89,7 +89,10 @@ build_sessions <- function(activities, workout_sets, sessions_cfg) {
 # device switch: the eras are never pooled), sessions counted. Weeks before
 # the plan (`context_weeks` of them) are kept as context, without a goal.
 # `complete` = the week has ended in the data.
-build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, context_weeks = 8) {
+# Weekly steps leave out the days the device wasn't worn (device_not_worn(),
+# R/data_flags.R; accepted ones count), with the average with them beside.
+build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, context_weeks = 8,
+                                checks = data_check_defaults, reviewed = NULL) {
   start <- as.Date(goal$start_date)
   week_of <- function(d) d - (as.integer(format(d, "%u")) - 1L)
   last <- max(daily$date)
@@ -114,10 +117,20 @@ build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, cont
     mutate(goal_change = if_else(last_day >= start,
                                  pace_at(last_day) - pace_at(pmax(week - 1, start)),
                                  NA_real_))
-  steps_week <- if (is.null(device_steps) || nrow(device_steps) == 0) tibble(week = as.Date(character()), steps = numeric()) else
+  accepted <- if (is.null(reviewed)) reviewed_none() else filter(reviewed, variable == "steps")
+  steps_week <- if (is.null(device_steps) || nrow(device_steps) == 0) {
+    tibble(week = as.Date(character()), steps = numeric(), steps_all = numeric(), not_worn_days = integer())
+  } else {
     device_steps %>%
-      mutate(week = week_of(as.Date(date))) %>%
-      summarise(.by = week, steps = if (n_distinct(era) > 1) NA_real_ else mean(steps))
+      mutate(date = as.Date(date), week = week_of(date),
+             not_worn = device_not_worn("steps", steps, checks) &
+               !paste(date, era) %in% paste(accepted$date, accepted$era)) %>%
+      # steps_all first: summarise() would otherwise read the new `steps`
+      summarise(.by = week,
+                steps_all = if (n_distinct(era) > 1) NA_real_ else mean(steps),
+                steps = if (n_distinct(era) > 1) NA_real_ else mean(steps[!not_worn]),
+                not_worn_days = sum(not_worn))
+  }
   per_week <- sessions %>%
     mutate(week = week_of(date)) %>%
     count(week, kind) %>%
@@ -131,9 +144,11 @@ build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, cont
            complete = last_day == week + 6 | week + 6 < last,
            in_plan = !is.na(goal_change),
            met = if_else(in_plan, trend_change <= goal_change + 1e-9, NA)) %>%
-    mutate(across(c(kcal, protein_g, kcal_all, protein_g_all), \(x) if_else(is.nan(x), NA_real_, x))) %>%
+    mutate(across(c(kcal, protein_g, kcal_all, protein_g_all, steps, steps_all), \(x) if_else(is.nan(x), NA_real_, x)),
+           not_worn_days = coalesce(as.integer(not_worn_days), 0L)) %>%
     select(week, trend_end, trend_change, goal_change, in_plan, met, complete,
-           kcal, protein_g, kcal_all, protein_g_all, underreported_days, steps, bjj, lifting)
+           kcal, protein_g, kcal_all, protein_g_all, underreported_days, steps, steps_all, not_worn_days,
+           bjj, lifting)
 }
 
 # The trend's weekly change over the last `weeks` up to its last day (a

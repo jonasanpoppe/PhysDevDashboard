@@ -295,7 +295,10 @@ under a share of the typical intake around it is flagged as underreported
 (0 kcal: nothing logged); the Weight page leaves those days out of its
 averages and shows what they would be with them, unless a day is accepted
 as real. The two pages use the one function, and `R/consistency.R` checks
-they count the same days. Steps and sleep get rules of their own.
+they count the same days. Steps and sleep have a floor each
+(`device_not_worn()`): a day under it says the device was off, not that you
+sat still; the Weight page's weekly steps leave those days out, with their
+effect shown, and `R/consistency.R` checks the count.
 
 `just doctor` and the start of `just build` stop when a number is written in
 both files and differs, a reference leads nowhere, or a plan number is typed

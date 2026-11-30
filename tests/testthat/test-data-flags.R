@@ -45,7 +45,9 @@ test_that("the scored series carries the band a flag lies outside", {
   expect_gt(day$value, day$high)
   expect_true(all(sc$low[-30] <= sc$value[-30] & sc$value[-30] <= sc$high[-30], na.rm = TRUE))
   expect_equal(detect_data_flags(scored = sc)$date, days[30])     # flags from the scores alone
-  expect_equal(nrow(score_data_checks(series("steps", v), vars)), 0)
+  st <- score_data_checks(series("steps", v * 200), vars)              # steps: only the not-worn floor
+  expect_equal(unique(st$check), "not_worn")
+  expect_equal(nrow(detect_data_flags(scored = st)), 0)
 })
 
 test_that("intake: a day under half the typical, and a day with nothing logged, flagged with why; the band one-sided", {
@@ -64,6 +66,24 @@ test_that("intake: a day under half the typical, and a day with nothing logged, 
   off <- utils::modifyList(data_check_defaults, list(intake_share = NULL))
   expect_equal(nrow(score_data_checks(d, vars, off)), 0)
   expect_error(data_check_settings(list(data_checks = list(intake_share = 2))), "intake_share")
+})
+
+test_that("the device not worn: a day under the steps floor, a night under the sleep floor, each era on its own", {
+  st <- noisy(8000, 1500, 9); st[10] <- 300; st[30] <- 1500       # 1500: a quiet day, kept
+  sl <- noisy(7.5, 0.6, 10); sl[50] <- 1.2
+  d <- dplyr::bind_rows(series("steps", st, "fitbit"), series("sleep_h", sl, "garmin"))
+  sc <- score_data_checks(d, vars)
+  expect_setequal(unique(sc$check), "not_worn")
+  f <- detect_data_flags(scored = sc)
+  expect_equal(f$date, days[c(50, 10)])
+  expect_equal(unique(f$rule), "device not worn")
+  expect_match(f$detail[f$variable == "steps"], "^300 steps, under 1,000: the device was most likely not worn")
+  expect_match(f$detail[f$variable == "sleep_h"], "^1.2 h of sleep recorded, under 2.0: most likely a partial record")
+  expect_equal(device_not_worn("steps", c(300, 1500, NA)), c(TRUE, FALSE, FALSE))
+  # A floor switched off; a floor for a variable without a rule: an error
+  s <- utils::modifyList(data_check_defaults, list(not_worn = list(sleep_h = NULL)))
+  expect_equal(unique(detect_data_flags(scored = score_data_checks(d, vars, s), settings = s)$variable), "steps")
+  expect_error(data_check_settings(list(data_checks = list(not_worn = list(hrv = 20)))), "not_worn")
 })
 
 test_that("a reviewed flag stays listed, marked with its note", {

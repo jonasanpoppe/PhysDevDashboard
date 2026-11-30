@@ -23,22 +23,33 @@ library(dplyr)
 # day of 0 kcal had nothing logged. Flagged, never dropped; the Weight
 # page's averages leave them out and show what they would be with them.
 #
+# The device not worn (device_not_worn()): steps and sleep are behaviour,
+# but a day under a floor (`not_worn`: steps, hours of sleep) says the
+# device was off most of the day or night, not that you sat still: far
+# under any day it records while worn. Each device era on its own; the
+# Weight page's weekly steps leave those days out, with their effect shown.
+#
 # Settings: data_checks in config/app.yml (defaults below; intake_share:
-# null switches the intake rule off). Reviewed flags:
+# null switches the intake rule off; a not_worn floor set to null switches
+# that variable's rule off). Reviewed flags:
 # config/data_flags_reviewed.csv (date, variable, era, note): reviewed and
 # accepted as real; they stay listed, marked as such.
 
 data_check_defaults <- list(window_days = 14L, robust_z = 5, min_neighbours = 10L,
                             variables = c("scale_kg", "rhr", "hrv", "resp", "spo2", "skin_temp_dev"),
-                            intake_share = 0.5)
+                            intake_share = 0.5,
+                            not_worn = list(steps = 1000, sleep_h = 2))
 
 data_check_settings <- function(app_cfg) {
   s <- utils::modifyList(data_check_defaults, app_cfg$data_checks %||% list())
   ok <- is.numeric(s$window_days) && s$window_days >= 3 && is.numeric(s$robust_z) && s$robust_z > 0 &&
     is.numeric(s$min_neighbours) && s$min_neighbours >= 3 &&
-    (is.null(s$intake_share) || (is.numeric(s$intake_share) && s$intake_share > 0 && s$intake_share < 1))
+    (is.null(s$intake_share) || (is.numeric(s$intake_share) && s$intake_share > 0 && s$intake_share < 1)) &&
+    all(vapply(s$not_worn %||% list(), \(x) is.numeric(x) && length(x) == 1 && x > 0, logical(1))) &&
+    all(names(s$not_worn) %in% names(not_worn_text))
   if (!ok) stop("config/app.yml, data_checks: window_days >= 3, robust_z > 0, min_neighbours >= 3, ",
-                "intake_share between 0 and 1 (or null)", call. = FALSE)
+                "intake_share between 0 and 1 (or null), not_worn floors > 0 for ",
+                paste(names(not_worn_text), collapse = " and "), call. = FALSE)
   s
 }
 
@@ -70,6 +81,21 @@ underreported_intake <- function(date, kcal, settings = data_check_defaults) {
   low <- if (is.null(share)) rep(NA_real_, length(kcal)) else share * z$median
   tibble(date = as.Date(date), kcal = kcal, typical = z$median, low = low,
          underreported = !is.na(kcal) & !is.na(low) & kcal < low)
+}
+
+# The device not worn: a day under its variable's floor (not_worn). One
+# function for Data checks and the Weight page's weekly steps. What a day
+# under the floor means, per variable:
+not_worn_text <- list(
+  steps = list(fmt = \(v) format(round(v), big.mark = ","), unit = "steps",
+               why = "the device was most likely not worn most of the day"),
+  sleep_h = list(fmt = \(v) sprintf("%.1f", v), unit = "h of sleep recorded",
+                 why = "most likely a partial record (the device taken off, or flat)")
+)
+device_not_worn <- function(variable, value, settings = data_check_defaults) {
+  floor <- settings$not_worn[[variable]]
+  if (is.null(floor)) return(rep(FALSE, length(value)))
+  !is.na(value) & value < floor
 }
 
 # The checked series, every day scored: its value, the typical value of the
@@ -104,7 +130,19 @@ score_data_checks <- function(daily, variables, settings = data_check_defaults) 
     ungroup() %>%
     transmute(date, variable = "kcal", era, value, typical, scale = NA_real_, robust_z = NA_real_, low,
               high = NA_real_, check = "intake")
-  bind_rows(sensors, intake) %>% arrange(variable, era, date)
+  # The device not worn: a floor per variable (the typical value for context)
+  nw <- daily %>% filter(variable %in% names(settings$not_worn %||% list()), era != "homogenised", !is.na(value))
+  not_worn <- if (nrow(nw) == 0) empty else nw %>%
+    group_by(variable, era) %>%
+    group_modify(\(s, g) {
+      z <- robust_z_series(s$date, s$value, settings$window_days, settings$min_neighbours)
+      tibble(date = as.Date(s$date), value = s$value, typical = z$median,
+             low = settings$not_worn[[g$variable]])
+    }) %>%
+    ungroup() %>%
+    transmute(date, variable, era, value, typical, scale = NA_real_, robust_z = NA_real_, low,
+              high = NA_real_, check = "not_worn")
+  bind_rows(sensors, intake, not_worn) %>% arrange(variable, era, date)
 }
 
 # The flags: the scored days at robust_z or beyond, with the reason and
@@ -134,7 +172,15 @@ detect_data_flags <- function(daily, variables, settings = data_check_defaults, 
                                       format(round(value), big.mark = ","), format(round(typical), big.mark = ","),
                                       as.integer(settings$window_days), 100 * value / typical,
                                       100 * (settings$intake_share %||% NA))))
-  flags <- bind_rows(sensor, intake)
+  nw <- scored %>% filter(check == "not_worn", value < low)
+  not_worn <- if (nrow(nw) == 0) NULL else nw %>%
+    rowwise() %>%
+    mutate(rule = "device not worn",
+           detail = sprintf("%s %s, under %s: %s", not_worn_text[[variable]]$fmt(value), not_worn_text[[variable]]$unit,
+                            not_worn_text[[variable]]$fmt(low), not_worn_text[[variable]]$why)) %>%
+    ungroup() %>%
+    select(date, variable, era, value, typical, robust_z, rule, detail)
+  flags <- bind_rows(sensor, intake, not_worn)
   if (nrow(flags) == 0) return(empty)
   rv <- reviewed %||% read_reviewed_flags(NULL)
   flags %>%
@@ -142,6 +188,9 @@ detect_data_flags <- function(daily, variables, settings = data_check_defaults, 
     mutate(reviewed = coalesce(reviewed, FALSE)) %>%
     arrange(desc(date), variable, era)
 }
+
+reviewed_none <- function() tibble(date = as.Date(character()), variable = character(), era = character(),
+                                   note = character())
 
 # The reviewed flags (optional file: none reviewed yet)
 read_reviewed_flags <- function(path = "config/data_flags_reviewed.csv") {
