@@ -19,7 +19,8 @@ analytics_ui <- function(id) {
       conditionalPanel("input.view == 'time'", ns = ns,
                        selectInput(ns("s3"), "Series 3", choices = NULL)),
       conditionalPanel("input.view == 'scatter'", ns = ns,
-                       selectInput(ns("fit"), "Fit", choices = analytics_fits)),
+                       selectInput(ns("fit"), "Fit", choices = analytics_fits),
+                       checkboxInput(ns("by_year"), "One fit per year", value = FALSE)),
       conditionalPanel("input.view != 'time'", ns = ns,
                        sliderInput(ns("lag"), "Y how many days after X", min = 0, max = 14, value = 0, step = 1)),
       radioButtons(ns("smooth"), "Smoothing",
@@ -151,6 +152,8 @@ analytics_server <- function(id) {
                       if (detrend() == "none") "" else
                         paste(" · both detrended:", analytics_detrend_name(detrend(), window(), smooth())),
                       if (is.na(s$rho_low)) " · too few values for intervals" else "")),
+          if (isTRUE(input$by_year)) div(class = "small text-muted",
+            "One line per year (5 points at least), for the eye: the numbers above are for all years together."),
           notes())
     })
 
@@ -171,7 +174,8 @@ analytics_server <- function(id) {
     output$plot <- renderPlot({
       pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(input$view %||% "scatter",
-        scatter = plot_analytics_scatter(pair(), label_of(sx()), label_of(sy()), fit(), pal = pal),
+        scatter = plot_analytics_scatter(pair(), label_of(sx()), label_of(sy()), fit(),
+                                         by_year = isTRUE(input$by_year), pal = pal),
         time = {
           ss <- time_series()
           validate(need(length(ss) > 0, "Pick a series."))

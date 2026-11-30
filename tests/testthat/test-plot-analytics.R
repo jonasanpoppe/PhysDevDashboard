@@ -43,3 +43,18 @@ test_that("top pairs: each pair once, never a variable against its other era", {
   top3 <- analytics_top_pairs(analytics_matrix(d, s, lag = 3, smooth = "daily"), s, lag = 3, k = 3)
   expect_equal(top3$x[1], "scale_kg")                           # the lagged relationship comes first
 })
+
+test_that("one fit per year: a line per year with enough points, in its colour, no band", {
+  d <- fake_analytics_daily()
+  s <- analytics_series(d, analytics_variables(d))
+  p <- analytics_pair(d, s, "scale_kg", "steps", smooth = "7d") %>%
+    mutate(year = c(2029L, 2030L)[(row_number() > n() / 2) + 1L])      # two years
+  p <- bind_rows(p, tibble(x = 1, y = 1, year = 2031L))                 # a year with one point: no line
+  b <- ggplot_build(plot_analytics_scatter(p, "X", "Y", by_year = TRUE))
+  lines <- b$data[[1]]
+  years <- p %>% count(year) %>% filter(n >= 5)
+  expect_equal(length(unique(lines$group)), nrow(years))
+  expect_equal(nrow(years), 2)
+  expect_false("ymin" %in% names(lines))                    # no band
+  expect_setequal(unique(lines$colour), unname(engine_year_colours(sort(unique(p$year)))[as.character(years$year)]))
+})
