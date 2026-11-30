@@ -353,7 +353,7 @@ purpose, and the views that judge it agree.
 
 ### 14. Reading the numbers
 
-*Learn: presenting uncertainty.*
+*Learn: presenting uncertainty. PRs: #40.*
 
 - Analytics: one fit per year in the scatter, as an option.
 - Home: how fresh each source is, at a glance.
