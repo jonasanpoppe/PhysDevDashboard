@@ -73,7 +73,9 @@ write_fake_app_db <- function(dir) {
   spiked <- ad
   r <- which(spiked$variable == "rhr")
   spiked$value[r[length(r) %/% 2]] <- spiked$value[r[length(r) %/% 2]] + 40
-  DBI::dbWriteTable(con, "data_flags", detect_data_flags(spiked, analytics_variables(spiked)))
+  scored <- score_data_checks(spiked, analytics_variables(spiked))
+  DBI::dbWriteTable(con, "data_check_series", scored)
+  DBI::dbWriteTable(con, "data_flags", detect_data_flags(scored = scored))
   # The presets of config/app.example.yml, checked as the build checks them
   app_cfg <- yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml"))
   DBI::dbWriteTable(con, "analytics_presets",

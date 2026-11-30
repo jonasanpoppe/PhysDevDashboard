@@ -11,7 +11,7 @@
 r_file <- function(f) testthat::test_path("..", "..", "R", paste0(f, ".R"))
 for (f in c("theme_physdev", "weight_plan", "plot_weight", "plot_vitals", "plot_engine", "analytics",
             "plot_analytics", "plot_fitness", "e1rm", "strength", "plot_strength", "riding",
-            "plot_riding", "climb_record")) {
+            "plot_riding", "climb_record", "data_flags", "plot_data_checks")) {
   source(r_file(f))
 }
 
@@ -48,6 +48,12 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
   s <- build_strength_sessions(fake_sets(), fake_lifts(), tibble::tibble(date = as.Date("2030-01-01"), trend_kg = 80))
   g <- strength_goal_tables(fake_lifts(), fake_strength_goal())
   rt <- fake_riding_tables()
+  rhr <- dplyr::filter(ad, variable == "rhr", era == ad$era[ad$variable == "rhr"][1])
+  rhr$value[20] <- rhr$value[20] + 40
+  sc <- score_data_checks(rhr, analytics_variables(ad))
+  fl <- detect_data_flags(scored = sc)
+  fl$reviewed[1] <- TRUE
+  fl <- dplyr::bind_rows(fl, dplyr::mutate(fl, reviewed = FALSE, date = date + 1))
 
   figures <- list(
     weight_trend = \(pal) plot_weight_trend(daily, goal, pal = pal),
@@ -69,7 +75,12 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
     rides_cumulative = \(pal) plot_rides_cumulative(rides_cumulative(rt$rides), rt$targets, pal = pal),
     rides_monthly = \(pal) plot_rides_monthly(rt$rides, pal = pal),
     benchmark = \(pal) plot_benchmark(climbs[climbs$climb == "Example Berg", ], pal = pal),
-    plan_bands = \(pal) plot_plan_bands(rt$bands, pal = pal)
+    plan_bands = \(pal) plot_plan_bands(rt$bands, pal = pal),
+    data_check = \(pal) plot_data_check(sc, fl, ylab = "RHR", pal = pal),
+    data_check_zoom = \(pal) plot_data_check(sc, fl, from = fl$date[1] - 45, to = fl$date[1] + 45,
+                                              focus = fl$date[1], pal = pal),
+    data_check_compared = \(pal) plot_data_check(sc, fl, other = dplyr::filter(ad, variable == "steps"),
+                                                  labels = c("RHR", "Steps"), pal = pal)
   )
   for (name in names(figures)) {
     # The oath look first: the check sees its colours, so their absence below means something

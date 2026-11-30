@@ -278,14 +278,18 @@ Personal settings live in `config/` (gitignored), each with an invented
   data's variables and stops on one it doesn't have), and the data checks'
   settings (`data_checks`).
 - `data_flags_reviewed.csv` (optional): flagged values you reviewed and
-  accept as real (date, variable, era, note).
+  accept as real (date, variable, era, note). Written by hand or by the
+  app (Analytics › Data checks, "Accept as real"): the one file the app
+  writes; never the database. The demo takes no reviews.
 
-**Data checks** (`R/data_flags.R`, table `data_flags`): every build judges
+**Data checks** (`R/data_flags.R`, tables `data_flags` and
+`data_check_series`): every build judges
 each sensor reading (scale weight, resting HR, HRV, breathing rate, SpO2,
 skin temperature; each device era on its own) against the days within a
 window around it: a value many robust SDs from their median is flagged,
-with the reason, and never dropped. Analytics › Data checks lists them;
-the build says how many are new. Behaviour (steps, sleep, intake) gets
+with the reason, and never dropped. Analytics › Data checks (its own pill,
+`app/modules/checks.R`) draws each series with its band of normal values
+and the flags marked, and lists them; the build says how many are new. Behaviour (steps, sleep, intake) gets
 rules of its own.
 
 `just doctor` and the start of `just build` stop when a number is written in
