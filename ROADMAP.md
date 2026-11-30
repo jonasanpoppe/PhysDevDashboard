@@ -328,6 +328,8 @@ flagged value says why on the page that shows it.
 
 - Heart-rate zones from intervals.icu; the time in each zone made
   comparable across heart-rate sensors.
+- Sleep stages homogenised across Fitbit and Garmin, as the vitals and
+  steps are: each device era kept, a derived series beside them.
 - Lift ratios from your own data: each variant against its parent lift
   where both were trained close in time, with an interval, beside the
   planned ratio (a figure in Strength); the config updated only where you
