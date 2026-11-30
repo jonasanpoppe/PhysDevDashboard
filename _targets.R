@@ -527,12 +527,16 @@ list(
       run_data_checks(db_path = "db/health.db")
     }
   ),
-  # Steps from the wrist device, Fitbit and Garmin eras (not MacroFactor's)
+  # Steps from the wrist device, Fitbit and Garmin eras (not MacroFactor's).
+  # The marts name every staging table they read: a target reruns when one
+  # of its inputs' values changes, and data_checks' value (its findings)
+  # often stays the same when new data arrives, so depending on it alone
+  # left the marts on old data.
   tar_target(sql_device_steps, "sql/marts/device_steps.sql", format = "file"),
   tar_target(
     device_steps,
     {
-      data_checks
+      list(data_checks, steps_daily, garmin_api_daily)
       run_sql(sql_device_steps, read_back = "device_steps", db_path = "db/health.db")
     }
   ),
@@ -540,7 +544,8 @@ list(
   tar_target(
     vitals_daily,
     {
-      data_checks
+      list(data_checks, rhr_daily, hrv_daily, rr_daily, spo2_daily, temperature_daily, fitbit_sleep_daily,
+           garmin_api_daily)
       run_sql(sql_vitals_daily, read_back = "vitals_daily", db_path = "db/health.db")
     }
   ),
