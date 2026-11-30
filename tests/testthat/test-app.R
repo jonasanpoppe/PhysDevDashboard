@@ -208,6 +208,10 @@ test_that("the app starts and renders the Vitals plot", {
       expect_gt(nchar(output$`analytics-plot`$src), 1000)
     }
     expect_match(as.character(output$`analytics-stat`$html), "for the eye only")
+    session$setInputs(`analytics-by_year` = TRUE)                 # one line per year, for the eye
+    expect_gt(nchar(output$`analytics-plot`$src), 1000)
+    expect_match(as.character(output$`analytics-stat`$html), "One line per year")
+    session$setInputs(`analytics-by_year` = FALSE)
     session$setInputs(`analytics-fit` = "log")
     expect_match(as.character(output$`analytics-stat`$html), "per doubling of X")
     session$setInputs(`analytics-fit` = "linear")
