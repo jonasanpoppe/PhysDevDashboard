@@ -9,6 +9,7 @@
 data/
 db/
 _targets/
+logs/
 .env
 CLAUDE.local.md
 

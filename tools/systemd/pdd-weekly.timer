@@ -1,0 +1,11 @@
+# Sunday evening, local time. Persistent: a run missed while WSL was down
+# happens as soon as it starts again.
+[Unit]
+Description=PhysDevDashboard weekly routine, Sunday evening
+
+[Timer]
+OnCalendar=Sun *-*-* 19:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

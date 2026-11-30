@@ -1,0 +1,14 @@
+# The weekly routine (`just weekly`), started by pdd-weekly.timer; by hand:
+# systemctl --user start pdd-weekly. A log per run in logs/; the journal:
+# journalctl --user -u pdd-weekly.
+[Unit]
+Description=PhysDevDashboard weekly routine: fetch, build, backup, doctor
+
+[Service]
+Type=oneshot
+WorkingDirectory=@REPO@
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env just weekly
+# A run takes minutes (a restore test: longer); a hung fetch ends here
+TimeoutStartSec=2h
+Nice=10
