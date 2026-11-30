@@ -11,3 +11,16 @@
 analytics_presets:
   - {name: "Sleep and HRV (same night)", pair: [sleep_h, hrv], lag: 0, smooth: daily}
   - {name: "Scale weight and resting HR", pair: [scale_kg, rhr], lag: 0, smooth: 7d}
+
+# Data checks (R/data_flags.R): a measured daily value is flagged when it
+# sits `robust_z` robust SDs or more from the median of the days within
+# `window_days` before and after it (at least `min_neighbours` of them).
+# Reviewed flags you accept as real: config/data_flags_reviewed.csv
+# (date, variable, era, note; see its example twin). Lower robust_z: more
+# flags.
+data_checks:
+  window_days: 14
+  robust_z: 5
+  min_neighbours: 10
+  # Sensor readings only: behaviour (steps, sleep, intake) gets its own rules
+  variables: [scale_kg, rhr, hrv, resp, spo2, skin_temp_dev]

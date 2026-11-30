@@ -225,6 +225,13 @@ test_that("the app starts and renders the Vitals plot", {
     expect_gt(nchar(output$`analytics-plot`$src), 1000)
     expect_match(as.character(output$`analytics-top`$html), "Strongest pairs")
     expect_match(output$`analytics-footer`, "by chance")
+    # Data checks: the flagged values, how to accept one
+    session$setInputs(`analytics-view` = "checks")
+    checks <- as.character(output$`analytics-checks`$html)
+    expect_match(checks, "1 new, 0 reviewed")
+    expect_match(checks, "robust SDs above")
+    expect_match(checks, "data_flags_reviewed.csv")
+    expect_match(output$`analytics-footer`, "Checked: sensor readings")
   })
 })
 

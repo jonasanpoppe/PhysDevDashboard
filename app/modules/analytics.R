@@ -11,7 +11,11 @@ analytics_ui <- function(id) {
       open = sidebar_open,   # closed on phones: the figure first
       title = "Analytics",
       selectInput(ns("view"), "View", choices = c("Scatter" = "scatter", "Over time" = "time",
-                                                  "Overview: all pairs" = "matrix")),
+                                                  "Overview: all pairs" = "matrix", "Data checks" = "checks")),
+      # Data checks: the flagged values (R/data_flags.R); the pair controls hide
+      conditionalPanel("input.view == 'checks'", ns = ns,
+                       checkboxInput(ns("show_reviewed"), "Also the reviewed ones", FALSE)),
+      conditionalPanel("input.view != 'checks'", ns = ns,
       selectInput(ns("preset"), "Preset", choices = NULL),
       conditionalPanel("input.view != 'matrix'", ns = ns,
                        selectInput(ns("x"), "X", choices = NULL),
@@ -39,7 +43,7 @@ analytics_ui <- function(id) {
                        checkboxInput(ns("show_trend"), "Show the trend instead of removing it", FALSE)),
       radioButtons(ns("period"), "Period",
                    choices = c("Last 90 days" = "90", "Last year" = "365", "Everything" = "all"),
-                   selected = "all")
+                   selected = "all"))
     ),
     card(
       full_screen = TRUE,
@@ -48,7 +52,8 @@ analytics_ui <- function(id) {
       # (filling would squeeze the matrix and put the table on top of it).
       card_body(
         uiOutput(ns("stat")),
-        as_fill_carrier(conditionalPanel("input.view != 'matrix'", ns = ns,
+        conditionalPanel("input.view == 'checks'", ns = ns, uiOutput(ns("checks"))),
+        as_fill_carrier(conditionalPanel("input.view != 'matrix' && input.view != 'checks'", ns = ns,
                                          fill_plot(ns("plot"), min_height = 360))),
         conditionalPanel("input.view == 'matrix'", ns = ns,
                          plotOutput(ns("matrix"), height = "900px"),
@@ -200,7 +205,7 @@ analytics_server <- function(id) {
           plot_analytics_time(d, sparse = sparse, detrended = detrended, overlay = overlay,
                               ylab = if (overlay) "SDs from the mean" else NULL, pal = pal)
         },
-        matrix = NULL)
+        matrix = NULL, checks = NULL)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 
@@ -227,7 +232,39 @@ analytics_server <- function(id) {
                 tags$tbody(rows))))
     })
 
+    # Data checks: each flagged value, its series, why, and whether it was
+    # reviewed (config/data_flags_reviewed.csv); a database without the
+    # table: none
+    flags <- if (db_has_table("data_flags")) query("SELECT * FROM data_flags ORDER BY date DESC") else NULL
+    output$checks <- renderUI({
+      if (is.null(flags)) return(div(class = "p-3 text-muted", "No data checks in this database yet: run just build."))
+      shown <- if (isTRUE(input$show_reviewed)) flags else flags[!flags$reviewed, ]
+      head_line <- sprintf("%d new, %d reviewed. A flag is a value far from the days around it: a sensor slip or a real change; nothing is dropped.",
+                           sum(!flags$reviewed), sum(flags$reviewed))
+      if (nrow(shown) == 0) return(div(class = "p-3", p(head_line), p(class = "text-muted", "Nothing to review.")))
+      lab <- function(v, e) {
+        s <- series$series_label[series$variable == v & series$era == e]
+        if (length(s)) s[1] else paste(v, e)
+      }
+      div(class = "p-3",
+          p(head_line),
+          tags$table(class = "table table-sm",
+            tags$thead(tags$tr(tags$th("Day"), tags$th("Series"), tags$th("Why"), tags$th("Reviewed"))),
+            tags$tbody(lapply(seq_len(nrow(shown)), function(i) {
+              f <- shown[i, ]
+              tags$tr(tags$td(fmt_day(f$date)), tags$td(lab(f$variable, f$era)), tags$td(f$detail),
+                      tags$td(if (isTRUE(f$reviewed)) paste0("\u2713 ", f$note %||% "") else ""))
+            }))),
+          p(class = "small text-muted",
+            "Accept a flag as real: add it to config/data_flags_reviewed.csv (date, variable, era, note), then just build. ",
+            "How sensitive the check is: data_checks in config/app.yml."))
+    })
+
     output$footer <- renderText({
+      if (identical(input$view, "checks")) return(paste(
+        "Checked: sensor readings (scale weight, resting HR, HRV, breathing rate, SpO2, skin temperature), each device era on its own.",
+        "A value is flagged when it lies far (in robust SDs: the spread of the days around it, outliers resisted) from the median of the days within the window before and after it.",
+        "Steps, sleep length and intake vary with life, not sensors: their own checks come later."))
       base <- paste(
         "Associations, not causes: a third thing (season, a training block) often drives both.",
         "Rho measures any steady rise or fall, whatever the fit. Straight line: Y's change per unit of X; log of X: per doubling of X (diminishing returns); quadratic: a curve that can turn; R\u00B2: how much of Y the fit explains. LOESS follows the points and is for the eye only.",
