@@ -32,7 +32,6 @@ power_server <- function(id) {
     efforts <- query("SELECT * FROM strava_climb_efforts WHERE status IN ('clean', 'top') AND wkg IS NOT NULL")
     labelled <- query("SELECT name FROM climbs WHERE engine_label")$name
     years <- sort(unique(lubridate_year(efforts$date)))
-    colours <- engine_year_colours(years)
 
     output$year_filter <- renderUI({
       checkboxGroupInput(ns("years"), "Years", choices = years, selected = years, inline = TRUE)
@@ -52,9 +51,9 @@ power_server <- function(id) {
       e <- shown(); sprintf("%d ascents · %d climbs", nrow(e), length(unique(e$climb)))
     })
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
-      plot_engine(shown(), year_colours = colours, show_range = isTRUE(input$range),
-                  label_climbs = labelled)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
+      plot_engine(shown(), year_colours = engine_year_colours(years, pal = pal), show_range = isTRUE(input$range),
+                  label_climbs = labelled, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
   })

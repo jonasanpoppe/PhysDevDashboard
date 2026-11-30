@@ -20,13 +20,13 @@ ftp_categories_men <- tibble::tribble(
 # Fixed colour per calendar year, anchored at 2023: a year has the same
 # colour in every view and whatever is filtered (colour follows the entity,
 # not its rank among the years shown).
-engine_year_colours <- function(years) {
+engine_year_colours <- function(years, pal = physdev) {
   years <- sort(unique(as.integer(years)))
-  stats::setNames(physdev$cat[((years - 2023L) %% length(physdev$cat)) + 1L], years)
+  stats::setNames(pal$cat[((years - 2023L) %% length(pal$cat)) + 1L], years)
 }
 
-plot_engine <- function(efforts, year_colours = engine_year_colours(lubridate_year(efforts$date)),
-                        show_range = TRUE, label_climbs = character()) {
+plot_engine <- function(efforts, year_colours = engine_year_colours(lubridate_year(efforts$date), pal = pal),
+                        show_range = TRUE, label_climbs = character(), pal = physdev) {
   d <- efforts %>%
     filter(!is.na(wkg), moving_s > 0) %>%
     mutate(
@@ -48,10 +48,10 @@ plot_engine <- function(efforts, year_colours = engine_year_colours(lubridate_ye
   p <- ggplot(d, aes(log_min, wkg)) +
     geom_rect(data = bands, inherit.aes = FALSE,
               aes(xmin = -Inf, xmax = Inf, ymin = ymin, ymax = ymax),
-              fill = ifelse(bands$shade, physdev$bg_card, physdev$bg), colour = NA) +
+              fill = ifelse(bands$shade, pal$bg_card, pal$bg), colour = NA) +
     geom_text(data = bands, inherit.aes = FALSE,
               aes(x = Inf, y = mid, label = category),
-              hjust = 1.1, size = 3, colour = physdev$fg_muted)
+              hjust = 1.1, size = 3, colour = pal$fg_muted)
 
   if (show_range) {
     p <- p + geom_linerange(aes(ymin = wkg_low, ymax = wkg_high, colour = year),
@@ -61,9 +61,9 @@ plot_engine <- function(efforts, year_colours = engine_year_colours(lubridate_ye
   p <- p +
     # Filled dots; short efforts hollow (they read high)
     geom_point(data = filter(d, !short), aes(fill = year), shape = 21, size = 2.8,
-               colour = physdev$bg, stroke = 0.6) +
+               colour = pal$bg, stroke = 0.6) +
     geom_point(data = filter(d, short), aes(colour = year), shape = 21, size = 2.8,
-               fill = physdev$bg, stroke = 1) +
+               fill = pal$bg, stroke = 1) +
     scale_x_continuous(breaks = log10(c(0.5, 1, 2, 3, 5, 10, 20, 30)),
                        labels = c("30 s", "1 min", "2", "3", "5", "10", "20", "30 min")) +
     scale_y_continuous(breaks = seq(0, 7, 0.5), expand = expansion(mult = c(0, 0.02))) +
@@ -71,14 +71,14 @@ plot_engine <- function(efforts, year_colours = engine_year_colours(lubridate_ye
     scale_fill_manual(values = year_colours, name = NULL, drop = TRUE) +
     scale_colour_manual(values = year_colours, guide = "none", drop = TRUE) +
     labs(x = "Moving time on the climb (log scale)", y = "Estimated W/kg") +
-    theme_physdev(grid = "none") +
+    theme_physdev(grid = "none", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
 
   lab <- d %>% filter(climb %in% label_climbs) %>% slice_max(moving_s, n = 1, by = climb)
   if (nrow(lab) > 0) {
     # Left of the dot: the band labels own the right edge
     p <- p + geom_text(data = lab, aes(label = climb), hjust = 1.15, vjust = -0.6,
-                       size = 3.2, colour = physdev$fg)
+                       size = 3.2, colour = pal$fg)
   }
   p
 }

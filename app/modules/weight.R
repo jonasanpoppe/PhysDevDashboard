@@ -83,13 +83,14 @@ weight_server <- function(id) {
     })
 
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(input$figure,
         trend = plot_weight_trend(daily, goal,
-                                  from = if (identical(input$period, "all")) NULL else as.Date(goal$start_date) - 90),
-        weeks = plot_weight_weeks(weekly),
+                                  from = if (identical(input$period, "all")) NULL else as.Date(goal$start_date) - 90,
+                                  pal = pal),
+        weeks = plot_weight_weeks(weekly, pal = pal),
         intake = plot_weight_intake(weekly, input$metric %||% "kcal",
-                                    if (identical(input$metric, "protein_g")) st$protein_goal else NULL)
+                                    if (identical(input$metric, "protein_g")) st$protein_goal else NULL, pal = pal)
       )
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))

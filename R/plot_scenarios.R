@@ -9,20 +9,20 @@ library(ggplot2)
 #   plot_scenario_lift    heavy single on the bar, then the forecast p10-p90
 #   plot_scenario_km      km this year, then at the km a week set and the recent pace
 
-scenario_model_colours <- function() c(plan = physdev$cat[1], set = physdev$cat[1], recent = physdev$cat[2],
-                                       forecast = physdev$cat[1])
+scenario_model_colours <- function(pal = physdev) c(plan = pal$cat[1], set = pal$cat[1], recent = pal$cat[2],
+                                       forecast = pal$cat[1])
 
 # Target, deadline (and window) marks shared by the figures
-scenario_marks <- function(target, deadline, window_start = NULL, unit = "kg") {
+scenario_marks <- function(target, deadline, window_start = NULL, unit = "kg", pal = physdev) {
   list(
     if (!is.null(window_start)) annotate("rect", xmin = as.Date(window_start), xmax = as.Date(deadline),
-                                         ymin = -Inf, ymax = Inf, fill = physdev$fg_subtle, alpha = 0.25),
-    geom_hline(yintercept = target, colour = physdev$fg_muted, linewidth = 0.3, linetype = "22"),
-    geom_vline(xintercept = as.Date(deadline), colour = physdev$fg_muted, linewidth = 0.3),
+                                         ymin = -Inf, ymax = Inf, fill = pal$fg_subtle, alpha = 0.25),
+    geom_hline(yintercept = target, colour = pal$fg_muted, linewidth = 0.3, linetype = "22"),
+    geom_vline(xintercept = as.Date(deadline), colour = pal$fg_muted, linewidth = 0.3),
     # At the left edge: the projections' end labels sit at the deadline
     annotate("text", x = as.Date(-Inf), y = target,
              label = sprintf("%s %s by %s", fmt_goal(target), unit, sub("^0", "", format(as.Date(deadline), "%d %b"))),
-             hjust = -0.05, vjust = -0.6, size = 3.2, colour = physdev$fg_muted)
+             hjust = -0.05, vjust = -0.6, size = 3.2, colour = pal$fg_muted)
   )
 }
 
@@ -45,19 +45,19 @@ scenario_projection_layers <- function(proj, colours) {
 }
 model_short <- function(m) c(plan = "plan", recent = "recent", set = "set", forecast = "p50")[m]
 
-plot_scenario_weight <- function(sw, weight, quest, history_days = 120) {
+plot_scenario_weight <- function(sw, weight, quest, history_days = 120, pal = physdev) {
   proj <- weight_projection(sw, quest$deadline)
   hist <- weight %>% mutate(date = as.Date(date)) %>% filter(date > sw$from - history_days, date <= sw$from)
   ggplot() +
-    scenario_marks(quest$target, quest$deadline, quest$window_start) +
-    geom_line(data = hist, aes(date, trend_kg), colour = physdev$fg, linewidth = 0.8) +
-    scenario_projection_layers(proj, scenario_model_colours()) +
+    scenario_marks(quest$target, quest$deadline, quest$window_start, pal = pal) +
+    geom_line(data = hist, aes(date, trend_kg), colour = pal$fg, linewidth = 0.8) +
+    scenario_projection_layers(proj, scenario_model_colours(pal = pal)) +
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = c(0.01, 0.08))) +
     labs(x = NULL, y = "Trend weight (kg)") +
-    theme_physdev(grid = "y") + theme(legend.position = "top")
+    theme_physdev(grid = "y", pal = pal) + theme(legend.position = "top")
 }
 
-plot_scenario_lift <- function(sl, strength, quest, history_days = 365) {
+plot_scenario_lift <- function(sl, strength, quest, history_days = 365, pal = physdev) {
   ratio <- as.numeric(quest$single_ratio %||% 1)
   hist <- strength %>% filter(lift == quest$exercise) %>% mutate(date = as.Date(date), value = e1rm * ratio) %>%
     filter(date > max(date) - history_days)
@@ -65,15 +65,15 @@ plot_scenario_lift <- function(sl, strength, quest, history_days = 365) {
   proj <- sl$projection %>% filter(date <= until) %>%
     mutate(model = "forecast", label = "Strength forecast: p50, band p10 to p90")
   ggplot() +
-    scenario_marks(sl$target, quest$deadline) +
-    geom_point(data = hist, aes(date, value), colour = physdev$fg, size = 1.6) +
-    scenario_projection_layers(proj, scenario_model_colours()) +
+    scenario_marks(sl$target, quest$deadline, pal = pal) +
+    geom_point(data = hist, aes(date, value), colour = pal$fg, size = 1.6) +
+    scenario_projection_layers(proj, scenario_model_colours(pal = pal)) +
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = c(0.01, 0.08))) +
     labs(x = NULL, y = "Heavy single on the bar (kg)") +
-    theme_physdev(grid = "y") + theme(legend.position = "top")
+    theme_physdev(grid = "y", pal = pal) + theme(legend.position = "top")
 }
 
-plot_scenario_km <- function(sk, rides, quest, cfg) {
+plot_scenario_km <- function(sk, rides, quest, cfg, pal = physdev) {
   year <- as.integer(cfg$year %||% format(sk$start, "%Y"))
   first <- as.Date(sprintf("%d-01-01", year))
   hist <- rides %>% mutate(date = as.Date(date)) %>% filter(date >= first, date <= sk$start) %>%
@@ -89,11 +89,11 @@ plot_scenario_km <- function(sk, rides, quest, cfg) {
                              sk$so_far + km_week * frac - (mid - slow) * sqrt(frac / span)))
   }) %>% purrr::list_rbind()
   ggplot() +
-    scenario_marks(sk$target, sk$deadline, unit = "km") +
-    {if (nrow(hist)) geom_step(data = hist, aes(date, km), colour = physdev$fg, linewidth = 0.8)} +
-    scenario_projection_layers(proj, scenario_model_colours()) +
+    scenario_marks(sk$target, sk$deadline, unit = "km", pal = pal) +
+    {if (nrow(hist)) geom_step(data = hist, aes(date, km), colour = pal$fg, linewidth = 0.8)} +
+    scenario_projection_layers(proj, scenario_model_colours(pal = pal)) +
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = c(0.01, 0.08))) +
     scale_y_continuous(labels = scales::label_comma()) +
     labs(x = NULL, y = sprintf("Km ridden in %d", year)) +
-    theme_physdev(grid = "y") + theme(legend.position = "top")
+    theme_physdev(grid = "y", pal = pal) + theme(legend.position = "top")
 }

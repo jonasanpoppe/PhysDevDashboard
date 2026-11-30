@@ -7,6 +7,9 @@
 #
 # A clean ascent, as in the climb record: status clean or top (a stop only
 # at the very top still counts, see top_frac in config/athlete.yml).
+#
+# The scope runs from `since` to `until`, the last day the golden values
+# describe: without an end, every new ride on a climb moves the counts.
 
 # The ride types the pipeline counts as rides (R/strava_streams.R), repeated
 # here so this file runs without sourcing the loaders.
@@ -21,6 +24,9 @@ skip_without_golden <- function() {
   testthat::skip_if_not(file.exists(db_path), "no db/health.db (run just build)")
 }
 
+# The scope's last day (none set: no end)
+scope_until <- function(g) g$scope$until %||% "9999-12-31"
+
 golden_query <- function(sql) {
   con <- DBI::dbConnect(duckdb::duckdb(), db_path, read_only = TRUE)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
@@ -29,8 +35,8 @@ golden_query <- function(sql) {
 
 in_scope <- function(g) {
   e <- golden_query(sprintf(
-    "SELECT * FROM strava_climb_efforts WHERE date >= DATE '%s' AND ride_gain_m >= %s",
-    g$scope$since, g$scope$min_ride_gain_m
+    "SELECT * FROM strava_climb_efforts WHERE date >= DATE '%s' AND date <= DATE '%s' AND ride_gain_m >= %s",
+    g$scope$since, scope_until(g), g$scope$min_ride_gain_m
   ))
   e[!e$climb %in% unlist(g$scope$exclude_climbs), ]
 }
@@ -40,8 +46,8 @@ test_that("golden: the scope has the expected rides, ascents and climbs", {
   g <- yaml::read_yaml(golden_path)
   rides <- golden_query(sprintf(
     "SELECT count(*) AS n FROM strava_activities
-     WHERE date >= DATE '%s' AND elev_gain_m >= %s AND sport_type IN (%s)",
-    g$scope$since, g$scope$min_ride_gain_m,
+     WHERE date >= DATE '%s' AND date <= DATE '%s' AND elev_gain_m >= %s AND sport_type IN (%s)",
+    g$scope$since, scope_until(g), g$scope$min_ride_gain_m,
     paste0("'", RIDE_TYPES_GOLDEN, "'", collapse = ", ")
   ))$n
   e <- in_scope(g)

@@ -111,16 +111,16 @@ scenarios_server <- function(id) {
     })
 
     output$plot <- renderPlot({
-      ui_mode()
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       q <- quest()
       switch(q$metric,
-        weight_trend_kg = plot_scenario_weight(scenario_weight(q, data, as_of, a()), data$weight, q),
+        weight_trend_kg = plot_scenario_weight(scenario_weight(q, data, as_of, a()), data$weight, q, pal = pal),
         e1rm_bar_kg = {
           sl <- scenario_lift(q, data, as_of)
           validate(need(!is.null(sl$projection), "No strength forecast for this lift"))
-          plot_scenario_lift(sl, data$strength, q)
+          plot_scenario_lift(sl, data$strength, q, pal = pal)
         },
-        ride_km_ytd = plot_scenario_km(scenario_km(q, data, as_of, a(), cfg), data$rides, q, cfg))
+        ride_km_ytd = plot_scenario_km(scenario_km(q, data, as_of, a(), cfg), data$rides, q, cfg, pal = pal))
     }) %>%
       bindCache(plot_key(input, "plot"))
 

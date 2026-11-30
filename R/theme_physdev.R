@@ -6,6 +6,10 @@
 #  Usage:
 #    source("R/theme_physdev.R")
 #    ggplot(...) + theme_physdev()
+#
+#  Two looks (physdev_palettes): oath and corporate. Every function that
+#  draws takes its palette as `pal` (default: physdev, the oath look) and
+#  never reads a global one: the app passes each browser session's look.
 # ============================================================
 
 # ── Palette ──────────────────────────────────────────────────────────────────
@@ -58,7 +62,8 @@ physdev <- list(
 )
 
 # Corporate mode: the same series colours (checked on white as well), with
-# neutral surfaces and text. The app swaps `physdev` for one of these.
+# neutral surfaces and text. The app picks one per browser session (its look)
+# and passes it to the plot functions as `pal`.
 physdev_palettes <- list(
   oath = physdev,
   corporate = utils::modifyList(physdev, list(
@@ -110,7 +115,7 @@ physdev_font <- local({
   }
 })
 
-theme_physdev <- function(base_size = 12, grid = "y") {
+theme_physdev <- function(base_size = 12, grid = "y", pal = physdev) {
 
   base_family <- physdev_font()
 
@@ -119,54 +124,54 @@ theme_physdev <- function(base_size = 12, grid = "y") {
   t <- ggplot2::theme_minimal(base_size = base_size, base_family = base_family) +
     ggplot2::theme(
       # ── Plot area
-      plot.background  = ggplot2::element_rect(fill = physdev$bg,      colour = NA),
-      panel.background = ggplot2::element_rect(fill = physdev$bg,      colour = NA),
+      plot.background  = ggplot2::element_rect(fill = pal$bg,      colour = NA),
+      panel.background = ggplot2::element_rect(fill = pal$bg,      colour = NA),
       panel.border     = ggplot2::element_blank(),
 
       # ── Grid
       panel.grid.major.x = if (grid %in% c("x", "both"))
-        ggplot2::element_line(colour = physdev$fg_subtle, linewidth = 0.35)
+        ggplot2::element_line(colour = pal$fg_subtle, linewidth = 0.35)
       else ggplot2::element_blank(),
       panel.grid.major.y = if (grid %in% c("y", "both"))
-        ggplot2::element_line(colour = physdev$fg_subtle, linewidth = 0.35)
+        ggplot2::element_line(colour = pal$fg_subtle, linewidth = 0.35)
       else ggplot2::element_blank(),
       panel.grid.minor   = ggplot2::element_blank(),
 
       # ── Axes
       # Both axes drawn, with short ticks, so each panel reads as a frame
-      axis.line        = ggplot2::element_line(colour = physdev$fg_muted, linewidth = 0.4),
-      axis.ticks       = ggplot2::element_line(colour = physdev$fg_muted, linewidth = 0.4),
+      axis.line        = ggplot2::element_line(colour = pal$fg_muted, linewidth = 0.4),
+      axis.ticks       = ggplot2::element_line(colour = pal$fg_muted, linewidth = 0.4),
       axis.ticks.length = grid::unit(3, "pt"),
-      axis.text        = ggplot2::element_text(colour = physdev$fg_muted, size = ggplot2::rel(0.85)),
-      axis.title       = ggplot2::element_text(colour = physdev$fg,       size = ggplot2::rel(0.9),
+      axis.text        = ggplot2::element_text(colour = pal$fg_muted, size = ggplot2::rel(0.85)),
+      axis.title       = ggplot2::element_text(colour = pal$fg,       size = ggplot2::rel(0.9),
                                                margin = ggplot2::margin(t = half_line)),
       axis.title.x     = ggplot2::element_text(margin = ggplot2::margin(t = half_line)),
       axis.title.y     = ggplot2::element_text(margin = ggplot2::margin(r = half_line), angle = 90),
 
       # ── Titles
-      plot.title       = ggplot2::element_text(colour = physdev$fg,      size = ggplot2::rel(1.3),
+      plot.title       = ggplot2::element_text(colour = pal$fg,      size = ggplot2::rel(1.3),
                                                face = "bold",
                                                margin = ggplot2::margin(b = half_line * 0.75)),
-      plot.subtitle    = ggplot2::element_text(colour = physdev$fg_muted, size = ggplot2::rel(0.95),
+      plot.subtitle    = ggplot2::element_text(colour = pal$fg_muted, size = ggplot2::rel(0.95),
                                                margin = ggplot2::margin(b = half_line * 1.5)),
-      plot.caption     = ggplot2::element_text(colour = physdev$fg_subtle, size = ggplot2::rel(0.75),
+      plot.caption     = ggplot2::element_text(colour = pal$fg_subtle, size = ggplot2::rel(0.75),
                                                hjust = 0,
                                                margin = ggplot2::margin(t = half_line)),
       plot.title.position   = "plot",
       plot.caption.position = "plot",
 
       # ── Legend
-      legend.background = ggplot2::element_rect(fill = physdev$bg, colour = NA),
-      legend.key        = ggplot2::element_rect(fill = physdev$bg, colour = NA),
-      legend.title      = ggplot2::element_text(colour = physdev$fg,      size = ggplot2::rel(0.85), face = "bold"),
-      legend.text       = ggplot2::element_text(colour = physdev$fg_muted, size = ggplot2::rel(0.82)),
+      legend.background = ggplot2::element_rect(fill = pal$bg, colour = NA),
+      legend.key        = ggplot2::element_rect(fill = pal$bg, colour = NA),
+      legend.title      = ggplot2::element_text(colour = pal$fg,      size = ggplot2::rel(0.85), face = "bold"),
+      legend.text       = ggplot2::element_text(colour = pal$fg_muted, size = ggplot2::rel(0.82)),
       legend.position   = "top",
       legend.justification = "left",
       legend.key.size   = ggplot2::unit(0.9, "lines"),
 
       # ── Facets
-      strip.background = ggplot2::element_rect(fill = physdev$bg_card, colour = NA),
-      strip.text       = ggplot2::element_text(colour = physdev$fg, size = ggplot2::rel(0.88), face = "bold"),
+      strip.background = ggplot2::element_rect(fill = pal$bg_card, colour = NA),
+      strip.text       = ggplot2::element_text(colour = pal$fg, size = ggplot2::rel(0.88), face = "bold"),
 
       # ── Spacing
       plot.margin = ggplot2::margin(half_line * 2, half_line * 2, half_line * 2, half_line * 2)
@@ -178,31 +183,31 @@ theme_physdev <- function(base_size = 12, grid = "y") {
 # ── ggplot2 colour/fill scales ────────────────────────────────────────────────
 
 #' Categorical colour scale (up to 6 series)
-scale_colour_physdev <- function(...) {
-  ggplot2::scale_colour_manual(values = physdev$cat, ...)
+scale_colour_physdev <- function(..., pal = physdev) {
+  ggplot2::scale_colour_manual(values = pal$cat, ...)
 }
 scale_color_physdev <- scale_colour_physdev   # alias
 
 #' Categorical fill scale
-scale_fill_physdev <- function(...) {
-  ggplot2::scale_fill_manual(values = physdev$cat, ...)
+scale_fill_physdev <- function(..., pal = physdev) {
+  ggplot2::scale_fill_manual(values = pal$cat, ...)
 }
 
 #' Sequential fill scale (single variable, e.g. heatmap)
-scale_fill_physdev_seq <- function(...) {
+scale_fill_physdev_seq <- function(..., pal = physdev) {
   ggplot2::scale_fill_gradient(
-    low  = physdev$seq_low,
-    high = physdev$seq_high,
+    low  = pal$seq_low,
+    high = pal$seq_high,
     ...
   )
 }
 
 #' Diverging fill scale (e.g. correlation matrix)
-scale_fill_physdev_div <- function(midpoint = 0, ...) {
+scale_fill_physdev_div <- function(midpoint = 0, ..., pal = physdev) {
   ggplot2::scale_fill_gradient2(
-    low      = physdev$div_low,
-    mid      = physdev$bg,
-    high     = physdev$div_high,
+    low      = pal$div_low,
+    mid      = pal$bg,
+    high     = pal$div_high,
     midpoint = midpoint,
     ...
   )

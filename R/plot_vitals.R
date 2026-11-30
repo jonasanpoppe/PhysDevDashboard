@@ -20,8 +20,8 @@ vitals_panels <- tibble::tribble(
   "skin_temp_dev", "Skin temperature, deviation (°C)",         1
 )
 
-vitals_era_colours <- function() {
-  c(fitbit = physdev$cat[[1]], garmin = physdev$cat[[2]])
+vitals_era_colours <- function(pal = physdev) {
+  c(fitbit = pal$cat[[1]], garmin = pal$cat[[2]])
 }
 
 vitals_era_labels <- c(fitbit = "Fitbit", garmin = "Garmin")
@@ -34,7 +34,7 @@ vitals_switch_date <- function(vitals) {
 
 plot_vitals <- function(vitals, from = NULL, to = NULL,
                         switch_date = vitals_switch_date(vitals),
-                        metrics = vitals_panels$metric, show_points = TRUE) {
+                        metrics = vitals_panels$metric, show_points = TRUE, pal = physdev) {
   panels <- filter(vitals_panels, metric %in% metrics)
   d <- vitals %>%
     mutate(date = as.Date(date)) %>%
@@ -47,7 +47,7 @@ plot_vitals <- function(vitals, from = NULL, to = NULL,
   if (!is.null(to))   d <- filter(d, date <= to)
   d <- mutate(d, panel = droplevels(panel))
 
-  colours <- vitals_era_colours()
+  colours <- vitals_era_colours(pal = pal)
   span_days <- as.numeric(diff(range(d$date)))
   point_size <- if (span_days > 365) 0.35 else 1.1
 
@@ -68,18 +68,18 @@ plot_vitals <- function(vitals, from = NULL, to = NULL,
     scale_x_date(expand = expansion(mult = 0.01)) +
     labs(x = NULL, y = NULL) +
     guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1, linewidth = 0.7))) +
-    theme_physdev(grid = "y") +
+    theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
 
   if (!is.na(switch_date) && switch_date >= min(d$date) && switch_date <= max(d$date)) {
     p <- p +
-      geom_vline(xintercept = switch_date, colour = physdev$fg_muted,
+      geom_vline(xintercept = switch_date, colour = pal$fg_muted,
                  linewidth = 0.4, linetype = "22") +
       # Labelled once, in the first panel
       geom_text(
         data = tibble::tibble(date = switch_date, panel = levels(d$panel)[1]),
         aes(x = date, y = Inf, label = "Fitbit → Garmin"), inherit.aes = FALSE,
-        hjust = -0.05, vjust = 1.5, size = 3, colour = physdev$fg_muted
+        hjust = -0.05, vjust = 1.5, size = 3, colour = pal$fg_muted
       )
   }
   p

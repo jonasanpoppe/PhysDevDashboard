@@ -40,11 +40,11 @@ query <- function(sql, params = NULL) {
 
 # Cache key for a module's figure (bindCache): which figure (the module's
 # namespace and the output's name: the app-wide cache is shared), everything
-# the module's inputs hold, the look and the database's version.
+# the module's inputs hold, the session's look and the database's version.
 # Over-inclusive on purpose: an input the figure doesn't use only costs a
 # cache miss, never a stale figure.
 plot_key <- function(input, output_id, session = getDefaultReactiveDomain()) {
-  list(session$ns(output_id), reactiveValuesToList(input), ui_mode(), db_stamp())
+  list(session$ns(output_id), reactiveValuesToList(input), ui_mode(session), db_stamp())
 }
 
 # Whether a table exists (for tabs whose table a build may not have written yet)
