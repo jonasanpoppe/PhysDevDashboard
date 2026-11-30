@@ -21,9 +21,9 @@ benchmark_server <- function(id) {
                       params = list(climb))
     output$title <- renderText(sprintf("Benchmark: %s · %d attempts", climb, nrow(attempts)))
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       validate(need(nrow(attempts) > 0, "No attempts on the benchmark climb yet."))
-      plot_benchmark(attempts)
+      plot_benchmark(attempts, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
     output$table <- renderUI({

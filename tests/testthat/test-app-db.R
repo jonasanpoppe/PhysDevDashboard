@@ -26,7 +26,7 @@ test_that("a query is answered from the cache until the database file changes", 
 test_that("figures' cache keys name the figure, its inputs, the look and the database", {
   env <- new.env()
   env$project_root <- tempdir()
-  env$ui_mode <- function() "oath"
+  env$ui_mode <- function(session = NULL) "oath"
   env$db_stamp_value <- "v1"
   sys.source(testthat::test_path("..", "..", "app", "db.R"), envir = env)
   env$db_stamp <- function() env$db_stamp_value

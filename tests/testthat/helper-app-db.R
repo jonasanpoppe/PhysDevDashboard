@@ -68,6 +68,10 @@ write_fake_app_db <- function(dir) {
   ad <- fake_analytics_daily()
   DBI::dbWriteTable(con, "analytics_daily", ad)
   DBI::dbWriteTable(con, "analytics_variables", analytics_variables(ad))
+  # The presets of config/app.example.yml, checked as the build checks them
+  app_cfg <- yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml"))
+  DBI::dbWriteTable(con, "analytics_presets",
+                    check_analytics_presets(analytics_presets_from_config(app_cfg), analytics_variables(ad)))
   source(testthat::test_path("..", "..", "R", "quests.R"), local = TRUE)
   qd <- list(weight = wd, strength = DBI::dbReadTable(con, "strength_sessions"), rides = rt$rides,
              sessions = ws, climbs = ct$efforts)
@@ -99,6 +103,11 @@ write_fake_app_db <- function(dir) {
     weekly = DBI::dbReadTable(con, "weight_weekly"), goal = fake_goal(),
     forecast = list(params = fct$params, curve = fct$curve)))
   DBI::dbWriteTable(con, "quest_scenarios", sc)
+  # Home's weekly check (R/home_week.R), as the pipeline builds it
+  source(testthat::test_path("..", "..", "R", "home_week.R"), local = TRUE)
+  DBI::dbWriteTable(con, "home_week", home_week(
+    DBI::dbReadTable(con, "weight_weekly"), wd, ws, rt$rides, cfgs$goals$sessions,
+    cfgs$goals$riding$annual_km, oath$adherence_met, as_of = max(wd$date)))
   DBI::dbDisconnect(con, shutdown = TRUE)
   list(db = db, oath = oath, level = level, scenarios = sc)
 }

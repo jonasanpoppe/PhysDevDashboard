@@ -65,8 +65,14 @@ weight_server <- function(id) {
         tile("Left to goal", sprintf("%.1f kg", st$left_kg),
              sprintf("From today, pause included: %s at %d%% of the goal pace (Scenarios: on the plan), %s at the full pace",
                      fmt_day(st$eta_met), round(100 * st$adherence), fmt_day(st$eta))),
-        tile(sprintf("On %s at goal pace", fmt_day(st$checkpoint)), sprintf("%.1f kg", st$on_checkpoint),
-             "From today's trend weight"),
+        # A checkpoint passed: the trend that day, not a projection
+        if (isTRUE(st$checkpoint_passed)) {
+          tile(sprintf("On %s", fmt_day(st$checkpoint)), sprintf("%.1f kg", st$on_checkpoint),
+               "MacroFactor's trend that day")
+        } else {
+          tile(sprintf("On %s at goal pace", fmt_day(st$checkpoint)), sprintf("%.1f kg", st$on_checkpoint),
+               "From today's trend weight")
+        },
         tile("Protein, last 7 days", sprintf("%.0f g a day", st$protein_7d),
              sprintf("Goal: %.0f g", st$protein_goal), ok = st$protein_7d >= st$protein_goal),
         tile("Calories, last 7 days", sprintf("%s kcal a day", format(round(st$kcal_7d), big.mark = ",")),
@@ -83,13 +89,14 @@ weight_server <- function(id) {
     })
 
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(input$figure,
         trend = plot_weight_trend(daily, goal,
-                                  from = if (identical(input$period, "all")) NULL else as.Date(goal$start_date) - 90),
-        weeks = plot_weight_weeks(weekly),
+                                  from = if (identical(input$period, "all")) NULL else as.Date(goal$start_date) - 90,
+                                  pal = pal),
+        weeks = plot_weight_weeks(weekly, pal = pal),
         intake = plot_weight_intake(weekly, input$metric %||% "kcal",
-                                    if (identical(input$metric, "protein_g")) st$protein_goal else NULL)
+                                    if (identical(input$metric, "protein_g")) st$protein_goal else NULL, pal = pal)
       )
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))

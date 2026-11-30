@@ -91,12 +91,12 @@ strength_server <- function(id) {
     })
 
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(figure(),
         lifts = {
           g <- input$group %||% groups[1]
           i <- match(g, targets$group)
-          plot_strength_lifts(sessions, g, targets$target_e1rm_kg[i], targets$target_label[i])
+          plot_strength_lifts(sessions, g, targets$target_e1rm_kg[i], targets$target_label[i], pal = pal)
         },
         forecast = {
           st <- fc_st()
@@ -105,10 +105,10 @@ strength_server <- function(id) {
                              th$threshold_kg, th$attempt_e1rm_kg,
                              from = if (identical(input$fc_period, "all")) NULL else st$round_start - 90,
                              monthly = !identical(input$fc_history, "sessions"),
-                             target_label = forecast_target_label(st))
+                             target_label = forecast_target_label(st), pal = pal)
         },
-        targets = plot_strength_targets(now, targets, ceilings),
-        standards = plot_strength_standards(now, strength_standards))
+        targets = plot_strength_targets(now, targets, ceilings, pal = pal),
+        standards = plot_strength_standards(now, strength_standards, pal = pal))
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 

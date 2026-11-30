@@ -126,6 +126,13 @@
 .oath-more { font-family: Cinzel, Georgia, serif; font-size: 15px; letter-spacing: 2px; color: var(--oath-purple);
   text-decoration: none; white-space: nowrap; margin-left: auto; }
 .oath-more:hover, .oath-more:focus { text-decoration: underline; }
+/* This week (oath_week): the label and the dates, the numbers on lines of
+   their own below, the two links last; a tick per number met */
+.oath-week-dates { color: var(--oath-muted); }
+.oath-week .oath-strip-body { flex: 1 1 100%; order: 2; }
+.oath-week-links { display: flex; gap: 4px 16px; margin-left: auto; order: 3; }
+.oath-week-links .oath-more { margin-left: 0; }
+.oath-week-tick { color: #2F6A3A; font-weight: 700; margin-left: 0.3em; }
 .oath-shelf { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
 .shelf-relic { width: 44px; height: 66px; display: flex; align-items: center; justify-content: center; background-size: cover;
   background-position: center; border: 1px solid var(--oath-gold); font-family: UnifrakturMaguntia, serif; font-size: 18px;
@@ -290,13 +297,14 @@
    the blocks keep the hub's order */
 .oath-poster, .oath-board-col { display: contents; }
 .oath-head { order: 1; } .oath-relic-note { order: 2; } .oath-tenets-fold { order: 3; }
-.oath-today { order: 4; } .oath-main { order: 5; } .oath-board-section { order: 6; }
-.oath-shelf-strip { order: 7; } .oath-rules-section { order: 8; } .oath-footer { order: 9; }
+.oath-today { order: 4; } .oath-week { order: 5; } .oath-main { order: 6; } .oath-board-section { order: 7; }
+.oath-shelf-strip { order: 8; } .oath-rules-section { order: 9; } .oath-footer { order: 10; }
 
 /* Desktop (1400 px and wider): Home fits one screen. The poster on the
-   left (title, Today, the main quest, relics, footer), the Quest Board
-   and the rules beside it, three cards a row (four from 1800 px); compact type and
-   charts of a fixed height. Narrower: one column, as above. */
+   left (title, Today, the main quest, relics, footer), This week, the
+   Quest Board and the rules beside it, three cards a row (four from 1800
+   px); compact type and charts of a fixed height. Narrower: one column, as
+   above (This week right after Today). */
 @media (min-width: 1400px) {
   .oath { padding: 10px 16px 16px; }
   .oath-frame {
@@ -329,7 +337,7 @@
   .oath-strip-label { font-size: 0.8em; }
   .oath-strip-body { font-size: 1.07em; gap: 0.13em 0.9em; }
   .oath-more { font-size: 0.93em; }
-  .oath-today .oath-strip-body { flex-wrap: wrap; }
+  .oath-today .oath-strip-body, .oath-week .oath-strip-body { flex-wrap: wrap; }
   .oath-main { flex-direction: column; align-items: stretch; gap: 0.4em; padding: 0.93em 1.2em; }
   .oath-main-label { writing-mode: horizontal-tb; transform: none; font-size: 0.8em; letter-spacing: 0.25em; }
   .oath-main-body { gap: 0.4em; }

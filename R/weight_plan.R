@@ -149,6 +149,15 @@ compute_weight_status <- function(daily, sessions, goal, nutrition, sessions_cfg
   # BJJ comes from Strava (fetched to today): counted to as_of, as on Home.
   # Lifting comes mostly from the MacroFactor export: counted to the export's
   # last day (`today`), or the days after it would look like missed sessions.
+  # The checkpoint: before its day, where today's trend lands on it at the
+  # goal pace (a projection); from its day on, the trend weight that day
+  # (MacroFactor's model output), not a projection into the past.
+  checkpoint <- as.Date(goal$checkpoint)
+  passed <- !is.na(checkpoint) && checkpoint <= today
+  on_checkpoint <- if (!passed) pace_curve(checkpoint, today, now$trend_kg, goal) else {
+    on_day <- daily %>% filter(date <= checkpoint, !is.na(trend_kg)) %>% slice_max(date, n = 1)
+    if (nrow(on_day)) on_day$trend_kg else NA_real_
+  }
 
   tibble(
     date = today,
@@ -162,8 +171,9 @@ compute_weight_status <- function(daily, sessions, goal, nutrition, sessions_cfg
     left_kg = max(0, now$trend_kg - goal$target_kg),
     eta = pace_eta(today, now$trend_kg, goal),
     eta_met = pace_eta(today, now$trend_kg, utils::modifyList(goal, list(rate_kg_per_week = goal$rate_kg_per_week * adherence))),
-    checkpoint = as.Date(goal$checkpoint),
-    on_checkpoint = pace_curve(as.Date(goal$checkpoint), today, now$trend_kg, goal),
+    checkpoint = checkpoint,
+    checkpoint_passed = passed,
+    on_checkpoint = on_checkpoint,
     pace_today = now$pace_kg,
     kcal_7d = mean(last7$kcal, na.rm = TRUE),
     protein_7d = mean(last7$protein_g, na.rm = TRUE),

@@ -77,6 +77,16 @@ test_that("the app starts and renders the Vitals plot", {
     expect_equal(lengths(regmatches(home, gregexpr("class=\"shelf-relic ", home))), length(oath$relics))
     for (page in c("roadmap", "scenarios", "reliquary")) expect_match(home, sprintf("tab: (&#39;|')%s", page))
     expect_match(home, "<details class=\"oath-tenets-fold\">")
+    # This week (home_week): the week's bar on Weight, sessions and km against
+    # the week's goals, a tick per number met, links to Weight and Engine
+    expect_match(home, "class=\"oath-strip oath-week\"")
+    expect_match(home, "Mon 4 – Sun 10 Feb")
+    expect_match(home, "<b>Trend: </b>\\s*-0.6 kg \\(plan -0.6\\)\\s*<span class=\"oath-week-tick\">")
+    expect_match(home, "<b>BJJ: </b>\\s*1 of 2\\s*</span>")                 # not met yet: no tick
+    expect_match(home, "<b>Lifting: </b>\\s*0 of 3\\s*</span>")
+    expect_match(home, "<b>Ridden: </b>\\s*50 of 38 km\\s*<span class=\"oath-week-tick\">")
+    expect_match(home, "tab: (&#39;|')weight(&#39;|'), inputs: \\{figure: (&#39;|')weeks")
+    expect_match(home, "tab: (&#39;|')engine(&#39;|'), inputs: \\{view: (&#39;|')rides")
     # The Reliquary's footer no longer carries the card prompt
     expect_no_match(rel, "Card prompt")
 

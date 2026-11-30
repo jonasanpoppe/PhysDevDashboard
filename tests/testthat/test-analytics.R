@@ -273,3 +273,24 @@ test_that("plan bands by heart-rate era: separate series, each 0-filled over its
   s <- analytics_series(d, analytics_variables(d))
   expect_setequal(s$series[s$variable == "z2_h"], c("z2_h@wrist", "z2_h@chest_strap"))
 })
+
+test_that("presets come from config/app.yml; a bad one stops the build with its name", {
+  p <- analytics_presets_from_config(yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml")))
+  expect_named(p, c("preset", "x", "y", "lag", "smooth"))
+  expect_gt(nrow(p), 0)
+  expect_type(p$lag, "integer")
+  one <- function(...) list(analytics_presets = list(utils::modifyList(
+    list(name = "P", pair = c("rhr", "hrv"), lag = 0, smooth = "7d"), list(...))))
+  expect_equal(analytics_presets_from_config(one())$y, "hrv")
+  expect_error(analytics_presets_from_config(one(lag = 1.5)), "P: lag must be a whole number")
+  expect_error(analytics_presets_from_config(one(lag = 15)), "P: lag")
+  expect_error(analytics_presets_from_config(one(smooth = "monthly")), "P: smooth")
+  expect_error(analytics_presets_from_config(one(pair = "rhr")), "P: needs a name and a pair")
+  expect_error(analytics_presets_from_config(list(analytics_presets = "rhr")), "must be a list")
+  expect_equal(nrow(analytics_presets_from_config(list())), 0)        # none: no presets
+  # Against the variables the data has
+  vars <- tibble::tibble(variable = c("rhr", "hrv"))
+  expect_equal(check_analytics_presets(analytics_presets_from_config(one()), vars)$x, "rhr")
+  expect_error(check_analytics_presets(analytics_presets_from_config(one(pair = c("rhr", "hvr"))), vars),
+               "P: no variable hvr")
+})

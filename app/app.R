@@ -53,26 +53,35 @@ for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) source(f,
 
 # Two looks, switched in the navbar: the Oath of Glory scheme (parchment,
 # Cinzel and Cormorant Garamond, linked from Google) and corporate mode
-# (white and slate, system sans). Charts take their colours from `physdev`,
-# swapped with the mode; ui_mode() makes every figure redraw. Both are
-# app-wide, not per session: fine for a one-person app, but two browsers in
-# different modes would follow the last switch.
+# (white and slate, system sans). Per browser session: the server keeps the
+# look in session$userData, which the session's modules share, so a phone and
+# a laptop open at once each keep their own. ui_mode() is the session's look
+# (reading it redraws a figure or page when the switch flips); ui_palette() is
+# its chart palette, passed to the plot functions as `pal`. Outside a session
+# (a test calling a module's code): the oath look.
 # PDD_LOOK = "corporate" (the demo) locks the corporate look: the page,
 # the charts and the words start corporate (no oath look while it loads),
 # the switch is hidden and nothing remembered in the browser applies.
 look_locked <- identical(Sys.getenv("PDD_LOOK"), "corporate")
 start_mode <- if (look_locked) "corporate" else "oath"
-physdev <- physdev_palettes[[start_mode]]
-ui_mode <- reactiveVal(start_mode)
+ui_mode <- function(session = getDefaultReactiveDomain()) {
+  look <- if (!is.null(session)) session$userData$look
+  if (is.null(look)) start_mode else look()
+}
+ui_palette <- function(session = getDefaultReactiveDomain()) physdev_palettes[[ui_mode(session)]]
 
 # Sidebars: open on desktop, closed on phones so the figure comes first
 sidebar_open <- list(desktop = "open", mobile = "closed")
 
 app_rules <- function(mode) {
   shared <- "
+     /* Compact tiles (Weight). The title and value rules include
+        .bslib-value-box: bslib's own rules for them are as specific and
+        load later, and won before (values far larger, wrapping inside a
+        word) */
      .tiles-compact .value-box-area { padding: 0.6rem 0.75rem !important; }
-     .tiles-compact .value-box-title { font-size: 0.8rem; margin-bottom: 0.15rem; }
-     .tiles-compact .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
+     .tiles-compact .bslib-value-box .value-box-title { font-size: 0.8rem; margin-bottom: 0.15rem; }
+     .tiles-compact .bslib-value-box .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
      .tiles-compact p { font-size: 0.7rem; line-height: 1.25; }
      .navbar .form-switch { margin: 0 0.5rem; }
      /* Tab and pill names in both looks (look_label) */
@@ -86,7 +95,11 @@ app_rules <- function(mode) {
         instead of pushing the page past its margins */
      @media (max-width: 576px) {
        html { font-size: 14px; }
-       .tiles-compact .value-box-value { font-size: 1.05rem; }
+       .tiles-compact .bslib-value-box .value-box-value { font-size: 1.05rem; }
+       /* Tiles two per row (bslib puts every grid in one column on phones),
+          each row as tall as its own tiles */
+       .tiles-compact.bslib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                                   grid-auto-rows: auto !important; }
        .card-body, .bslib-sidebar-layout > .main { overflow-x: auto; }
        table { font-size: 0.85rem; }
      }"
@@ -198,13 +211,14 @@ ui <- page_navbar(
 )
 
 server <- function(input, output, session) {
-  # Corporate mode: theme, chart colours and the oath pages' words (the tab
-  # and pill names switch in the browser, corporate_js)
+  # Corporate mode, for this session only: theme, chart colours (ui_palette())
+  # and the oath pages' words (the tab and pill names switch in the browser,
+  # corporate_js)
+  session$userData$look <- reactiveVal(start_mode)   # locked: corporate from the start
   observeEvent(input$corporate, {
     mode <- if (isTRUE(input$corporate)) "corporate" else "oath"
-    physdev <<- physdev_palettes[[mode]]
     session$setCurrentTheme(app_themes[[mode]])
-    ui_mode(mode)
+    session$userData$look(mode)
   }, ignoreInit = TRUE)
 
   # The tab and page in the URL (?tab=body&page=weight): a reload, or a

@@ -67,12 +67,16 @@ analytics_server <- function(id) {
     labels <- setNames(series$series_label, series$series)
     choices <- lapply(split(series, factor(series$group, levels = unique(series$group))),
                       \(s) setNames(s$series, s$series_label))
-    presets <- analytics_presets %>%
+    # The presets of config/app.yml (the build checked their variables);
+    # none in a database built before they moved there
+    presets <- (if (db_has_table("analytics_presets")) query("SELECT * FROM analytics_presets") else
+                  tibble(preset = character(), x = character(), y = character(), lag = integer(),
+                         smooth = character())) %>%
       mutate(x = vapply(x, \(v) resolve_series(series, v), ""),
              y = vapply(y, \(v) resolve_series(series, v), "")) %>%
       filter(!is.na(x), !is.na(y))
     last_day <- max(daily$date)
-    first <- presets[1, ]
+    first <- if (nrow(presets)) presets[1, ] else list()   # none: the first two series
 
     updateSelectInput(session, "preset", choices = c("Pick a preset" = "", presets$preset))
     updateSelectInput(session, "x", choices = choices, selected = first$x %||% series$series[1])
@@ -165,9 +169,9 @@ analytics_server <- function(id) {
 
     # No height: the plot is drawn at the size its (filling) container has.
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(input$view %||% "scatter",
-        scatter = plot_analytics_scatter(pair(), label_of(sx()), label_of(sy()), fit()),
+        scatter = plot_analytics_scatter(pair(), label_of(sx()), label_of(sy()), fit(), pal = pal),
         time = {
           ss <- time_series()
           validate(need(length(ss) > 0, "Pick a series."))
@@ -190,18 +194,18 @@ analytics_server <- function(id) {
           detrended <- if (show_trend || detrend() == "none") character() else
             vapply(Filter(\(s) s$agg != "sparse", ss), title, "")
           plot_analytics_time(d, sparse = sparse, detrended = detrended, overlay = overlay,
-                              ylab = if (overlay) "SDs from the mean" else NULL)
+                              ylab = if (overlay) "SDs from the mean" else NULL, pal = pal)
         },
         matrix = NULL)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 
     output$matrix <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       req(identical(input$view, "matrix"))
       m <- matrix_data()
       validate(need(any(!is.na(m$rho)), "Too few overlapping days in this period."))
-      plot_analytics_matrix(m, labels)
+      plot_analytics_matrix(m, labels, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "matrix"))
 

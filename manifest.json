@@ -6534,19 +6534,19 @@
       "checksum": "53df27d42eb6a49d77f034053cebc95c"
     },
     "app/app.R": {
-      "checksum": "f25512a574743690cd0fbc768336c40b"
+      "checksum": "87d389b552dfd7014b5095868b5cd8a4"
     },
     "app/db.R": {
-      "checksum": "2cb27ff91759aa4bed839891b21a5742"
+      "checksum": "05028eea259e20870df81c740ac2a67d"
     },
     "app/fill_plot.R": {
       "checksum": "81b7f68342a95948489cb6a398f65602"
     },
     "app/modules/analytics.R": {
-      "checksum": "13a61b0d4ee1935485c4fbfbe290014b"
+      "checksum": "24cfbcdd60617809bd5e42a083649d71"
     },
     "app/modules/benchmark.R": {
-      "checksum": "142f6530d2a6a7c397afb7c56d3fa51e"
+      "checksum": "d0367daaec5b70cbe13f92c27f45386c"
     },
     "app/modules/climbs.R": {
       "checksum": "39e643fcd4d75d5707064499e208237f"
@@ -6555,52 +6555,52 @@
       "checksum": "71e4ea59c924cb76806257654d6dc695"
     },
     "app/modules/fitness.R": {
-      "checksum": "f527238cdef4d450d51db0fdb4939f54"
+      "checksum": "4e8865d3e525f97f562df7b8e310e9ad"
     },
     "app/modules/oath.R": {
-      "checksum": "77d7216e0a4f878ca6ee903f64a82380"
+      "checksum": "ffbad4611dd7214365c0fe51ad749898"
     },
     "app/modules/plan.R": {
-      "checksum": "402f45795af11211653102720f06217d"
+      "checksum": "a05ad335d557175be1d5eaa74d2ac07f"
     },
     "app/modules/power.R": {
-      "checksum": "c6dd55aae15ee259b0d4d8e44556afb3"
+      "checksum": "59828259de79afe97e83dce9834dddea"
     },
     "app/modules/reliquary.R": {
       "checksum": "7f6c75178eebc34f9aa52c0f54799017"
     },
     "app/modules/rides.R": {
-      "checksum": "3dd1793270a39797cae3908260b405d5"
+      "checksum": "ebb9275ab76e954bb0e290c61866269b"
     },
     "app/modules/roadmap.R": {
       "checksum": "673a5eb911ee40c2c73a496ac37eeae3"
     },
     "app/modules/scenarios.R": {
-      "checksum": "ae9f457a36a0e5195eb8e808b5302899"
+      "checksum": "2fee2508685161f50843d7ac213dea38"
     },
     "app/modules/strength.R": {
-      "checksum": "e5b286b88fe1e7442d2be8ad36516835"
+      "checksum": "fb01d5337eb885e505abe7ceb63154cb"
     },
     "app/modules/vitals.R": {
-      "checksum": "629661fcac6b704345cc20a6eb59ff20"
+      "checksum": "4e65599638ca61bafcb192ab6ee85ec1"
     },
     "app/modules/weight.R": {
-      "checksum": "e50400dcfb58c0d7ac1bcf4d06adb7a1"
+      "checksum": "162da7ba33f1b09f3fcfef7538f1ce44"
     },
     "app/pages.R": {
       "checksum": "aa8ea6f9046c4b66b52483bdec70805c"
     },
     "app/www/oath.css": {
-      "checksum": "d4ad82ffc79b69f086ea10dd3e42338d"
+      "checksum": "0693183c894fd31b850047ec9ba4248e"
     },
     "demo/demo.db": {
-      "checksum": "3a22a34a7b9d688534a0400aba1c407c"
+      "checksum": "6ece6a901c2916d3a6090e45eb694ab9"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
     },
     "R/analytics.R": {
-      "checksum": "58b121a6249a8046d22aef9dfd5f6d9a"
+      "checksum": "22fa93931d1ba9e336b87d51e2d89d50"
     },
     "R/assign_bikes.R": {
       "checksum": "d01e4baf1a2254a1aa587dafaa72b8e5"
@@ -6621,7 +6621,7 @@
       "checksum": "48ba3b3151dc7d1291eeed4df35959ba"
     },
     "R/consistency.R": {
-      "checksum": "32ea68d7ff9a8e93138d29aad2855e8f"
+      "checksum": "7362bfe5888c16cba006946607dc0fc7"
     },
     "R/e1rm.R": {
       "checksum": "6496689187f6ad2031c0e01ff349181b"
@@ -6637,6 +6637,9 @@
     },
     "R/geo.R": {
       "checksum": "048737a40f47310d979ae244ef497336"
+    },
+    "R/home_week.R": {
+      "checksum": "1ff4708bc3f1fc1453c3a90aa387fa9a"
     },
     "R/homogenise.R": {
       "checksum": "d1eaf97ad8a66ee46c4f4195ba7c5b25"
@@ -6657,40 +6660,40 @@
       "checksum": "2ca4bae44d3e10b9e3710bf386b28422"
     },
     "R/plot_analytics.R": {
-      "checksum": "bad19d46f4ddb189bb9306d39fac1376"
+      "checksum": "248e897c2648ab2424bfaf7b6ad90201"
     },
     "R/plot_engine.R": {
-      "checksum": "cd8b19d14f9f7dfaf310b2e9ab88f109"
+      "checksum": "3c7410529706479ef70bbe512e43036e"
     },
     "R/plot_fitness.R": {
-      "checksum": "665540da55155149d55ddf0e43ac4eef"
+      "checksum": "e9876f15ac674bf292dc67dad5488105"
     },
     "R/plot_forecast.R": {
-      "checksum": "c6c9bfdd2c1f421f24b3cfa6bf8ec955"
+      "checksum": "9e7a5f47d99b5f2ad40155401e3fbde7"
     },
     "R/plot_quests.R": {
       "checksum": "827e32801c229696f93fcc4f33e5e42a"
     },
     "R/plot_riding.R": {
-      "checksum": "25d087cbb1f7c577d979ac605fab932a"
+      "checksum": "9ba91b5dcdba52f9bd643da59d1c1b8d"
     },
     "R/plot_scenarios.R": {
-      "checksum": "bfd476b12f13426536fd3514419a32a5"
+      "checksum": "56c92e380b095f0c94475984a33309da"
     },
     "R/plot_strength.R": {
-      "checksum": "7af76b896e07cf37e10db591c1ce40f2"
+      "checksum": "9fb04386891d8c9cc3bbe6bc88af6111"
     },
     "R/plot_vitals.R": {
-      "checksum": "a146c0cecb4736461a202c01ed050a11"
+      "checksum": "aa3e125c24d9230f126ed64cc34c61b5"
     },
     "R/plot_weight.R": {
-      "checksum": "fe0bfa6fb730be8800b9a733f09e237d"
+      "checksum": "e1054c1e8bdc57d0c7ec1700786bf05e"
     },
     "R/power_model.R": {
       "checksum": "4c6f23422be4a18e72c0bf9bb33b77c3"
     },
     "R/quests.R": {
-      "checksum": "6f6ac21b9e8d180f5d29155e46d59eac"
+      "checksum": "ff07ad0ca81c8d4144e40fed38f92e75"
     },
     "R/relics.R": {
       "checksum": "1f6b4c50989f37083ec36fba271bad3a"
@@ -6717,10 +6720,10 @@
       "checksum": "3480aa63b2a8e497123fc0fdcb294c85"
     },
     "R/theme_physdev.R": {
-      "checksum": "4b071e7043daff2cc983c1481a5d8c10"
+      "checksum": "3f95a644f1824f29de51ce6eccc99b8a"
     },
     "R/weight_plan.R": {
-      "checksum": "022417868868c1f358139a13e8790496"
+      "checksum": "5224901f36b5e21796ff6a4d1dd765d7"
     },
     "renv.lock": {
       "checksum": "5b92e8b1868c7602fae7658c75507994"

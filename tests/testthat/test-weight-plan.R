@@ -68,6 +68,18 @@ test_that("status: rate, ETA from today, checkpoint, sessions per week", {
   expect_equal(st$bjj_per_week, 0.75)
   expect_equal(st$protein_7d, 150)
   expect_equal(st$eta, pace_eta(st$date, st$trend_kg, fake_goal()))
+  expect_false(st$checkpoint_passed)                    # 1 Mar 2030, after the data: a projection
+  expect_equal(st$on_checkpoint, pace_curve(st$checkpoint, st$date, st$trend_kg, fake_goal()))
+})
+
+test_that("a checkpoint passed: the trend weight that day, not a projection into the past", {
+  d <- build_weight_daily(fake_macrofactor_daily(), fake_goal())
+  goal <- utils::modifyList(fake_goal(), list(checkpoint = "2030-01-20"))   # inside the data
+  st <- compute_weight_status(d, tibble::tibble(date = as.Date(character()), kind = character()), goal,
+                              list(protein_g_per_day = 140), list(bjj = list(per_week = 2), lifting = list(per_week = 3)))
+  expect_true(st$checkpoint_passed)
+  expect_equal(st$on_checkpoint, d$trend_kg[d$date == as.Date("2030-01-20")])
+  expect_false(is.na(st$on_checkpoint))
 })
 
 test_that("weeks: steps from the device, none for a week spanning the switch", {

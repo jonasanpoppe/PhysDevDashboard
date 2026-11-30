@@ -9,10 +9,10 @@ library(ggplot2)
 #                          with its range, time and heart rate as labels
 #   plot_plan_bands        hours per week in the plan's heart-rate bands
 
-plot_rides_cumulative <- function(cumulative, targets, years = NULL) {
+plot_rides_cumulative <- function(cumulative, targets, years = NULL, pal = physdev) {
   d <- cumulative
   if (!is.null(years)) d <- filter(d, year %in% years)
-  colours <- engine_year_colours(sort(unique(cumulative$year)))
+  colours <- engine_year_colours(sort(unique(cumulative$year)), pal = pal)
   d <- d %>% mutate(year = factor(year, levels = names(colours)))
   ends <- d %>% slice_max(doy, n = 1, by = year)
   # Even pace to the target, for target years that are shown
@@ -30,19 +30,19 @@ plot_rides_cumulative <- function(cumulative, targets, years = NULL) {
                        limits = c(1, 420)) +
     scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.05))) +
     labs(x = NULL, y = "Km so far this year") +
-    theme_physdev(grid = "y") +
+    theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
   if (nrow(pace) > 0) {
-    p <- p + geom_line(data = pace, aes(doy, km, group = year), colour = physdev$accent,
+    p <- p + geom_line(data = pace, aes(doy, km, group = year), colour = pal$accent,
                        linetype = "22", linewidth = 0.6, inherit.aes = FALSE) +
       geom_text(data = filter(pace, doy == 365), aes(doy, km, label = sprintf("%s target %s km", year, format(target_km, big.mark = ","))),
-                inherit.aes = FALSE, hjust = -0.05, size = 3, colour = physdev$accent)
+                inherit.aes = FALSE, hjust = -0.05, size = 3, colour = pal$accent)
   }
   p
 }
 
-plot_rides_monthly <- function(rides, years = NULL) {
-  colours <- engine_year_colours(sort(unique(rides$year)))
+plot_rides_monthly <- function(rides, years = NULL, pal = physdev) {
+  colours <- engine_year_colours(sort(unique(rides$year)), pal = pal)
   d <- rides
   if (!is.null(years)) d <- filter(d, year %in% years)
   d <- d %>% summarise(.by = c(year, month), km = sum(km)) %>%
@@ -53,29 +53,29 @@ plot_rides_monthly <- function(rides, years = NULL) {
     scale_x_continuous(breaks = 1:12, labels = month.abb) +
     scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.05))) +
     labs(x = NULL, y = "Km per month") +
-    theme_physdev(grid = "y") +
+    theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
 }
 
-plot_benchmark <- function(attempts) {
+plot_benchmark <- function(attempts, pal = physdev) {
   d <- attempts %>% mutate(date = as.Date(date), clean = status %in% c("clean", "top"),
                            wkg_low = wkg * power_low / power_w, wkg_high = wkg * power_high / power_w,
                            label = sprintf("%s · %s bpm%s", fmt_mmss(moving_s), round(hr_end),
                                            ifelse(stop_s > 2, sprintf(" · %ss stop", round(stop_s)), "")))
   ggplot(d, aes(date, wkg)) +
-    geom_linerange(aes(ymin = wkg_low, ymax = wkg_high), colour = physdev$accent, alpha = 0.35, linewidth = 0.8) +
-    geom_point(data = filter(d, clean), shape = 21, size = 3.5, fill = physdev$accent, colour = physdev$bg) +
-    geom_point(data = filter(d, !clean), shape = 21, size = 3.5, fill = physdev$bg, colour = physdev$accent, stroke = 1.2) +
-    geom_text(aes(label = label), vjust = -1.4, size = 3, colour = physdev$fg) +
+    geom_linerange(aes(ymin = wkg_low, ymax = wkg_high), colour = pal$accent, alpha = 0.35, linewidth = 0.8) +
+    geom_point(data = filter(d, clean), shape = 21, size = 3.5, fill = pal$accent, colour = pal$bg) +
+    geom_point(data = filter(d, !clean), shape = 21, size = 3.5, fill = pal$bg, colour = pal$accent, stroke = 1.2) +
+    geom_text(aes(label = label), vjust = -1.4, size = 3, colour = pal$fg) +
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = 0.1)) +
     scale_y_continuous(expand = expansion(mult = c(0.05, 0.2))) +
     labs(x = NULL, y = "Estimated W/kg") +
-    theme_physdev(grid = "y")
+    theme_physdev(grid = "y", pal = pal)
 }
 
 plan_band_colours <- c("Zone 2" = "#5C8F2A", "Sweet spot" = "#1F7FB8", "Above the cap" = "#B5533C")
 
-plot_plan_bands <- function(bands, from = NULL) {
+plot_plan_bands <- function(bands, from = NULL, pal = physdev) {
   d <- bands %>% mutate(date = as.Date(date))
   if (!is.null(from)) d <- filter(d, date >= from)
   d <- d %>% mutate(week = date - (as.integer(format(date, "%u")) - 1L)) %>%
@@ -89,6 +89,6 @@ plot_plan_bands <- function(bands, from = NULL) {
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = 0.01)) +
     scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
     labs(x = "Week starting", y = "Hours in band") +
-    theme_physdev(grid = "y") +
+    theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
 }

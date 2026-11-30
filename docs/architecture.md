@@ -47,6 +47,7 @@ Three rules hold the flow together:
 | Task runner | `just` | The entry point for everything; see below |
 | Backups | `restic` to an S3-compatible bucket | Encrypted snapshots of `data/`, `config/`, `private/`, `.env` |
 | Remote access | Tailscale (`tailscale serve`) | The app on the tailnet only; never `funnel` |
+| Running it | systemd user units (`tools/systemd/`) | The app as a service; the weekly routine on a timer (see "Running it") |
 | Leak guard | Python (standard library) in a git pre-push hook | `tools/check_leaks.py` checks every push for private data (see "Secrets and private data") |
 
 ## Commands
@@ -54,12 +55,39 @@ Three rules hold the flow together:
 `just --list` prints every recipe with what it does; the justfile is the one
 place they are defined. The everyday ones: `doctor` (tools, secrets, personal
 config and that the plan's config agrees with itself), `fetch`, `build`,
-`test`, `app`, `backup`.
+`test`, `app`, `backup`; with the app as a service, `app-restart`,
+`service-status` and `weekly`.
 
 ## Environment
 
 Everything lives inside WSL2's Linux filesystem, never under `/mnt/c`: file
 locks across the Windows/WSL boundary are unreliable and I/O is slow.
+
+## Running it
+
+The app and the weekly routine run as systemd user units of this user
+(`tools/systemd/`). `just service-install` puts them in place, once per
+machine; `just service-remove` takes them out again.
+
+- **`pdd-app.service`** runs `just app`. It restarts itself after a crash
+  and, with linger on (the install turns it on), starts when WSL starts.
+  Its log: `journalctl --user -u pdd-app`. R code loads at start, so after
+  a change to `R/` or `app/`: `just app-restart`. The CSS is read live, and
+  the data follows a rebuild by itself (see "The app").
+- **`pdd-weekly.timer`** starts `just weekly` on Sunday evening, or as soon
+  as WSL runs again after a missed Sunday: fetch, build, backup, a restore
+  test every 28 days, doctor; a log per run in `logs/` (gitignored). It
+  builds only on `main` with nothing uncommitted (a build from a work
+  branch could write tables the running app doesn't know), then restarts
+  the app, so the app runs the code that built the database. A failed step
+  (Garmin asking for a new login, say) doesn't stop the others; `just
+  service-status` shows how the last run ended.
+- **WSL has to keep running.** systemd services don't keep a WSL instance
+  alive: WSL stops it once its last terminal has been closed for
+  `instanceIdleTimeout` (`[general]` in `%UserProfile%\.wslconfig`,
+  default 15 s), and the services with it; `-1` turns that off. After a
+  Windows restart, WSL starts with the first terminal, or with a task at
+  logon.
 
 ## Repository layout
 
@@ -74,7 +102,9 @@ app/               app.R, db.R, modules/<view>.R
 config/            personal config (gitignored); *.example.* twins committed (see "Config")
 tests/testthat/    tests
 docs/              this file, sources.md
-tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it
+tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it;
+                   systemd/: the app as a service, the weekly routine's timer (see "Running it")
+logs/              the weekly routine's logs (gitignored)
 demo/              the public demo: synthetic data generator, demo.db (see "The demo")
 app.R              the demo's entry point (Posit Connect Cloud)
 private/           private specs and plans (gitignored)
@@ -147,7 +177,7 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   modification time, so a new session doesn't reopen the database ~55
   times, and a rebuild empties it. Figures are cached app-wide with
   `bindCache(plot_key(input, "<output>"))`: the figure, its module's
-  inputs, the look and the database's time.
+  inputs, the session's look and the database's time.
 - Phones: sidebars start closed (`sidebar_open`); a dropped connection
   reloads the page when it is visible again (`reconnect_js`), and the tab
   and page live in the URL (`?tab=body&page=weight`), so the reload opens
@@ -156,13 +186,19 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   Roadmap, Scenarios), Body (pills: Weight, Strength, Vitals), Engine (its
   own view selector in the sidebar) and Analytics. Home, the Quest Board,
   is the hub: a Today strip (level, the roadmap's current phase and next
-  gate), the quest cards and the relic shelf, each linking to its full page.
+  gate), a This week strip (`home_week`, `R/home_week.R`: the week's change
+  in trend weight against its plan, the same bar as on Weight; sessions and
+  km so far against the week's goals), the quest cards and the relic shelf,
+  each linking to its full page.
   A card shows its number over time against the target (`quest_history`:
   `quest_now()` week by week, so the chart ends on the card's number;
   inline SVG from `R/plot_quests.R`), or one pip per stage; its notes fold
   under Details. From 1400 px wide Home fits one screen: the poster (title,
-  Today, main quest, relics) left, the board and the rules right, three
-  cards a row (four from 1800 px), charts sized by the screen's height.
+  Today, main quest, relics) left; This week, the board and the rules right
+  (This week sits there, not under Today, because the board column has room
+  to spare: under Today Home scrolled at 1400 to 1600 px), three cards a row
+  (four from 1800 px), charts sized by the screen's height. On phones This
+  week follows Today.
   Statuses override a projection's verdict (`quest_status()`): Preparing
   before `progress_start`, then Met or Missed once a numeric quest's
   deadline has passed (its value that day against the target), and
@@ -172,8 +208,13 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   the day it is viewed reads Provisional (`quest_stale()`).
   A link names a page (`link: {tab}` in `config/oath.yml`); `oath_follow()`
   opens its tab and pill through `app_pages`.
-- Tab and pill names exist in both looks (`look_label()`); the corporate
-  switch sets `body.pdd-corporate` in the browser to show the plain ones.
+- Two looks, oath and corporate, per browser session: the server keeps
+  each session's look in `session$userData` (`ui_mode()`), so a phone and a
+  laptop open at once each keep theirs. Plot functions take the palette as
+  `pal` (`ui_palette()` in the app, the oath look by default) and never
+  read a global one (`tests/testthat/test-plot-looks.R` checks). Tab and
+  pill names exist in both looks (`look_label()`); the corporate switch
+  sets `body.pdd-corporate` in the browser to show the plain ones.
 - Shared helpers (formatters, the session count) are in `R/common.R`; the
   colours in `R/theme_physdev.R`, which also writes the CSS colour tokens
   that `app/www/oath.css` uses.
@@ -232,6 +273,9 @@ Personal settings live in `config/` (gitignored), each with an invented
   scenario assumptions. Its numbers are filled from goals.yml
   (`R/plan_config.R`); text names them as `{weight_goal.target_kg}`.
 - `athlete.yml`: zones, the climb matching and power model settings.
+- `app.yml`: **the app's own choices**: Analytics' presets (a pair of
+  variables, the lag, the smoothing). The build checks them against the
+  data's variables and stops on one it doesn't have.
 
 `just doctor` and the start of `just build` stop when a number is written in
 both files and differs, a reference leads nowhere, or a plan number is typed

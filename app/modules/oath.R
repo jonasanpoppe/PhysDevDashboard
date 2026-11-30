@@ -34,9 +34,10 @@ goto_js <- function(ns, tab, inputs = "{}") {
   sprintf("Shiny.setInputValue('%s', {tab: '%s', inputs: %s}, {priority: 'event'})", ns("goto"), tab, inputs)
 }
 
-# A link from a hub strip to its full page
-oath_more <- function(ns, tab, label) {
-  tags$a(class = "oath-more", href = "#", onclick = paste0(goto_js(ns, tab), "; return false;"), label)
+# A link from a hub strip to its full page; inputs: that page's settings
+# (ids inside its module), as a JavaScript object
+oath_more <- function(ns, tab, label, inputs = "{}") {
+  tags$a(class = "oath-more", href = "#", onclick = paste0(goto_js(ns, tab, inputs), "; return false;"), label)
 }
 
 # The picture on a card: the chart of its number (quest_history) with the
@@ -110,6 +111,45 @@ oath_today <- function(level, now, cfg, as_of, ns, plain) {
       oath_more(ns, "roadmap", if (plain) "Timeline \u2192" else "Roadmap \u2192"))
 }
 
+# This week (home_week, R/home_week.R): the week's change in trend weight
+# against its plan (Weight's bar for the week), the sessions and the km so
+# far against the week's goals. A tick once a number is met; none while the
+# week runs and it isn't yet. Links: Weight's week by week, Engine's rides.
+# Placed atop the board column (desktop); after Today on phones.
+oath_week <- function(hw, ns) {
+  if (is.null(hw) || nrow(hw) == 0) return(NULL)
+  w <- hw[1, ]
+  week <- as.Date(w$week)
+  day <- function(d, month = TRUE) sub(" 0", " ", format(as.Date(d), if (month) "%a %d %b" else "%a %d"))
+  short <- function(d) sub("^0", "", format(as.Date(d), "%d %b"))
+  tick <- function(ok) if (isTRUE(ok)) span(class = "oath-week-tick", "\u2713")
+  of <- function(n, goal, unit = "", fmt = fmt_plain) {
+    if (is.na(goal)) sprintf("%s%s", n, unit) else sprintf("%s of %s%s", n, fmt(goal), unit)
+  }
+  change <- function(x) sub("^[-+](0\\.0)$", "\\1", sprintf("%+.1f", x))   # 0.0, not -0.0 or +0.0
+  weight <- if (!isTRUE(w$in_export)) sprintf("no export this week (last: %s)", short(w$export_day)) else
+    if (is.na(w$trend_change)) "\u2013" else
+      sprintf("%s kg (%s)", change(w$trend_change),
+              if (is.na(w$goal_change)) "before the plan" else paste("plan", change(w$goal_change)))
+  lifting <- if (as.Date(w$lifting_to) < week) "no export this week" else
+    paste0(of(w$lifting, w$lifting_goal),
+           if (as.Date(w$lifting_to) < as.Date(w$as_of)) sprintf(" (to %s)", short(w$lifting_to)) else "")
+  # The label and the dates, the numbers on lines of their own, the links
+  # last (oath.css): compact in a column of any width
+  div(class = "oath-strip oath-week",
+      div(class = "oath-strip-label", "This week"),
+      span(class = "oath-week-dates",
+           sprintf("%s \u2013 %s", day(week, format(week, "%m") != format(week + 6, "%m")), day(week + 6))),
+      div(class = "oath-strip-body",
+          span(tags$b("Trend: "), weight, tick(w$weight_met)),
+          span(tags$b("BJJ: "), of(w$bjj, w$bjj_goal), tick(w$bjj >= w$bjj_met_at)),
+          span(tags$b("Lifting: "), lifting, tick(as.Date(w$lifting_to) >= week && w$lifting >= w$lifting_met_at)),
+          span(tags$b("Ridden: "), of(fmt_num(w$km), w$km_pace, " km", fmt_num), tick(w$km >= w$km_pace))),
+      div(class = "oath-week-links",
+          oath_more(ns, "weight", "Weight \u2192", "{figure: 'weeks'}"),
+          oath_more(ns, "engine", "Rides \u2192", "{view: 'rides'}")))
+}
+
 # The relic shelf: a small tile per relic (its art once unlocked), the hint
 # on hover; the shelf opens the Reliquary
 oath_shelf <- function(relics, ns, plain) {
@@ -144,6 +184,7 @@ oath_server <- function(id) {
     phases <- if (db_has_table("roadmap_phases")) query("SELECT * FROM roadmap_phases ORDER BY ord") else NULL
     gates <- if (db_has_table("roadmap_gates")) query("SELECT * FROM roadmap_gates ORDER BY ord") else NULL
     now <- roadmap_now(phases, gates)
+    week <- if (db_has_table("home_week")) query("SELECT * FROM home_week") else NULL   # an older database: no strip
     win <- quest_window(cfg, board$as_of[1])
     year <- as.integer(cfg$year %||% format(as.Date(board$as_of[1]), "%Y"))
 
@@ -202,6 +243,9 @@ oath_server <- function(id) {
                 div(class = "oath-footer-right", sub("{level}", level, copy$footer %||% "", fixed = TRUE)))
           ),
           div(class = "oath-board-col",
+            # This week: atop the board on desktop, where the column has room
+            # (Home keeps to one screen); right after Today on phones (oath.css)
+            oath_week(week, session$ns),
             div(class = "oath-section oath-board-section",
                 div(class = "oath-section-head",
                     h2(if (plain) pc$board_title %||% "Goals" else copy$board_title %||% "The Quest Board"),

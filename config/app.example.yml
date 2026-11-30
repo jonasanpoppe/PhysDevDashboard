@@ -1,0 +1,13 @@
+# The app's own choices that you can change without touching code. The
+# plan's numbers live in goals.yml, how the oath shows and judges them in
+# oath.yml. Copy to config/app.yml (gitignored) and edit there.
+
+# Analytics: the pairs offered as presets; the first is selected when the
+# tab opens. pair: two variables, X then Y (`variable` in analytics_registry,
+# R/analytics.R; e1RM variables as e1rm_<lift>); a preset uses each
+# variable's newest measured device era. lag: the days Y follows X (0 to
+# 14). smooth: daily, 7d or weekly. The build stops on a preset that names
+# a variable the data doesn't have.
+analytics_presets:
+  - {name: "Sleep and HRV (same night)", pair: [sleep_h, hrv], lag: 0, smooth: daily}
+  - {name: "Scale weight and resting HR", pair: [scale_kg, rhr], lag: 0, smooth: 7d}
