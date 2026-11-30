@@ -33,8 +33,15 @@ is allowed only as a derived, labelled series beside the originals.
   not used: 0 on days without a sync and a changing mix of sources; steps
   come from the device (Fitbit, then Garmin).
 - **Landing:** `data/landing/macrofactor/MacroFactor-<YYYYMMDDhhmmss>.<ext>`,
-  dropped unchanged. Three kinds share one name pattern: summary `.xlsx`, food
-  log `.csv`, workout log `.csv` (told apart by header).
+  dropped unchanged. Four kinds share one name pattern: summary `.xlsx`
+  (always the full history), quick export `.xlsx` (a food log and a workout
+  log for a chosen range), food log `.csv`, workout log `.csv` (the CSVs told
+  apart by header, the workbooks by their sheets). The summary comes from the
+  newest summary export. The food and workout logs come from all their
+  exports, merged per day: an export covers its first to its last day, and
+  each day comes from the newest export covering it. A partial export adds
+  to the history and never shortens it; an edit or a deletion in a newer
+  export replaces that day.
 - **Dates:** local calendar dates as logged in the app; no conversion.
 - **Model outputs:** trend weight and expenditure are recalculated by
   MacroFactor after edits; store them with the export date.

@@ -64,15 +64,23 @@ plot_analytics_time <- function(d, sparse = character(), detrended = character()
   p + alpha + scale_x_date(date_labels = "%b %Y") + labs(x = NULL, y = ylab)
 }
 
-plot_analytics_scatter <- function(pair, xlab, ylab, fit = "linear", pal = physdev) {
+# by_year: one fit per year, in the year's colour and without a band (for
+# the eye: overlapping bands hide the points); a year needs 5 points.
+plot_analytics_scatter <- function(pair, xlab, ylab, fit = "linear", by_year = FALSE, pal = physdev) {
   colours <- engine_year_colours(sort(unique(pair$year)), pal = pal)
   d <- pair %>% mutate(year = factor(year, levels = names(colours)))
   if (fit == "log") d <- filter(d, x > 0)
-  smooth <- if (fit == "loess") {
+  method <- if (fit == "loess") "loess" else "lm"
+  formula <- if (fit == "loess") y ~ x else analytics_fit_formula(fit)
+  smooth <- if (by_year) {
+    list(geom_smooth(data = filter(d, n() >= 5, .by = year), aes(colour = year, group = year),
+                     method = method, formula = formula, se = FALSE, linewidth = 0.8),
+         scale_colour_manual(values = colours, guide = "none"))
+  } else if (fit == "loess") {
     geom_smooth(method = "loess", formula = y ~ x, span = 0.75, colour = pal$fg_muted,
                 fill = pal$fg_subtle, alpha = 0.25, linewidth = 0.7)
   } else {
-    geom_smooth(method = "lm", formula = analytics_fit_formula(fit), colour = pal$fg_muted,
+    geom_smooth(method = "lm", formula = formula, colour = pal$fg_muted,
                 fill = pal$fg_subtle, alpha = 0.25, linewidth = 0.7)
   }
   ggplot(d, aes(x, y)) +

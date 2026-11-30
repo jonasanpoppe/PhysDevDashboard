@@ -13,23 +13,25 @@ list(
 
   # ── Source file tracking ─────────────────────────────────────────────────────
   # Targets will re-run downstream steps if these files change
-  # MacroFactor: newest export of each kind (summary xlsx, food log csv,
-  # workout csv). Re-checks the folder every run so a new export is picked up.
+  # MacroFactor: the newest summary (always the full history); the food and
+  # workout logs from all their exports, merged per day (a partial export
+  # adds, never replaces; R/find_macrofactor_exports.R). Re-checks the
+  # folder every run so a new export is picked up.
   tar_target(
     macrofactor_file,
-    find_macrofactor_exports("data/landing/macrofactor")$summary,
+    find_macrofactor_exports("data/landing/macrofactor", types = "summary")$summary,
     format = "file",
     cue = tar_cue(mode = "always")
   ),
   tar_target(
-    macrofactor_food_log_file,
-    find_macrofactor_exports("data/landing/macrofactor")$food_log,
+    macrofactor_food_log_files,
+    macrofactor_log_files("data/landing/macrofactor", "food_log"),
     format = "file",
     cue = tar_cue(mode = "always")
   ),
   tar_target(
-    macrofactor_workouts_file,
-    find_macrofactor_exports("data/landing/macrofactor")$workout_log,
+    macrofactor_workouts_files,
+    macrofactor_log_files("data/landing/macrofactor", "workout_log"),
     format = "file",
     cue = tar_cue(mode = "always")
   ),
@@ -92,14 +94,14 @@ list(
   tar_target(
     macrofactor_food_log,
     load_macrofactor_food_log(
-      path    = macrofactor_food_log_file,
+      path    = macrofactor_food_log_files,
       db_path = "db/health.db"
     )
   ),
   tar_target(
     macrofactor_workout_sets,
     load_macrofactor_workouts(
-      path       = macrofactor_workouts_file,
+      path       = macrofactor_workouts_files,
       bodyweight = dplyr::select(macrofactor_daily, date, bodyweight_kg = trend_weight_kg),
       db_path    = "db/health.db"
     )
@@ -487,6 +489,26 @@ list(
       presets = analytics_presets,
       db_path = "db/health.db"
     )
+  ),
+  # Data checks against your own history (R/data_flags.R): a measured value
+  # far from the days around it is flagged, never dropped. The reviewed
+  # flags are an optional file, read on every run.
+  tar_target(
+    data_check_scores,
+    score_data_checks(analytics_daily,
+                      analytics_variables(analytics_daily,
+                                          e1rm_names(strength_sessions, goals_config$strength_forecast)),
+                      settings = data_check_settings(app_config))
+  ),
+  tar_target(
+    data_flags,
+    write_data_flags(
+      detect_data_flags(settings = data_check_settings(app_config),
+                        reviewed = read_reviewed_flags("config/data_flags_reviewed.csv"),
+                        scored = data_check_scores),
+      scored = data_check_scores,
+      db_path = "db/health.db"),
+    cue = tar_cue(mode = "always")
   ),
 
   # ── Marts ────────────────────────────────────────────────────────────────────

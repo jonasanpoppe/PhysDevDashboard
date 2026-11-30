@@ -6531,10 +6531,10 @@
   },
   "files": {
     "app.R": {
-      "checksum": "53df27d42eb6a49d77f034053cebc95c"
+      "checksum": "2f07421c73abeb96d5a1354c60f91b90"
     },
     "app/app.R": {
-      "checksum": "87d389b552dfd7014b5095868b5cd8a4"
+      "checksum": "46675f33e658bf59dacca5a1093b64cf"
     },
     "app/db.R": {
       "checksum": "05028eea259e20870df81c740ac2a67d"
@@ -6543,10 +6543,13 @@
       "checksum": "81b7f68342a95948489cb6a398f65602"
     },
     "app/modules/analytics.R": {
-      "checksum": "24cfbcdd60617809bd5e42a083649d71"
+      "checksum": "b98de85098b39ed106205d927ba76c19"
     },
     "app/modules/benchmark.R": {
       "checksum": "d0367daaec5b70cbe13f92c27f45386c"
+    },
+    "app/modules/checks.R": {
+      "checksum": "4fb4555788e07b722edd52ec3e7cf2ae"
     },
     "app/modules/climbs.R": {
       "checksum": "39e643fcd4d75d5707064499e208237f"
@@ -6588,13 +6591,13 @@
       "checksum": "162da7ba33f1b09f3fcfef7538f1ce44"
     },
     "app/pages.R": {
-      "checksum": "aa8ea6f9046c4b66b52483bdec70805c"
+      "checksum": "d5cb90689a9ebb29e4c7f505ca5cb1c0"
     },
     "app/www/oath.css": {
       "checksum": "0693183c894fd31b850047ec9ba4248e"
     },
     "demo/demo.db": {
-      "checksum": "6ece6a901c2916d3a6090e45eb694ab9"
+      "checksum": "ff09d97857b7e48f61fe37bd7719e827"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
@@ -6623,11 +6626,14 @@
     "R/consistency.R": {
       "checksum": "7362bfe5888c16cba006946607dc0fc7"
     },
+    "R/data_flags.R": {
+      "checksum": "3f5b60e6a1cf04afd83da61d44d983cf"
+    },
     "R/e1rm.R": {
       "checksum": "6496689187f6ad2031c0e01ff349181b"
     },
     "R/find_macrofactor_exports.R": {
-      "checksum": "0991111a4a31d0a498c67581c1731334"
+      "checksum": "9901b74c748146ca715d6301c817deba"
     },
     "R/fitness_model.R": {
       "checksum": "6fa6298c5e74c7befc0f2b5be22da7b9"
@@ -6648,10 +6654,10 @@
       "checksum": "0383b9e160c178857559e5ea2d962a13"
     },
     "R/load_macrofactor_food_log.R": {
-      "checksum": "2d6a452a575cc922f4891df00c130553"
+      "checksum": "1e304156ce8f54d77ecabe74751baa25"
     },
     "R/load_macrofactor_workouts.R": {
-      "checksum": "c411ed28fe3683c3e1e7f72036ef960b"
+      "checksum": "ca4527418615288a6c25b60ab854dff9"
     },
     "R/load_macrofactor.R": {
       "checksum": "84abc0d3a58a83a4f649b11a0a98517e"
@@ -6660,7 +6666,10 @@
       "checksum": "2ca4bae44d3e10b9e3710bf386b28422"
     },
     "R/plot_analytics.R": {
-      "checksum": "248e897c2648ab2424bfaf7b6ad90201"
+      "checksum": "1f7761d433978f2e74fbbee03b77973b"
+    },
+    "R/plot_data_checks.R": {
+      "checksum": "f7cc41c2223c8540db18d08acf80390e"
     },
     "R/plot_engine.R": {
       "checksum": "3c7410529706479ef70bbe512e43036e"
