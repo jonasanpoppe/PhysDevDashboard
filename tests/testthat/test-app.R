@@ -234,3 +234,21 @@ test_that("a verdict chip never fails the page, even for a verdict it doesn't kn
   expect_match(chip, "something_new")
   expect_match(chip, "verdict-icon\">–<")
 })
+
+test_that("PDD_LOOK=corporate (the demo) starts every session corporate, the switch untouched", {
+  dir <- withr::local_tempdir()
+  fake <- write_fake_app_db(dir)
+  dir.create(file.path(dir, "relics"))
+  withr::local_envvar(PDD_DB = fake$db, PDD_RELIC_ART = file.path(dir, "relics"), PDD_LOOK = "corporate")
+  app <- shiny::shinyAppDir(testthat::test_path("..", "..", "app"))
+  shiny::testServer(app, {
+    home <- as.character(output$`oath-page`$html)
+    expect_match(home, "oath-corporate")
+    expect_no_match(home, "The Wandering Squire")
+  })
+  # Without it (your app): the oath look
+  withr::local_envvar(PDD_LOOK = NA)
+  shiny::testServer(shiny::shinyAppDir(testthat::test_path("..", "..", "app")), {
+    expect_no_match(as.character(output$`oath-page`$html), "oath-corporate")
+  })
+})
