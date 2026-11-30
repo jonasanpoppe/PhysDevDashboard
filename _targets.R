@@ -339,9 +339,17 @@ list(
   ),
 
   # ── Weight against the plan (goals in config/goals.yml) ───────────────────────
-  tar_target(weight_daily, build_weight_daily(macrofactor_daily, goals_config$weight_goal)),
+  # Underreported intake days (R/data_flags.R, the data checks' settings) left
+  # out of the averages, as Data checks flags them; accepted ones count
+  tar_target(weight_daily, build_weight_daily(macrofactor_daily, goals_config$weight_goal,
+                                              data_check_settings(app_config),
+                                              reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
+             cue = tar_cue(mode = "always")),
   tar_target(sessions_daily, build_sessions(strava_activities, lifting_sets, goals_config$sessions)),
-  tar_target(weight_weekly, build_weight_weekly(weight_daily, sessions_daily, goals_config$weight_goal, device_steps)),
+  tar_target(weight_weekly, build_weight_weekly(weight_daily, sessions_daily, goals_config$weight_goal, device_steps,
+                                                checks = data_check_settings(app_config),
+                                                reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
+             cue = tar_cue(mode = "always")),
   tar_target(
     weight_status,
     # Sessions counted to today and judged at adherence_met, the rate over
@@ -460,7 +468,7 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables, home_week_table)
+           strength_forecast, riding_tables, home_week_table, data_flags)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")
@@ -527,12 +535,16 @@ list(
       run_data_checks(db_path = "db/health.db")
     }
   ),
-  # Steps from the wrist device, Fitbit and Garmin eras (not MacroFactor's)
+  # Steps from the wrist device, Fitbit and Garmin eras (not MacroFactor's).
+  # The marts name every staging table they read: a target reruns when one
+  # of its inputs' values changes, and data_checks' value (its findings)
+  # often stays the same when new data arrives, so depending on it alone
+  # left the marts on old data.
   tar_target(sql_device_steps, "sql/marts/device_steps.sql", format = "file"),
   tar_target(
     device_steps,
     {
-      data_checks
+      list(data_checks, steps_daily, garmin_api_daily)
       run_sql(sql_device_steps, read_back = "device_steps", db_path = "db/health.db")
     }
   ),
@@ -540,7 +552,8 @@ list(
   tar_target(
     vitals_daily,
     {
-      data_checks
+      list(data_checks, rhr_daily, hrv_daily, rr_daily, spo2_daily, temperature_daily, fitbit_sleep_daily,
+           garmin_api_daily)
       run_sql(sql_vitals_daily, read_back = "vitals_daily", db_path = "db/health.db")
     }
   ),

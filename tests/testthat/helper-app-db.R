@@ -26,6 +26,7 @@ write_fake_app_db <- function(dir) {
   # consistency check (R/consistency.R) runs on this database too
   cfgs <- example_configs()
   oath <- cfgs$oath
+  source(testthat::test_path("..", "..", "R", "data_flags.R"), local = TRUE)
   source(testthat::test_path("..", "..", "R", "weight_plan.R"), local = TRUE)
   wd <- build_weight_daily(fake_macrofactor_daily(), fake_goal())
   ws <- tibble::tibble(date = max(wd$date) - 1, kind = "bjj", source = "strava")

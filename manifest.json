@@ -6549,7 +6549,7 @@
       "checksum": "d0367daaec5b70cbe13f92c27f45386c"
     },
     "app/modules/checks.R": {
-      "checksum": "4fb4555788e07b722edd52ec3e7cf2ae"
+      "checksum": "50dfb28d359a1d2c2fadaff5c8e219de"
     },
     "app/modules/climbs.R": {
       "checksum": "39e643fcd4d75d5707064499e208237f"
@@ -6588,7 +6588,7 @@
       "checksum": "4e65599638ca61bafcb192ab6ee85ec1"
     },
     "app/modules/weight.R": {
-      "checksum": "162da7ba33f1b09f3fcfef7538f1ce44"
+      "checksum": "37f7223eee2816c9ad20fc19f42497cd"
     },
     "app/pages.R": {
       "checksum": "d5cb90689a9ebb29e4c7f505ca5cb1c0"
@@ -6597,7 +6597,7 @@
       "checksum": "0693183c894fd31b850047ec9ba4248e"
     },
     "demo/demo.db": {
-      "checksum": "ff09d97857b7e48f61fe37bd7719e827"
+      "checksum": "bf5e87a867f649c21dd759a2b5694887"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
@@ -6624,10 +6624,10 @@
       "checksum": "48ba3b3151dc7d1291eeed4df35959ba"
     },
     "R/consistency.R": {
-      "checksum": "7362bfe5888c16cba006946607dc0fc7"
+      "checksum": "5aec214714ac99294e99e6c7ebc794b1"
     },
     "R/data_flags.R": {
-      "checksum": "3f5b60e6a1cf04afd83da61d44d983cf"
+      "checksum": "b82ae4037f3e2b5f7f294d7c52c665bc"
     },
     "R/e1rm.R": {
       "checksum": "6496689187f6ad2031c0e01ff349181b"
@@ -6669,7 +6669,7 @@
       "checksum": "1f7761d433978f2e74fbbee03b77973b"
     },
     "R/plot_data_checks.R": {
-      "checksum": "f7cc41c2223c8540db18d08acf80390e"
+      "checksum": "13f3413848b42b1c908d08565de2b0c1"
     },
     "R/plot_engine.R": {
       "checksum": "3c7410529706479ef70bbe512e43036e"
@@ -6696,7 +6696,7 @@
       "checksum": "aa3e125c24d9230f126ed64cc34c61b5"
     },
     "R/plot_weight.R": {
-      "checksum": "e1054c1e8bdc57d0c7ec1700786bf05e"
+      "checksum": "c2982a5a1eb330b11f1a841bdadf8cf9"
     },
     "R/power_model.R": {
       "checksum": "4c6f23422be4a18e72c0bf9bb33b77c3"
@@ -6732,7 +6732,7 @@
       "checksum": "3f95a644f1824f29de51ce6eccc99b8a"
     },
     "R/weight_plan.R": {
-      "checksum": "5224901f36b5e21796ff6a4d1dd765d7"
+      "checksum": "06402a11294769d08bca8c3aaf4f0371"
     },
     "renv.lock": {
       "checksum": "5b92e8b1868c7602fae7658c75507994"

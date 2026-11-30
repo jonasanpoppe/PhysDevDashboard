@@ -39,8 +39,12 @@ pace_eta <- function(from_date, from_kg, goal) {
 # Daily table: measurements, model outputs and the pace line. The last day
 # of an export is usually unfinished, so its intake is left out. No steps:
 # MacroFactor's are no measurement; steps come from the device
-# (device_steps, into build_weight_weekly).
-build_weight_daily <- function(macrofactor_daily, goal) {
+# (device_steps, into build_weight_weekly). underreported: the intake was
+# most likely not logged in full (underreported_intake(), R/data_flags.R,
+# with the data checks' settings: the days Data checks flags); the averages
+# leave those days out, unless the flag was accepted as real (reviewed:
+# read_reviewed_flags(), its kcal rows).
+build_weight_daily <- function(macrofactor_daily, goal, intake_checks = data_check_defaults, reviewed = NULL) {
   d <- macrofactor_daily %>%
     transmute(date = as.Date(date), scale_kg = weight_kg, trend_kg = trend_weight_kg,
               kcal = calories_kcal, protein_g, expenditure_kcal = expenditure) %>%
@@ -48,6 +52,8 @@ build_weight_daily <- function(macrofactor_daily, goal) {
     arrange(date)
   last <- max(d$date)
   d <- d %>% mutate(across(c(kcal, protein_g), \(x) if_else(date == last, NA_real_, as.numeric(x))))
+  accepted <- if (is.null(reviewed)) as.Date(character()) else as.Date(reviewed$date[reviewed$variable == "kcal"])
+  d$underreported <- underreported_intake(d$date, d$kcal, intake_checks)$underreported & !(d$date %in% accepted)
   start <- as.Date(goal$start_date)
   start_kg <- d$trend_kg[d$date == start]
   if (length(start_kg) == 0) stop("weight_goal: no trend weight on start_date ", start)
@@ -83,15 +89,24 @@ build_sessions <- function(activities, workout_sets, sessions_cfg) {
 # device switch: the eras are never pooled), sessions counted. Weeks before
 # the plan (`context_weeks` of them) are kept as context, without a goal.
 # `complete` = the week has ended in the data.
-build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, context_weeks = 8) {
+# Weekly steps leave out the days the device wasn't worn (device_not_worn(),
+# R/data_flags.R; accepted ones count), with the average with them beside.
+build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, context_weeks = 8,
+                                checks = data_check_defaults, reviewed = NULL) {
   start <- as.Date(goal$start_date)
   week_of <- function(d) d - (as.integer(format(d, "%u")) - 1L)
   last <- max(daily$date)
   ends <- daily %>%
     mutate(week = week_of(date)) %>%
+    mutate(underreported = underreported %in% TRUE) %>%
+    # Intake: the average without the underreported days, and with them
+    # (their effect, shown beside it)
     summarise(.by = week, trend_end = last(trend_kg), pace_end = last(pace_kg),
               last_day = max(date),
-              kcal = mean(kcal, na.rm = TRUE), protein_g = mean(protein_g, na.rm = TRUE)) %>%
+              kcal_all = mean(kcal, na.rm = TRUE), protein_g_all = mean(protein_g, na.rm = TRUE),
+              kcal = mean(kcal[!underreported], na.rm = TRUE),
+              protein_g = mean(protein_g[!underreported], na.rm = TRUE),
+              underreported_days = sum(underreported)) %>%
     arrange(week) %>%
     mutate(trend_change = trend_end - lag(trend_end))
   # Planned change over the week: the pace line from the later of the
@@ -102,10 +117,20 @@ build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, cont
     mutate(goal_change = if_else(last_day >= start,
                                  pace_at(last_day) - pace_at(pmax(week - 1, start)),
                                  NA_real_))
-  steps_week <- if (is.null(device_steps) || nrow(device_steps) == 0) tibble(week = as.Date(character()), steps = numeric()) else
+  accepted <- if (is.null(reviewed)) reviewed_none() else filter(reviewed, variable == "steps")
+  steps_week <- if (is.null(device_steps) || nrow(device_steps) == 0) {
+    tibble(week = as.Date(character()), steps = numeric(), steps_all = numeric(), not_worn_days = integer())
+  } else {
     device_steps %>%
-      mutate(week = week_of(as.Date(date))) %>%
-      summarise(.by = week, steps = if (n_distinct(era) > 1) NA_real_ else mean(steps))
+      mutate(date = as.Date(date), week = week_of(date),
+             not_worn = device_not_worn("steps", steps, checks) &
+               !paste(date, era) %in% paste(accepted$date, accepted$era)) %>%
+      # steps_all first: summarise() would otherwise read the new `steps`
+      summarise(.by = week,
+                steps_all = if (n_distinct(era) > 1) NA_real_ else mean(steps),
+                steps = if (n_distinct(era) > 1) NA_real_ else mean(steps[!not_worn]),
+                not_worn_days = sum(not_worn))
+  }
   per_week <- sessions %>%
     mutate(week = week_of(date)) %>%
     count(week, kind) %>%
@@ -119,9 +144,11 @@ build_weight_weekly <- function(daily, sessions, goal, device_steps = NULL, cont
            complete = last_day == week + 6 | week + 6 < last,
            in_plan = !is.na(goal_change),
            met = if_else(in_plan, trend_change <= goal_change + 1e-9, NA)) %>%
-    mutate(across(c(kcal, protein_g), \(x) if_else(is.nan(x), NA_real_, x))) %>%
+    mutate(across(c(kcal, protein_g, kcal_all, protein_g_all, steps, steps_all), \(x) if_else(is.nan(x), NA_real_, x)),
+           not_worn_days = coalesce(as.integer(not_worn_days), 0L)) %>%
     select(week, trend_end, trend_change, goal_change, in_plan, met, complete,
-           kcal, protein_g, steps, bjj, lifting)
+           kcal, protein_g, kcal_all, protein_g_all, underreported_days, steps, steps_all, not_worn_days,
+           bjj, lifting)
 }
 
 # The trend's weekly change over the last `weeks` up to its last day (a
@@ -146,6 +173,8 @@ compute_weight_status <- function(daily, sessions, goal, nutrition, sessions_cfg
   as_of <- max(as.Date(as_of), today)
   now <- daily %>% filter(date == today)
   last7 <- daily %>% filter(date > today - 8, date < today)
+  # Intake over the last 7 days without the underreported days (as the weekly bars)
+  ok7 <- !(last7$underreported %in% TRUE)
   # BJJ comes from Strava (fetched to today): counted to as_of, as on Home.
   # Lifting comes mostly from the MacroFactor export: counted to the export's
   # last day (`today`), or the days after it would look like missed sessions.
@@ -175,8 +204,9 @@ compute_weight_status <- function(daily, sessions, goal, nutrition, sessions_cfg
     checkpoint_passed = passed,
     on_checkpoint = on_checkpoint,
     pace_today = now$pace_kg,
-    kcal_7d = mean(last7$kcal, na.rm = TRUE),
-    protein_7d = mean(last7$protein_g, na.rm = TRUE),
+    kcal_7d = mean(last7$kcal[ok7], na.rm = TRUE),
+    protein_7d = mean(last7$protein_g[ok7], na.rm = TRUE),
+    underreported_7d = sum(!ok7),
     protein_goal = nutrition$protein_g_per_day,
     expenditure = now$expenditure_kcal,
     bjj_per_week = sessions_per_week(sessions, "bjj", as_of),

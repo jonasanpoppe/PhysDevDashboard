@@ -59,14 +59,37 @@ plot_weight_weeks <- function(weekly, pal = physdev) {
 weight_intake_metrics <- c(kcal = "Calories (kcal a day)", protein_g = "Protein (g a day)",
                            steps = "Steps a day")
 
+# Calories and protein: the weekly average without the underreported days
+# (bars); steps: without the days the device wasn't worn. Where a week had
+# any, a hollow point at its average with them: their effect. Old tables
+# without the columns: the bars only.
+weight_left_out <- list(kcal = c(n = "underreported_days", what = "With the underreported days"),
+                        protein_g = c(n = "underreported_days", what = "With the underreported days"),
+                        steps = c(n = "not_worn_days", what = "With the days not worn"))
 plot_weight_intake <- function(weekly, metric = "kcal", goal_value = NULL, pal = physdev) {
   d <- weekly %>% mutate(week = as.Date(week), value = .data[[metric]]) %>% filter(!is.na(value))
+  all_col <- paste0(metric, "_all")
+  lo <- weight_left_out[[metric]]
+  with_them <- if (!is.null(lo) && all(c(all_col, lo[["n"]]) %in% names(d))) {
+    d %>% filter(.data[[lo[["n"]]]] > 0, !is.na(.data[[all_col]])) %>%
+      mutate(value_all = .data[[all_col]], what = lo[["what"]])
+  } else d[0, ]
   p <- ggplot(d, aes(week, value)) +
     geom_col(fill = pal$cat[[2]], width = 5, alpha = ifelse(d$complete, 1, 0.5)) +
     scale_x_date(date_labels = "%d %b", expand = expansion(mult = 0.02)) +
     scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.08))) +
     labs(x = "Week starting", y = weight_intake_metrics[[metric]]) +
     theme_physdev(grid = "y", pal = pal)
+  if (nrow(with_them) > 0) {
+    p <- p +
+      # In ink: the bars are orange
+      geom_segment(data = with_them, aes(xend = week, y = value, yend = value_all), colour = pal$fg,
+                   linewidth = 0.5) +
+      geom_point(data = with_them, aes(y = value_all, shape = what), colour = pal$fg, fill = pal$bg,
+                 size = 2.6, stroke = 1) +
+      scale_shape_manual(values = setNames(21, lo[["what"]]), name = NULL) +
+      theme(legend.position = "top", legend.justification = "left")
+  }
   if (!is.null(goal_value)) {
     p <- p + geom_hline(yintercept = goal_value, colour = pal$accent, linewidth = 0.6, linetype = "22") +
       annotate("text", x = min(d$week), y = goal_value, label = "goal", hjust = 0, vjust = -0.6,
