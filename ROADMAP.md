@@ -273,7 +273,8 @@ only, without being started by hand, and the weekly update runs by itself.
   Home (weigh-ins, sessions and km this week), linking to Body and Engine. A
   date window shared across pages comes after v1.0.
 - Customisability: an inventory of what is still decided in code; what you
-  would change moves to config.
+  would change moves to config. Done: Analytics' presets in `config/app.yml`;
+  page starts, Weight's tiles and Engine's order stay in code.
 
 **Done when:** the app looks and behaves as one product, on a laptop and a
 phone at once, and what the inventory marks as yours to change is set in

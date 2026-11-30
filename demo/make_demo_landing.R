@@ -526,7 +526,8 @@ write_backfill <- function(sets, root) {
 write_demo_config <- function(root, repo = ".") {
   cfg <- file.path(root, "config")
   dir.create(file.path(cfg, "relics"), recursive = TRUE, showWarnings = FALSE)
-  for (f in c("athlete.yml", "oath.yml", "climbs.csv", "bikes.csv", "lifts.csv", "programs.csv", "relic_events.csv")) {
+  for (f in c("athlete.yml", "oath.yml", "app.yml", "climbs.csv", "bikes.csv", "lifts.csv", "programs.csv",
+              "relic_events.csv")) {
     ex <- sub("\\.(yml|csv)$", ".example.\\1", f)
     file.copy(file.path(repo, "config", ex), file.path(cfg, f), overwrite = TRUE)
   }

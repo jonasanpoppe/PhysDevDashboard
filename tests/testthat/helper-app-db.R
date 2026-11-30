@@ -68,6 +68,10 @@ write_fake_app_db <- function(dir) {
   ad <- fake_analytics_daily()
   DBI::dbWriteTable(con, "analytics_daily", ad)
   DBI::dbWriteTable(con, "analytics_variables", analytics_variables(ad))
+  # The presets of config/app.example.yml, checked as the build checks them
+  app_cfg <- yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml"))
+  DBI::dbWriteTable(con, "analytics_presets",
+                    check_analytics_presets(analytics_presets_from_config(app_cfg), analytics_variables(ad)))
   source(testthat::test_path("..", "..", "R", "quests.R"), local = TRUE)
   qd <- list(weight = wd, strength = DBI::dbReadTable(con, "strength_sessions"), rides = rt$rides,
              sessions = ws, climbs = ct$efforts)

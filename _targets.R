@@ -76,6 +76,10 @@ list(
   tar_target(goals_config, resolve_goals(yaml::read_yaml(goals_config_file), lifts)),
   tar_target(lifts_file, "config/lifts.csv", format = "file"),
   tar_target(lifts, readr::read_csv(lifts_file, show_col_types = FALSE)),
+  # The app's own choices (Analytics' presets); see config/app.example.yml
+  tar_target(app_config_file, "config/app.yml", format = "file"),
+  tar_target(app_config, yaml::read_yaml(app_config_file)),
+  tar_target(analytics_presets, analytics_presets_from_config(app_config)),
 
   # ── Load raw data ────────────────────────────────────────────────────────────
   tar_target(
@@ -469,6 +473,7 @@ list(
     write_analytics_tables(
       analytics_daily,
       e1rm_groups = e1rm_names(strength_sessions, goals_config$strength_forecast),
+      presets = analytics_presets,
       db_path = "db/health.db"
     )
   ),

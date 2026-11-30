@@ -50,12 +50,41 @@ analytics_registry <- tibble::tribble(
   "wkg",              "Climb W/kg (best of the day)", "Strength & bike",  "W/kg",      "model output", "sparse", NA
 )
 
-# Pairs offered as presets in the app.
-analytics_presets <- tibble::tribble(
-  ~preset,                        ~x,         ~y,     ~lag, ~smooth,
-  "Sleep and HRV (same night)",   "sleep_h",  "hrv",  0L,   "daily",
-  "Scale weight and resting HR",  "scale_kg", "rhr",  0L,   "7d"
-)
+# The pairs offered as presets in the app: analytics_presets in
+# config/app.yml, one row each (preset, x, y, lag, smooth). `pair: [X, Y]`
+# in the file, not x: and y: keys (YAML 1.1 reads a key `y` as TRUE). A
+# preset with a missing field, a lag outside 0-14 or an unknown smoothing
+# stops the build with its name (check_analytics_presets() adds the
+# variables).
+analytics_presets_from_config <- function(app_cfg) {
+  p <- app_cfg$analytics_presets %||% list()
+  if (!is.list(p) || !all(vapply(p, is.list, logical(1)))) {
+    stop("config/app.yml: analytics_presets must be a list of {name, pair, lag, smooth}", call. = FALSE)
+  }
+  field <- function(name) vapply(p, \(x) if (length(x[[name]]) != 1) NA_character_ else as.character(x[[name]]), "")
+  pair <- function(i) vapply(p, \(x) if (length(x$pair) != 2) NA_character_ else as.character(x$pair[[i]]), "")
+  lag <- suppressWarnings(as.numeric(field("lag")))
+  out <- tibble(preset = field("name"), x = pair(1), y = pair(2),
+                lag = as.integer(lag), smooth = field("smooth"))
+  label <- ifelse(is.na(out$preset), paste0("preset ", seq_len(nrow(out))), out$preset)
+  problems <- c(
+    sprintf("%s: needs a name and a pair of two variables", label)[is.na(out$preset) | is.na(out$x) | is.na(out$y)],
+    sprintf("%s: lag must be a whole number from 0 to 14", label)[is.na(lag) | lag != round(lag) | lag < 0 | lag > 14],
+    sprintf("%s: smooth must be daily, 7d or weekly", label)[!out$smooth %in% c("daily", "7d", "weekly")]
+  )
+  if (length(problems)) stop("config/app.yml, analytics_presets: ", paste(problems, collapse = "; "), call. = FALSE)
+  out
+}
+
+# The presets against the variables the data has (analytics_variables()):
+# one naming anything else stops the build, instead of vanishing from the app
+check_analytics_presets <- function(presets, variables) {
+  bad <- c(sprintf("%s: no variable %s", presets$preset, presets$x)[!presets$x %in% variables$variable],
+           sprintf("%s: no variable %s", presets$preset, presets$y)[!presets$y %in% variables$variable])
+  if (length(bad)) stop("config/app.yml, analytics_presets: ", paste(bad, collapse = "; "),
+                        ". The variables: analytics_registry in R/analytics.R", call. = FALSE)
+  presets
+}
 
 # device_steps: steps from the wrist device by era (sql/marts/device_steps.sql),
 # never MacroFactor's
@@ -431,11 +460,16 @@ analytics_matrix <- function(daily, series, lag = 0L, smooth = "7d", from = NULL
     select(-same)
 }
 
-write_analytics_tables <- function(daily, e1rm_groups = character(), db_path = "db/health.db") {
+# presets: analytics_presets_from_config(); checked against the variables
+# before anything is written
+write_analytics_tables <- function(daily, e1rm_groups = character(), presets = NULL, db_path = "db/health.db") {
+  variables <- analytics_variables(daily, e1rm_groups)
+  if (!is.null(presets)) presets <- check_analytics_presets(presets, variables)
   con <- DBI::dbConnect(duckdb::duckdb(), db_path)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   DBI::dbWriteTable(con, "analytics_daily", daily, overwrite = TRUE)
-  DBI::dbWriteTable(con, "analytics_variables", analytics_variables(daily, e1rm_groups), overwrite = TRUE)
+  DBI::dbWriteTable(con, "analytics_variables", variables, overwrite = TRUE)
+  if (!is.null(presets)) DBI::dbWriteTable(con, "analytics_presets", presets, overwrite = TRUE)
   message("✓ analytics_daily written (", nrow(daily), " rows, ",
           n_distinct(daily$variable), " variables)")
   invisible(TRUE)
