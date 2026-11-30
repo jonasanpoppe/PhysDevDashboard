@@ -42,6 +42,14 @@ check_views <- function(con) {
     df <- get("SELECT count(*) AS n FROM data_flags WHERE variable = 'kcal' AND NOT reviewed")
     same("underreported intake days", "Weight (left out of the averages)", wd$n, "Data checks (flagged)", df$n)
   }
+  # Device not worn: the step days Data checks flags (not accepted) in the
+  # Weight page's weeks are the days its weekly steps leave out
+  if (has("weight_weekly") && has("data_flags") && "not_worn_days" %in% DBI::dbListFields(con, "weight_weekly")) {
+    ww <- get("SELECT sum(not_worn_days) AS n, min(week) AS first, max(week) + 6 AS last FROM weight_weekly")
+    df <- get(sprintf("SELECT count(*) AS n FROM data_flags WHERE variable = 'steps' AND rule = 'device not worn'
+                       AND NOT reviewed AND date BETWEEN DATE '%s' AND DATE '%s'", ww$first, ww$last))
+    same("step days not worn", "Weight (left out of the weekly steps)", ww$n, "Data checks (flagged)", df$n)
+  }
   if (has("weight_status") && nrow(q("bjj_sessions_per_week"))) {
     ws <- get("SELECT * FROM weight_status")
     b <- q("bjj_sessions_per_week")

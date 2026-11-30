@@ -215,12 +215,12 @@ checks_server <- function(id) {
 
     output$footer <- renderText(paste(
       if (checks_per_visit()) "Demo: try accepting a flag; your reviews last for this visit only.",
-      "Checked: sensor readings (scale weight, resting HR, HRV, breathing rate, SpO2, skin temperature), each device era on its own, and calories eaten.",
+      "Checked: sensor readings (scale weight, resting HR, HRV, breathing rate, SpO2, skin temperature), each device era on its own; calories eaten; steps and sleep, for days the device wasn't worn.",
       "The band: the median of the days around each day (dashed), ± the threshold in robust SDs (their spread, outliers resisted); a value outside it is flagged.",
       "No band where too few days are around. Pick a flag, or click its day, to see the weeks around it.",
       "Compare with: a second series below, on the same dates; a faint rule marks every flagged day in both.",
       "Accept a flag as real here, or in config/data_flags_reviewed.csv (date, variable, era, note): the page shows it at once, the next build counts it. How sensitive the check is: data_checks in config/app.yml.",
       "Calories eaten: a day logged at under half the typical intake of the days around it (dotted line) is flagged as underreported, 0 kcal as nothing logged; the Weight page leaves them out of its averages, unless accepted as real (from the next build).",
-      "Steps and sleep length vary with life, not sensors: their own checks come later."))
+      "Steps and sleep: a day under 1,000 steps, or a night under 2 h, says the device was off, not that you sat still (dotted line; floors in data_checks: not_worn); the Weight page's weekly steps leave those days out."))
   })
 }

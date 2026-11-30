@@ -346,7 +346,10 @@ list(
                                               reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
              cue = tar_cue(mode = "always")),
   tar_target(sessions_daily, build_sessions(strava_activities, lifting_sets, goals_config$sessions)),
-  tar_target(weight_weekly, build_weight_weekly(weight_daily, sessions_daily, goals_config$weight_goal, device_steps)),
+  tar_target(weight_weekly, build_weight_weekly(weight_daily, sessions_daily, goals_config$weight_goal, device_steps,
+                                                checks = data_check_settings(app_config),
+                                                reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
+             cue = tar_cue(mode = "always")),
   tar_target(
     weight_status,
     # Sessions counted to today and judged at adherence_met, the rate over

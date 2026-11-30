@@ -28,3 +28,8 @@ data_checks:
   # days around it is underreported (left out of the Weight page's
   # averages unless accepted); null switches the rule off
   intake_share: 0.5
+  # The device not worn: a day under these floors (steps; hours of sleep
+  # recorded) was most likely off the wrist; null switches one off
+  not_worn:
+    steps: 1000
+    sleep_h: 2

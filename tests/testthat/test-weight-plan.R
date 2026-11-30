@@ -126,3 +126,20 @@ test_that("weeks: steps from the device, none for a week spanning the switch", {
   # Without device steps the column is there, empty
   expect_true(all(is.na(build_weight_weekly(d, none, fake_goal())$steps)))
 })
+
+test_that("weeks: a day the device wasn't worn is left out of the steps, its effect kept; accepted, it counts", {
+  d <- build_weight_daily(fake_macrofactor_daily(), fake_goal())
+  none <- tibble::tibble(date = as.Date(character()), kind = character())
+  days <- seq(min(d$date), max(d$date), by = "day")
+  dev <- tibble::tibble(date = days, era = "garmin", steps = 9000)
+  off <- as.Date("2030-01-16")                                    # a Wednesday
+  dev$steps[dev$date == off] <- 200
+  w <- build_weight_weekly(d, none, fake_goal(), device_steps = dev)
+  wk <- w[w$week == as.Date("2030-01-14"), ]
+  expect_equal(wk$steps, 9000)
+  expect_equal(wk$steps_all, (6 * 9000 + 200) / 7)
+  expect_equal(wk$not_worn_days, 1L)
+  expect_equal(sum(w$not_worn_days), 1L)
+  rv <- tibble::tibble(date = off, variable = "steps", era = "garmin", note = "a day in bed")
+  expect_equal(build_weight_weekly(d, none, fake_goal(), device_steps = dev, reviewed = rv)$not_worn_days[w$week == wk$week], 0L)
+})
