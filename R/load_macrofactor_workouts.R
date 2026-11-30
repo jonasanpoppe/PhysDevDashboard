@@ -4,7 +4,34 @@ library(janitor)
 library(duckdb)
 library(stringr)
 
-# MacroFactor workout export (CSV): one row per logged set.
+# MacroFactor workout log: one row per logged set. Read from every export
+# that holds one (workout log CSVs, the "Workout Log" sheet of quick
+# exports) and merged per day, the newest export covering a day winning
+# (macrofactor_merge_exports(), in R/find_macrofactor_exports.R). path: one
+# file or several.
+read_macrofactor_workout_log <- function(path) {
+  raw <- if (tolower(tools::file_ext(path)) == "xlsx") {
+    readxl::read_excel(path, sheet = "Workout Log", col_types = "text")
+  } else {
+    # The CSV's UTF-8 byte order mark has been encoded twice, so the first
+    # header arrives as `ï»¿"Date"` instead of `Date`: take the header,
+    # repair the first name, and read the data with the repaired names.
+    col_names <- names(read_csv(path, n_max = 0, show_col_types = FALSE))
+    col_names[1] <- "Date"
+    read_csv(path, skip = 1, col_names = col_names, col_types = cols(.default = col_character()))
+  }
+  type_convert(raw, col_types = cols(
+    Date       = col_date(),
+    Workout    = col_character(),
+    Exercise   = col_character(),
+    `Set Type` = col_character(),
+    # Empty in all exports so far, so its format (seconds or "m:ss") is
+    # unknown. Kept as text until a timed set shows what it looks like.
+    Duration   = col_character(),
+    .default   = col_double()
+  ))
+}
+
 load_macrofactor_workouts <- function(
     path,
     bodyweight = NULL,  # data frame: date, bodyweight_kg (for assisted lifts)
@@ -14,27 +41,10 @@ load_macrofactor_workouts <- function(
   con <- DBI::dbConnect(duckdb(), db_path)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
 
-  # MacroFactor writes a UTF-8 byte order mark that has been encoded twice,
-  # so the first header arrives as `ï»¿"Date"` instead of `Date`. Take the
-  # header, repair the first name, and read the data with the repaired names.
-  col_names <- names(read_csv(path, n_max = 0, show_col_types = FALSE))
-  col_names[1] <- "Date"
-
-  workout_df <- read_csv(
-    path,
-    skip      = 1,
-    col_names = col_names,
-    col_types = cols(
-      Date       = col_date(),
-      Workout    = col_character(),
-      Exercise   = col_character(),
-      `Set Type` = col_character(),
-      # Empty in all exports so far, so its format (seconds or "m:ss") is
-      # unknown. Kept as text until a timed set shows what it looks like.
-      Duration   = col_character(),
-      .default   = col_double()
-    )
-  ) |>
+  stamps <- str_extract(basename(path), "\\d{14}")
+  workout_df <- macrofactor_merge_exports(lapply(path, \(p) read_macrofactor_workout_log(p) |>
+                                                   rename(date = Date)), stamps) |>
+    rename(Date = date) |>
     clean_names() |>
     rename(workout_duration_s = workout_duration) |>
     mutate(
@@ -54,7 +64,8 @@ load_macrofactor_workouts <- function(
     add_set_e1rm()  # load_kg, reps_to_failure, e1rm_kg (R/e1rm.R)
 
   DBI::dbWriteTable(con, "macrofactor_workout_sets", workout_df, overwrite = TRUE)
-  message("✓ macrofactor_workout_sets written (", nrow(workout_df), " rows)")
+  message("✓ macrofactor_workout_sets written (", nrow(workout_df), " rows, ", length(path), " export",
+          if (length(path) == 1) "" else "s", ", ", min(workout_df$date), " to ", max(workout_df$date), ")")
 
   invisible(workout_df)
 }
