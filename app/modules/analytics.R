@@ -67,12 +67,16 @@ analytics_server <- function(id) {
     labels <- setNames(series$series_label, series$series)
     choices <- lapply(split(series, factor(series$group, levels = unique(series$group))),
                       \(s) setNames(s$series, s$series_label))
-    presets <- analytics_presets %>%
+    # The presets of config/app.yml (the build checked their variables);
+    # none in a database built before they moved there
+    presets <- (if (db_has_table("analytics_presets")) query("SELECT * FROM analytics_presets") else
+                  tibble(preset = character(), x = character(), y = character(), lag = integer(),
+                         smooth = character())) %>%
       mutate(x = vapply(x, \(v) resolve_series(series, v), ""),
              y = vapply(y, \(v) resolve_series(series, v), "")) %>%
       filter(!is.na(x), !is.na(y))
     last_day <- max(daily$date)
-    first <- presets[1, ]
+    first <- if (nrow(presets)) presets[1, ] else list()   # none: the first two series
 
     updateSelectInput(session, "preset", choices = c("Pick a preset" = "", presets$preset))
     updateSelectInput(session, "x", choices = choices, selected = first$x %||% series$series[1])

@@ -75,7 +75,33 @@ check_views <- function(con) {
                                                   "its chart, last point", h$value, tol = 1e-9)
     }
   }
-  for (t in c("quest_scenarios", "relic_status", "roadmap_phases")) {
+  # Home's weekly check (R/home_week.R): the week's bar on Weight, the
+  # Weight tiles' session goals, Engine's km a year as its even weekly pace
+  if (has("home_week")) {
+    hw <- get("SELECT * FROM home_week")
+    if (has("weight_weekly")) {
+      ww <- get("SELECT * FROM weight_weekly")
+      w <- ww[as.Date(ww$week) == as.Date(hw$week[1]), ]
+      if (nrow(w)) {
+        same("this week's change in trend weight", "Weight, week by week", w$trend_change, "Home, this week",
+             hw$trend_change)
+        same("this week's planned change", "Weight, week by week", w$goal_change, "Home, this week", hw$goal_change)
+      }
+    }
+    if (has("weight_status")) {
+      ws <- get("SELECT * FROM weight_status")
+      same("BJJ goal a week", "Weight tile", ws$bjj_goal, "Home, this week", hw$bjj_goal)
+      same("BJJ met at", "Weight tile", ws$bjj_met_at, "Home, this week", hw$bjj_met_at)
+      same("lifting goal a week", "Weight tile", ws$lifting_goal, "Home, this week", hw$lifting_goal)
+      same("lifting met at", "Weight tile", ws$lifting_met_at, "Home, this week", hw$lifting_met_at)
+    }
+    if (has("riding_targets")) {
+      rt <- get("SELECT * FROM riding_targets")
+      t <- rt$target_km[rt$year == as.integer(format(as.Date(hw$as_of[1]), "%Y"))]
+      if (length(t)) same("km a week, even pace", "Engine tab (km a year / 52)", t / 52, "Home, this week", hw$km_pace)
+    }
+  }
+  for (t in c("quest_scenarios", "relic_status", "roadmap_phases", "home_week")) {
     if (has(t)) same("as of", "Home", qb$as_of, t, get(sprintf("SELECT max(as_of) AS d FROM %s", t))$d)
   }
   dplyr::bind_rows(out)

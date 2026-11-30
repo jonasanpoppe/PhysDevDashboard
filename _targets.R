@@ -76,6 +76,10 @@ list(
   tar_target(goals_config, resolve_goals(yaml::read_yaml(goals_config_file), lifts)),
   tar_target(lifts_file, "config/lifts.csv", format = "file"),
   tar_target(lifts, readr::read_csv(lifts_file, show_col_types = FALSE)),
+  # The app's own choices (Analytics' presets); see config/app.example.yml
+  tar_target(app_config_file, "config/app.yml", format = "file"),
+  tar_target(app_config, yaml::read_yaml(app_config_file)),
+  tar_target(analytics_presets, analytics_presets_from_config(app_config)),
 
   # ── Load raw data ────────────────────────────────────────────────────────────
   tar_target(
@@ -397,6 +401,17 @@ list(
     cue = tar_cue(mode = "always")
   ),
 
+  # Home's weekly check (its This week strip): this week's numbers, each
+  # from its one source (R/home_week.R); always rerun, as the board
+  tar_target(
+    home_week_table,
+    write_home_week(home_week(weight_weekly, weight_daily, sessions_daily, strava_rides, goals_config$sessions,
+                              goals_config$riding$annual_km, oath_config$adherence_met %||% 0.8,
+                              as_of = pdd_as_of()),
+                    db_path = "db/health.db"),
+    cue = tar_cue(mode = "always")
+  ),
+
   # ── Reliquary: relics unlocked by rules in oath.yml (R/relics.R) ────────────
   # The manual log is optional (no file: nothing logged yet), so it is read
   # on every run rather than tracked as a file target.
@@ -443,7 +458,7 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables)
+           strength_forecast, riding_tables, home_week_table)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")
@@ -469,6 +484,7 @@ list(
     write_analytics_tables(
       analytics_daily,
       e1rm_groups = e1rm_names(strength_sessions, goals_config$strength_forecast),
+      presets = analytics_presets,
       db_path = "db/health.db"
     )
   ),

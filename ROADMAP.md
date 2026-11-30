@@ -97,7 +97,8 @@ what you learned.
 **v1.0** is every milestone done by its own "done when", the app dependable
 on a phone, and the release: a README for the public repo (what it is, the
 demo, the quick start with `just`), the tag `v1.0` on `main`, the demo
-updated. What is left for it: milestones 8 and 9, then the release. The
+updated. What is left for it: milestone 8 (its first weekly run), then the
+release. The
 always-on machine and new features come after, in v1.x.
 
 ### 1. Foundations · done
@@ -255,10 +256,10 @@ the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 **Done when:** whenever WSL runs, the app opens on your phone over Tailscale
 only, without being started by hand, and the weekly update runs by itself.
 
-### 9. Finishing touches · in progress
+### 9. Finishing touches · done
 
 *Learn: design systems, configurable apps. PRs: #15, #19, #24, #26, #27,
-#31, #34.*
+#31, #34, #35.*
 
 - Styling: one visual identity across tabs, figures and tables. Done: the
   oath look everywhere, corporate mode as the plain alternative.
@@ -266,14 +267,15 @@ only, without being started by hand, and the weekly update runs by itself.
 - Two screens at once: the corporate switch per browser session, not for the
   whole app. Done.
 - The phone: every figure drawn without a refresh; Weight's tiles two per row.
-  Done: the tiles, and Engine's figure that waited for its closed sidebar.
-  Left: a look on the phone itself.
+  Done: the tiles, and Engine's figure that waited for its closed sidebar;
+  checked on the phone.
 - Integration: modules share selections where it helps. Done: Home's cards
-  open their page with the card's selection. For v1.0: a weekly check row on
-  Home (weigh-ins, sessions and km this week), linking to Body and Engine. A
-  date window shared across pages comes after v1.0.
+  open their page with the card's selection, and a weekly check row on Home
+  (this week's trend weight against its plan, sessions and km), linking to
+  Weight and Engine. A date window shared across pages comes after v1.0.
 - Customisability: an inventory of what is still decided in code; what you
-  would change moves to config.
+  would change moves to config. Done: Analytics' presets in `config/app.yml`;
+  page starts, Weight's tiles and Engine's order stay in code.
 
 **Done when:** the app looks and behaves as one product, on a laptop and a
 phone at once, and what the inventory marks as yours to change is set in
