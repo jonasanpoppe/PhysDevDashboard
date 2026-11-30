@@ -492,13 +492,19 @@ list(
   # far from the days around it is flagged, never dropped. The reviewed
   # flags are an optional file, read on every run.
   tar_target(
+    data_check_scores,
+    score_data_checks(analytics_daily,
+                      analytics_variables(analytics_daily,
+                                          e1rm_names(strength_sessions, goals_config$strength_forecast)),
+                      settings = data_check_settings(app_config))
+  ),
+  tar_target(
     data_flags,
     write_data_flags(
-      detect_data_flags(analytics_daily,
-                        analytics_variables(analytics_daily,
-                                            e1rm_names(strength_sessions, goals_config$strength_forecast)),
-                        settings = data_check_settings(app_config),
-                        reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
+      detect_data_flags(settings = data_check_settings(app_config),
+                        reviewed = read_reviewed_flags("config/data_flags_reviewed.csv"),
+                        scored = data_check_scores),
+      scored = data_check_scores,
       db_path = "db/health.db"),
     cue = tar_cue(mode = "always")
   ),

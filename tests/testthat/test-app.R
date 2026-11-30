@@ -9,7 +9,8 @@ test_that("the app starts and renders the Vitals plot", {
   level <- fake$level
   db <- fake$db
   dir.create(file.path(dir, "relics"))   # an art folder without cards: the note asks for one
-  withr::local_envvar(PDD_DB = db, PDD_RELIC_ART = file.path(dir, "relics"))
+  reviews <- file.path(dir, "reviewed.csv")
+  withr::local_envvar(PDD_DB = db, PDD_RELIC_ART = file.path(dir, "relics"), PDD_REVIEWS = reviews)
   # Attached after shiny, as Posit Connect's launcher does: its validate()
   # must not replace Shiny's (app.R binds Shiny's)
   withr::local_package("shiny"); withr::local_package("jsonlite")
@@ -225,13 +226,38 @@ test_that("the app starts and renders the Vitals plot", {
     expect_gt(nchar(output$`analytics-plot`$src), 1000)
     expect_match(as.character(output$`analytics-top`$html), "Strongest pairs")
     expect_match(output$`analytics-footer`, "by chance")
-    # Data checks: the flagged values, how to accept one
-    session$setInputs(`analytics-view` = "checks")
-    checks <- as.character(output$`analytics-checks`$html)
-    expect_match(checks, "1 new, 0 reviewed")
-    expect_match(checks, "robust SDs above")
-    expect_match(checks, "data_flags_reviewed.csv")
-    expect_match(output$`analytics-footer`, "Checked: sensor readings")
+    # Data checks, their own page: the series with the flag first, drawn in
+    # context; a flag picked zooms in; how to accept one
+    expect_match(as.character(output$`checks-summary`$html), "1 new, 0 reviewed")
+    session$setInputs(`checks-series` = "rhr@fitbit", `checks-flag` = "", `checks-show_reviewed` = FALSE)
+    expect_gt(nchar(output$`checks-plot`$src), 1000)
+    table <- as.character(output$`checks-table`$html)
+    expect_match(table, "robust SDs above")
+    day <- regmatches(table, regexpr("checks-pick&#39;, &#39;[0-9-]+|checks-pick', '[0-9-]+", table))
+    expect_length(day, 1)
+    session$setInputs(`checks-flag` = sub(".*(&#39;|')", "", day))
+    expect_gt(nchar(output$`checks-plot`$src), 1000)
+    expect_match(output$`checks-footer`, "data_flags_reviewed.csv")
+    # Another series below on the same dates: a checked one (its band and
+    # flags) or any daily series
+    for (o in c("hrv@garmin", "steps@all")) {
+      session$setInputs(`checks-other` = o)
+      expect_gt(nchar(output$`checks-plot`$src), 1000)
+    }
+    session$setInputs(`checks-other` = "")
+    # Accept it as real, with a note: written to the reviews file, shown at
+    # once; undo removes it again
+    flag_day <- sub(".*(&#39;|')", "", day)
+    expect_match(table, "Accept as real")
+    session$setInputs(`checks-accept` = paste(flag_day, "rhr", "fitbit", sep = "|"))
+    session$setInputs(`checks-note` = "ill that week", `checks-confirm` = 1)
+    expect_equal(read.csv(reviews)$note, "ill that week")
+    expect_match(as.character(output$`checks-summary`$html), "0 new, 1 reviewed")
+    session$setInputs(`checks-show_reviewed` = TRUE)
+    expect_match(as.character(output$`checks-table`$html), "ill that week")
+    session$setInputs(`checks-undo` = paste(flag_day, "rhr", "fitbit", sep = "|"))
+    expect_equal(nrow(read.csv(reviews)), 0)
+    expect_match(as.character(output$`checks-summary`$html), "1 new, 0 reviewed")
   })
 })
 
@@ -244,6 +270,24 @@ test_that("a verdict chip never fails the page, even for a verdict it doesn't kn
   chip <- as.character(env$verdict_chip("something_new"))
   expect_match(chip, "something_new")
   expect_match(chip, "verdict-icon\">–<")
+})
+
+test_that("PDD_REVIEWS=session (the demo): a visit reviews in its own copy, the shared file untouched", {
+  dir <- withr::local_tempdir()
+  fake <- write_fake_app_db(dir)
+  dir.create(file.path(dir, "relics"))
+  withr::local_envvar(PDD_DB = fake$db, PDD_RELIC_ART = file.path(dir, "relics"), PDD_REVIEWS = "session")
+  app <- shiny::shinyAppDir(testthat::test_path("..", "..", "app"))
+  shiny::testServer(app, {
+    expect_match(output$`checks-footer`, "this visit only")
+    session$setInputs(`checks-series` = "rhr@fitbit", `checks-flag` = "", `checks-show_reviewed` = FALSE)
+    day <- regmatches(output$`checks-table`$html, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2}\\|rhr\\|fitbit",
+                                                          output$`checks-table`$html))
+    session$setInputs(`checks-accept` = day)
+    session$setInputs(`checks-note` = "", `checks-confirm` = 1)
+    expect_match(as.character(output$`checks-summary`$html), "0 new, 1 reviewed")
+  })
+  expect_false(file.exists(file.path(dir, "session")))
 })
 
 test_that("PDD_LOOK=corporate (the demo) starts every session corporate, the switch untouched", {

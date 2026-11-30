@@ -38,6 +38,8 @@ source(file.path(project_root, "R", "riding.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_riding.R"), local = TRUE)
 source(file.path(project_root, "R", "analytics.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_analytics.R"), local = TRUE)
+source(file.path(project_root, "R", "data_flags.R"), local = TRUE)        # the reviews file (Data checks)
+source(file.path(project_root, "R", "plot_data_checks.R"), local = TRUE)
 source(file.path(project_root, "R", "homogenise.R"), local = TRUE)
 source(file.path(project_root, "R", "quests.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_quests.R"), local = TRUE)
@@ -203,8 +205,12 @@ ui <- page_navbar(
       nav_panel(look_label("❤️", "Vitals"), value = "vitals", vitals_ui("vitals")))),
   # Engine: everything on the bike (climbs, fitness, riding), its own selector
   nav_panel(look_label("🚴", "Engine"), value = "engine", engine_ui("engine")),
-  # Analytics: any two variables side by side
-  nav_panel(look_label("🔍", "Analytics"), value = "analytics", analytics_ui("analytics")),
+  # Analytics: any two variables side by side; the data checks, each flag in
+  # its series
+  nav_panel(look_label("🔍", "Analytics"), value = "analytics",
+    navset_pill(id = "analytics_page",
+      nav_panel(look_label("📈", "Compare"), value = "analytics", analytics_ui("analytics")),
+      nav_panel(look_label("⚠️", "Data checks"), value = "checks", checks_ui("checks")))),
   nav_spacer(),
   # Hidden, not removed, when the look is locked: the input still switches the theme
   nav_item(div(style = if (look_locked) "display: none;", input_switch("corporate", "Corporate mode", value = look_locked)))
@@ -230,9 +236,10 @@ server <- function(input, output, session) {
       nav_select(paste0(restore$tab, "_page"), restore$page, session = session)
     }
   }
-  observeEvent(list(input$main, input$oath_page, input$body_page), {
+  observeEvent(list(input$main, input$oath_page, input$body_page, input$analytics_page), {
     req(input$main)
-    page <- switch(input$main, oath = input$oath_page, body = input$body_page, NULL)
+    page <- switch(input$main, oath = input$oath_page, body = input$body_page,
+                   analytics = input$analytics_page, NULL)
     updateQueryString(paste0("?tab=", input$main, if (!is.null(page)) paste0("&page=", page)),
                       mode = "replace", session = session)
   }, ignoreInit = TRUE)
@@ -247,6 +254,7 @@ server <- function(input, output, session) {
   vitals_server("vitals")
   engine_server("engine")
   analytics_server("analytics")
+  checks_server("checks")
 }
 
 shinyApp(ui, server)

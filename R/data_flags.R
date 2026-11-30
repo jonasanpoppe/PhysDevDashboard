@@ -49,27 +49,45 @@ robust_z_series <- function(date, value, window_days = 14L, min_neighbours = 10L
   out[order(o), ]
 }
 
-# daily: analytics_daily (date, variable, era, value); variables: the
-# registry rows (analytics_variables()); reviewed: read_reviewed_flags()
-detect_data_flags <- function(daily, variables, settings = data_check_defaults, reviewed = NULL) {
+# The checked series, every day scored: its value, the typical value of the
+# days around it (median), their robust scale, the robust z, and the normal
+# range (typical ± robust_z scales; outside it is flagged). daily:
+# analytics_daily (date, variable, era, value); variables: the registry rows
+# (analytics_variables()).
+score_data_checks <- function(daily, variables, settings = data_check_defaults) {
   checked <- intersect(unlist(settings$variables),
                        variables$variable[variables$agg == "level" & variables$kind == "measurement"])
   d <- daily %>% filter(variable %in% checked, era != "homogenised", !is.na(value))
-  empty <- tibble(date = as.Date(character()), variable = character(), era = character(), value = numeric(),
-                  typical = numeric(), robust_z = numeric(), rule = character(), detail = character(),
-                  reviewed = logical(), note = character())
-  if (nrow(d) == 0) return(empty)
-  flags <- d %>%
+  if (nrow(d) == 0) {
+    return(tibble(date = as.Date(character()), variable = character(), era = character(), value = numeric(),
+                  typical = numeric(), scale = numeric(), robust_z = numeric(), low = numeric(), high = numeric()))
+  }
+  d %>%
+    select(date, variable, era, value) %>%
     group_by(variable, era) %>%
     group_modify(\(s, k) bind_cols(s, robust_z_series(s$date, s$value, settings$window_days,
                                                       settings$min_neighbours))) %>%
     ungroup() %>%
-    filter(!is.na(z), abs(z) >= settings$robust_z) %>%
-    transmute(date = as.Date(date), variable, era, value, typical = median, robust_z = z,
+    transmute(date = as.Date(date), variable, era, value, typical = median, scale, robust_z = z,
+              low = median - settings$robust_z * scale, high = median + settings$robust_z * scale) %>%
+    arrange(variable, era, date)
+}
+
+# The flags: the scored days at robust_z or beyond, with the reason and
+# whether they were reviewed (read_reviewed_flags()). scored:
+# score_data_checks(), or computed from daily and variables.
+detect_data_flags <- function(daily, variables, settings = data_check_defaults, reviewed = NULL,
+                              scored = score_data_checks(daily, variables, settings)) {
+  empty <- tibble(date = as.Date(character()), variable = character(), era = character(), value = numeric(),
+                  typical = numeric(), robust_z = numeric(), rule = character(), detail = character(),
+                  reviewed = logical(), note = character())
+  flags <- scored %>%
+    filter(!is.na(robust_z), abs(robust_z) >= settings$robust_z) %>%
+    transmute(date, variable, era, value, typical, robust_z,
               rule = "far from the days around it",
               detail = sprintf("%s against a typical %s (±%d days): %.1f robust SDs %s", signif(value, 4),
-                               signif(median, 4), as.integer(settings$window_days), abs(z),
-                               ifelse(z > 0, "above", "below")))
+                               signif(typical, 4), as.integer(settings$window_days), abs(robust_z),
+                               ifelse(robust_z > 0, "above", "below")))
   if (nrow(flags) == 0) return(empty)
   rv <- reviewed %||% read_reviewed_flags(NULL)
   flags %>%
@@ -86,10 +104,37 @@ read_reviewed_flags <- function(path = "config/data_flags_reviewed.csv") {
   if (nrow(r) == 0) empty else distinct(r, date, variable, era, .keep_all = TRUE)
 }
 
-write_data_flags <- function(flags, db_path = "db/health.db") {
+# Reviews from the app (Analytics > Data checks): a flag accepted as real is
+# a line in the reviewed file, and undoing it removes the line. The file is
+# rewritten whole, through a temporary file, so a half-written one is never
+# read. The database is untouched; the next build marks the flag reviewed.
+# The app is the only writer of the file besides a hand edit.
+write_reviewed_flags <- function(r, path) {
+  tmp <- paste0(path, ".tmp")
+  readr::write_csv(r %>% arrange(date, variable, era) %>% mutate(date = format(date)), tmp, na = "")
+  file.rename(tmp, path)
+  invisible(r)
+}
+
+add_reviewed_flag <- function(path, date, variable, era, note = "") {
+  key <- tibble(date = as.Date(date), variable = variable, era = era)
+  r <- read_reviewed_flags(path) %>% anti_join(key, by = c("date", "variable", "era"))
+  note <- gsub("[\r\n]+", " ", trimws(note %||% ""))
+  write_reviewed_flags(bind_rows(r, mutate(key, note = if (nzchar(note)) note else NA_character_)), path)
+}
+
+remove_reviewed_flag <- function(path, date, variable, era) {
+  key <- tibble(date = as.Date(date), variable = variable, era = era)
+  write_reviewed_flags(read_reviewed_flags(path) %>% anti_join(key, by = c("date", "variable", "era")), path)
+}
+
+# The flags, and the scored series they came from (shown around each flag
+# on Analytics > Data checks)
+write_data_flags <- function(flags, scored = NULL, db_path = "db/health.db") {
   con <- DBI::dbConnect(duckdb::duckdb(), db_path)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   DBI::dbWriteTable(con, "data_flags", flags, overwrite = TRUE)
+  if (!is.null(scored)) DBI::dbWriteTable(con, "data_check_series", scored, overwrite = TRUE)
   new <- sum(!flags$reviewed)
   message(if (new > 0) sprintf("! data checks: %d new flag%s, %d reviewed (Analytics > Data checks)", new,
                                if (new == 1) "" else "s", sum(flags$reviewed))

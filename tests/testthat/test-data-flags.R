@@ -37,6 +37,17 @@ test_that("only the configured sensor readings, each era on its own; derived and
   expect_equal(nrow(detect_data_flags(series("rhr", v), vars, settings = s)), 0)
 })
 
+test_that("the scored series carries the band a flag lies outside", {
+  v <- noisy(52, 1.5, 7); v[30] <- 75
+  sc <- score_data_checks(series("rhr", v), vars)
+  expect_equal(nrow(sc), 60)
+  day <- sc[sc$date == days[30], ]
+  expect_gt(day$value, day$high)
+  expect_true(all(sc$low[-30] <= sc$value[-30] & sc$value[-30] <= sc$high[-30], na.rm = TRUE))
+  expect_equal(detect_data_flags(scored = sc)$date, days[30])     # flags from the scores alone
+  expect_equal(nrow(score_data_checks(series("steps", v), vars)), 0)
+})
+
 test_that("a reviewed flag stays listed, marked with its note", {
   v <- noisy(52, 1.5, 6); v[30] <- 75
   rv <- tibble::tibble(date = days[30], variable = "rhr", era = "garmin", note = "ill")
@@ -54,4 +65,18 @@ test_that("settings from config/app.yml, checked; the example's reviewed file re
   r <- read_reviewed_flags(testthat::test_path("..", "..", "config", "data_flags_reviewed.example.csv"))
   expect_named(r, c("date", "variable", "era", "note"))
   expect_equal(nrow(read_reviewed_flags(file.path(tempdir(), "none.csv"))), 0)
+})
+
+test_that("a review from the app adds a line, an undo removes it, the rest stays", {
+  path <- file.path(withr::local_tempdir(), "reviewed.csv")
+  add_reviewed_flag(path, as.Date("2030-01-05"), "rhr", "garmin", "ill\nthat week")
+  add_reviewed_flag(path, "2030-01-09", "hrv", "fitbit")
+  r <- read_reviewed_flags(path)
+  expect_equal(nrow(r), 2)
+  expect_equal(r$note, c("ill that week", NA))
+  add_reviewed_flag(path, "2030-01-05", "rhr", "garmin", "a new note")   # once per flag, the newest note
+  expect_equal(read_reviewed_flags(path)$note[1], "a new note")
+  remove_reviewed_flag(path, "2030-01-05", "rhr", "garmin")
+  expect_equal(read_reviewed_flags(path)$variable, "hrv")
+  expect_false(file.exists(paste0(path, ".tmp")))
 })
