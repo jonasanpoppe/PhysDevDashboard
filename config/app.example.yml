@@ -24,3 +24,7 @@ data_checks:
   min_neighbours: 10
   # Sensor readings only: behaviour (steps, sleep, intake) gets its own rules
   variables: [scale_kg, rhr, hrv, resp, spo2, skin_temp_dev]
+  # Intake: a day logged at under this share of the typical intake of the
+  # days around it is underreported (left out of the Weight page's
+  # averages unless accepted); null switches the rule off
+  intake_share: 0.5

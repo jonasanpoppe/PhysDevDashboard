@@ -46,6 +46,10 @@ plot_data_check <- function(s, flags, ylab = NULL, from = NULL, to = NULL, focus
   f <- f %>% mutate(panel = factor(panel, levels = names),
                     status = factor(if_else(reviewed, "Reviewed", "Flagged"), levels = c("Flagged", "Reviewed")))
   band <- d %>% filter(!is.na(low)) %>% mutate(brun = cumsum(c(TRUE, diff(date) > 1)), .by = panel)
+  # One-sided (intake: only a low day is suspect): the line under which a
+  # day is flagged, no band
+  floor <- filter(band, is.na(high))
+  band <- filter(band, !is.na(high))
   few <- n_distinct(d$date) <= 120   # a short window: every day as a point
 
   p <- ggplot(d, aes(date, value))
@@ -56,9 +60,16 @@ plot_data_check <- function(s, flags, ylab = NULL, from = NULL, to = NULL, focus
   if (!is.null(focus)) p <- p + geom_vline(xintercept = as.Date(focus), colour = pal$fg_muted, linewidth = 0.7)
   if (nrow(band) > 0) {
     p <- p +
-      geom_ribbon(data = band, aes(ymin = low, ymax = high, group = brun), fill = pal$accent_light, alpha = 0.25) +
-      geom_line(data = band, aes(y = typical, group = brun), colour = pal$fg_muted, linewidth = 0.5,
-                linetype = "dashed")
+      geom_ribbon(data = band, aes(ymin = low, ymax = high, group = brun), fill = pal$accent_light, alpha = 0.25)
+  }
+  if (nrow(floor) > 0) {
+    p <- p + geom_line(data = floor, aes(y = low, group = brun), colour = pal$div_low, linewidth = 0.5,
+                       linetype = "dotted")
+  }
+  typical <- bind_rows(band, floor)
+  if (nrow(typical) > 0) {
+    p <- p + geom_line(data = typical, aes(y = typical, group = interaction(panel, brun)), colour = pal$fg_muted,
+                       linewidth = 0.5, linetype = "dashed")
   }
   p <- p + geom_line(aes(group = run), colour = pal$accent, linewidth = 0.5, alpha = 0.8)
   if (few) p <- p + geom_point(colour = pal$accent, size = 1.2)

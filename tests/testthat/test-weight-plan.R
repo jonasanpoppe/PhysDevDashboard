@@ -1,3 +1,4 @@
+source(testthat::test_path("..", "..", "R", "data_flags.R"))    # underreported_intake()
 source(testthat::test_path("..", "..", "R", "weight_plan.R"))
 
 test_that("pace: down at the rate, flat for the pause, floor at the target", {
@@ -70,6 +71,34 @@ test_that("status: rate, ETA from today, checkpoint, sessions per week", {
   expect_equal(st$eta, pace_eta(st$date, st$trend_kg, fake_goal()))
   expect_false(st$checkpoint_passed)                    # 1 Mar 2030, after the data: a projection
   expect_equal(st$on_checkpoint, pace_curve(st$checkpoint, st$date, st$trend_kg, fake_goal()))
+})
+
+test_that("underreported intake days: left out of the weekly averages and the 7-day tiles, their effect kept", {
+  mf <- fake_macrofactor_daily()
+  low <- as.Date(c("2030-01-15", "2030-02-05"))          # a Tuesday mid-plan; one in the last 7 days
+  mf$calories_kcal[mf$date == low[1]] <- 600                # under half the typical 2200
+  mf$protein_g[mf$date == low[1]] <- 40
+  mf$calories_kcal[mf$date == low[2]] <- 0                  # nothing logged
+  mf$protein_g[mf$date == low[2]] <- 0
+  d <- build_weight_daily(mf, fake_goal())
+  expect_equal(d$date[d$underreported], low)
+  w <- build_weight_weekly(d, tibble::tibble(date = as.Date(character()), kind = character()), fake_goal())
+  wk <- w[w$week == as.Date("2030-01-14"), ]
+  expect_equal(wk$underreported_days, 1)
+  expect_equal(wk$kcal, 2200)                               # without the day
+  expect_equal(wk$kcal_all, (6 * 2200 + 600) / 7)           # with it: the effect
+  expect_equal(wk$protein_g, 150)
+  expect_true(all(w$underreported_days[w$week != as.Date("2030-01-14") & w$week != as.Date("2030-02-04")] == 0))
+  st <- compute_weight_status(d, tibble::tibble(date = as.Date(character()), kind = character()), fake_goal(),
+                              list(protein_g_per_day = 140), list(bjj = list(per_week = 2), lifting = list(per_week = 3)))
+  expect_equal(st$underreported_7d, 1)
+  expect_equal(st$kcal_7d, 2200)
+  # A flag accepted as real (the reviews file): the day counts again
+  rv <- tibble::tibble(date = low[1], variable = "kcal", era = "all", note = "ill")
+  expect_equal(build_weight_daily(mf, fake_goal(), reviewed = rv)$date[build_weight_daily(mf, fake_goal(), reviewed = rv)$underreported], low[2])
+  # The rule switched off (intake_share: null): every day counts
+  off <- build_weight_daily(mf, fake_goal(), utils::modifyList(data_check_defaults, list(intake_share = NULL)))
+  expect_false(any(off$underreported))
 })
 
 test_that("a checkpoint passed: the trend weight that day, not a projection into the past", {

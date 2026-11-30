@@ -9,7 +9,7 @@ weight_figures <- c("Trend weight and goal pace" = "trend",
 weight_footers <- list(
   trend = "Dots are weigh-ins (measurements); the line is MacroFactor's trend weight, a model output that MacroFactor recalculates; dashed is the goal pace, with its pause.",
   weeks = "Each bar is the change in trend weight over a Monday-to-Sunday week; the black tick is the planned change for that week. Grey: before the plan. Pale: the week isn't over.",
-  intake = "Weekly averages over logged days. The day of the export is left out: it wasn't finished. Steps are the wrist device's count (Fitbit, then Garmin), not MacroFactor's; a week spanning the switch has none."
+  intake = "Weekly averages over logged days. The day of the export is left out: it wasn't finished. Underreported days (logged at under half the typical intake of the days around them, or nothing logged; Analytics > Data checks) are left out too, unless accepted there as real: a hollow point marks a week's average with them. Steps are the wrist device's count (Fitbit, then Garmin), not MacroFactor's; a week spanning the switch has none."
 )
 
 weight_ui <- function(id) {
@@ -55,6 +55,9 @@ weight_server <- function(id) {
           p(class = "small mb-0", note)
         )
       }
+      # Underreported days in the last 7, left out of both intake tiles
+      n_out <- st$underreported_7d %||% 0
+      left_out <- if (isTRUE(n_out > 0)) sprintf(" (%d underreported day%s left out)", n_out, if (n_out == 1) "" else "s") else ""
       layout_column_wrap(
         width = "150px", fill = FALSE, gap = "0.6rem", class = "mb-3 tiles-compact",
         tile("Trend weight", sprintf("%.1f kg", st$trend_kg), sprintf("On %s (MacroFactor's trend, a model output)", fmt_day(st$date))),
@@ -74,9 +77,11 @@ weight_server <- function(id) {
                "From today's trend weight")
         },
         tile("Protein, last 7 days", sprintf("%.0f g a day", st$protein_7d),
-             sprintf("Goal: %.0f g", st$protein_goal), ok = st$protein_7d >= st$protein_goal),
+             paste0(sprintf("Goal: %.0f g", st$protein_goal), left_out),
+             ok = st$protein_7d >= st$protein_goal),
         tile("Calories, last 7 days", sprintf("%s kcal a day", format(round(st$kcal_7d), big.mark = ",")),
-             sprintf("Expenditure (MacroFactor estimate): %s kcal", format(round(st$expenditure), big.mark = ","))),
+             paste0(sprintf("Expenditure (MacroFactor estimate): %s kcal", format(round(st$expenditure), big.mark = ",")),
+                    left_out)),
         # Met at 80%, as on Home; BJJ counted to today (Strava), lifting to the export's last day
         tile("BJJ a week", sprintf("%.1f", st$bjj_per_week),
              sprintf("Goal %s, met at %s. Last 28 days to %s", st$bjj_goal, format(st$bjj_met_at), fmt_day(st$as_of)),

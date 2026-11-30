@@ -9,7 +9,7 @@
 # draws them, and the two checks on the code cover them.
 
 r_file <- function(f) testthat::test_path("..", "..", "R", paste0(f, ".R"))
-for (f in c("theme_physdev", "weight_plan", "plot_weight", "plot_vitals", "plot_engine", "analytics",
+for (f in c("theme_physdev", "data_flags", "weight_plan", "plot_weight", "plot_vitals", "plot_engine", "analytics",
             "plot_analytics", "plot_fitness", "e1rm", "strength", "plot_strength", "riding",
             "plot_riding", "climb_record", "data_flags", "plot_data_checks")) {
   source(r_file(f))
@@ -54,11 +54,16 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
   fl <- detect_data_flags(scored = sc)
   fl$reviewed[1] <- TRUE
   fl <- dplyr::bind_rows(fl, dplyr::mutate(fl, reviewed = FALSE, date = date + 1))
+  kd <- tibble::tibble(date = as.Date("2030-01-01") + 0:59, variable = "kcal", era = "all",
+                       value = c(rep(c(2200, 2400, 2300), 20)[1:30], 500, rep(2300, 29)))
+  ksc <- score_data_checks(kd, analytics_variables(ad))
 
   figures <- list(
     weight_trend = \(pal) plot_weight_trend(daily, goal, pal = pal),
     weight_weeks = \(pal) plot_weight_weeks(weekly, pal = pal),
     weight_intake = \(pal) plot_weight_intake(weekly, "protein_g", goal_value = 140, pal = pal),
+    weight_intake_underreported = \(pal) plot_weight_intake(dplyr::mutate(weekly, underreported_days = 1L,
+                                                                           kcal_all = kcal - 300), "kcal", pal = pal),
     vitals = \(pal) plot_vitals(vitals, pal = pal),
     engine = \(pal) plot_engine(climbs, label_climbs = "Example Berg", pal = pal),
     analytics_time = \(pal) plot_analytics_time(td, detrended = "B", pal = pal),
@@ -77,6 +82,7 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
     benchmark = \(pal) plot_benchmark(climbs[climbs$climb == "Example Berg", ], pal = pal),
     plan_bands = \(pal) plot_plan_bands(rt$bands, pal = pal),
     data_check = \(pal) plot_data_check(sc, fl, ylab = "RHR", pal = pal),
+    data_check_intake = \(pal) plot_data_check(ksc, detect_data_flags(scored = ksc), ylab = "kcal", pal = pal),
     data_check_zoom = \(pal) plot_data_check(sc, fl, from = fl$date[1] - 45, to = fl$date[1] + 45,
                                               focus = fl$date[1], pal = pal),
     data_check_compared = \(pal) plot_data_check(sc, fl, other = dplyr::filter(ad, variable == "steps"),

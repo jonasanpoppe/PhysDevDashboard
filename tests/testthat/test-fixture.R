@@ -6,7 +6,7 @@ root <- testthat::test_path("..", "..")
 source(file.path(root, "fixtures", "macrofactor_schema.R"))
 source(file.path(root, "fixtures", "make_macrofactor_fixture.R"))
 for (f in c("find_macrofactor_exports", "load_macrofactor", "load_macrofactor_food_log",
-            "e1rm", "load_macrofactor_workouts", "weight_plan")) {
+            "e1rm", "load_macrofactor_workouts", "data_flags", "weight_plan")) {
   source(file.path(root, "R", paste0(f, ".R")))
 }
 
