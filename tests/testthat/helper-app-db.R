@@ -68,6 +68,12 @@ write_fake_app_db <- function(dir) {
   ad <- fake_analytics_daily()
   DBI::dbWriteTable(con, "analytics_daily", ad)
   DBI::dbWriteTable(con, "analytics_variables", analytics_variables(ad))
+  # Data checks (R/data_flags.R) on a copy with one resting-HR spike: one flag
+  source(testthat::test_path("..", "..", "R", "data_flags.R"), local = TRUE)
+  spiked <- ad
+  r <- which(spiked$variable == "rhr")
+  spiked$value[r[length(r) %/% 2]] <- spiked$value[r[length(r) %/% 2]] + 40
+  DBI::dbWriteTable(con, "data_flags", detect_data_flags(spiked, analytics_variables(spiked)))
   # The presets of config/app.example.yml, checked as the build checks them
   app_cfg <- yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml"))
   DBI::dbWriteTable(con, "analytics_presets",

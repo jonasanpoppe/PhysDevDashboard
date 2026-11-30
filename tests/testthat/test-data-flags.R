@@ -1,0 +1,57 @@
+# Data checks (R/data_flags.R) on synthetic series: a value far from the
+# days around it is flagged with its reason, nothing is dropped.
+
+source(testthat::test_path("..", "..", "R", "analytics.R"))
+source(testthat::test_path("..", "..", "R", "data_flags.R"))
+
+days <- as.Date("2030-01-01") + 0:59
+series <- function(variable, values, era = "garmin") tibble::tibble(date = days, variable = variable, era = era, value = values)
+noisy <- function(mean, sd, seed) withr::with_seed(seed, round(rnorm(length(days), mean, sd), 1))
+vars <- tibble::tibble(variable = c("rhr", "steps", "trend_kg", "hrv"), agg = c("level", "level", "level", "level"),
+                       kind = c("measurement", "measurement", "model output", "measurement"))
+
+test_that("a spike in a sensor reading is flagged, with its typical value and why", {
+  v <- noisy(52, 1.5, 1); v[30] <- 75
+  f <- detect_data_flags(series("rhr", v), vars)
+  expect_equal(f$date, days[30])
+  expect_equal(f$value, 75)
+  expect_gt(f$robust_z, 5)
+  expect_match(f$detail, "75 against a typical 5[0-9.]+ \\(±14 days\\): [0-9.]+ robust SDs above")
+  expect_false(f$reviewed)
+})
+
+test_that("noise alone, a few days of data, or a flat series: nothing flagged", {
+  expect_equal(nrow(detect_data_flags(series("rhr", noisy(52, 1.5, 2)), vars)), 0)
+  short <- series("rhr", noisy(52, 1.5, 3))[1:8, ]; short$value[4] <- 90
+  expect_equal(nrow(detect_data_flags(short, vars)), 0)                  # under 10 neighbours: not judged
+  expect_equal(nrow(detect_data_flags(series("rhr", rep(50, 60)), vars)), 0)   # no spread: no z
+})
+
+test_that("only the configured sensor readings, each era on its own; derived and model series left out", {
+  v <- noisy(52, 1.5, 4); v[30] <- 75
+  d <- dplyr::bind_rows(series("rhr", v, "homogenised"), series("trend_kg", v, "all"), series("steps", v * 200, "garmin"))
+  expect_equal(nrow(detect_data_flags(d, vars)), 0)
+  eras <- dplyr::bind_rows(series("rhr", v, "fitbit"), series("rhr", noisy(48, 1.5, 5), "garmin"))
+  expect_equal(detect_data_flags(eras, vars)$era, "fitbit")
+  s <- utils::modifyList(data_check_defaults, list(variables = "hrv"))
+  expect_equal(nrow(detect_data_flags(series("rhr", v), vars, settings = s)), 0)
+})
+
+test_that("a reviewed flag stays listed, marked with its note", {
+  v <- noisy(52, 1.5, 6); v[30] <- 75
+  rv <- tibble::tibble(date = days[30], variable = "rhr", era = "garmin", note = "ill")
+  f <- detect_data_flags(series("rhr", v), vars, reviewed = rv)
+  expect_true(f$reviewed)
+  expect_equal(f$note, "ill")
+})
+
+test_that("settings from config/app.yml, checked; the example's reviewed file reads", {
+  ex <- yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml"))
+  s <- data_check_settings(ex)
+  expect_equal(s$robust_z, 5)
+  expect_true("rhr" %in% s$variables)
+  expect_error(data_check_settings(list(data_checks = list(robust_z = -1))), "robust_z > 0")
+  r <- read_reviewed_flags(testthat::test_path("..", "..", "config", "data_flags_reviewed.example.csv"))
+  expect_named(r, c("date", "variable", "era", "note"))
+  expect_equal(nrow(read_reviewed_flags(file.path(tempdir(), "none.csv"))), 0)
+})

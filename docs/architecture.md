@@ -274,8 +274,19 @@ Personal settings live in `config/` (gitignored), each with an invented
   (`R/plan_config.R`); text names them as `{weight_goal.target_kg}`.
 - `athlete.yml`: zones, the climb matching and power model settings.
 - `app.yml`: **the app's own choices**: Analytics' presets (a pair of
-  variables, the lag, the smoothing). The build checks them against the
-  data's variables and stops on one it doesn't have.
+  variables, the lag, the smoothing; the build checks them against the
+  data's variables and stops on one it doesn't have), and the data checks'
+  settings (`data_checks`).
+- `data_flags_reviewed.csv` (optional): flagged values you reviewed and
+  accept as real (date, variable, era, note).
+
+**Data checks** (`R/data_flags.R`, table `data_flags`): every build judges
+each sensor reading (scale weight, resting HR, HRV, breathing rate, SpO2,
+skin temperature; each device era on its own) against the days within a
+window around it: a value many robust SDs from their median is flagged,
+with the reason, and never dropped. Analytics › Data checks lists them;
+the build says how many are new. Behaviour (steps, sleep, intake) gets
+rules of its own.
 
 `just doctor` and the start of `just build` stop when a number is written in
 both files and differs, a reference leads nowhere, or a plan number is typed
