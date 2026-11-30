@@ -4,8 +4,8 @@ A learning project: a personal health data pipeline and Shiny dashboard, built
 with the best tool for each layer rather than the most familiar one.
 
 Earlier Claude dashboards (a weight and strength tracker; strength and cycling
-projections) are the design reference for which views matter. The Shiny app
-replaces them.
+projections) were the design reference for which views matter. The Shiny app
+has replaced them (milestone 7).
 
 ## Principles
 
@@ -26,6 +26,7 @@ replaces them.
    `config/*.csv`: goals, zones, bikes, climbs, overrides) is gitignored; each
    file has a committed `*.example.*` twin with invented values.
 6. **Keep the old tracker running** until the app covers each of its views.
+   Met with milestone 7: the old dashboards and `mf_refresh.py` are retired.
 
 ## Architecture
 
@@ -88,15 +89,20 @@ histograms (in R, incremental). The analysis stays in `targets`.
 
 ## Milestones
 
-Each milestone: one branch, one PR, and a short note on what you learned.
+A milestone takes as many branches and PRs as it needs. Each heading carries
+the milestone's state, and the line under it lists the PRs that built it, so
+every PR can be traced to the milestone it fits. Each PR has a short note on
+what you learned.
 
-**Order.** Minimal M1 first, then the Vitals view from M6 (Garmin data is
-complete), then climbs (M5). The Strava fetcher (M4/M5 data and OAuth) already
-exists; those milestones now centre on modelling and views.
+**v1.0** is every milestone done by its own "done when", the app dependable
+on a phone, and the release: a README for the public repo (what it is, the
+demo, the quick start with `just`), the tag `v1.0` on `main`, the demo
+updated. What is left for it: milestones 8 and 9, then the release. The
+always-on machine and new features come after, in v1.x.
 
-### 1. Foundations
+### 1. Foundations · done
 
-*Learn: Linux filesystem and permissions, `uv`, `just`, `restic`.*
+*Learn: Linux filesystem and permissions, `uv`, `just`, `restic`. PRs: #3.*
 
 - Back up `data/` with `restic` before touching anything, and test a restore.
 - Move the repo and data into WSL's filesystem; run Claude Code from there.
@@ -118,9 +124,9 @@ exists; those milestones now centre on modelling and views.
 **Done when:** a fresh clone runs `just doctor && just build-fixture && just test`
 green without any real data.
 
-### 2. Slice: weight vs. plan
+### 2. Slice: weight vs. plan · done
 
-*Learn: SQL layering, loading files with DuckDB, GitHub Actions.*
+*Learn: SQL layering, loading files with DuckDB, GitHub Actions. PRs: #9.*
 
 - Drop each MacroFactor export, unchanged, into
   `data/landing/macrofactor/<export-date>/`.
@@ -137,9 +143,9 @@ green without any real data.
 **Done when:** dropping a new export and running `just build` updates the view,
 and CI is green.
 
-### 3. Slice: strength (gate)
+### 3. Slice: strength (gate) · done
 
-*Learn: SQL window functions, golden testing.*
+*Learn: SQL window functions, golden testing. PRs: #7, #10, #12, #22, #23.*
 
 - Copy the reference implementation (`mf_refresh.py`) into `reference/`. Freeze
   one real export in `data/golden/` (local only) and run the reference on it to
@@ -164,9 +170,9 @@ and CI is green.
 **Done when:** the golden test matches to within rounding. If it doesn't, stop
 and resolve the difference before anything else.
 
-### 4. Slice: rides
+### 4. Slice: rides · done
 
-*Learn: REST APIs, incremental pulls, timezones.*
+*Learn: REST APIs, incremental pulls, timezones. PRs: #10.*
 
 - Strava is the system of record. The fetcher writes one JSON file per
   activity to `data/landing/strava/`, fetching only what is new.
@@ -177,9 +183,9 @@ and resolve the difference before anything else.
 
 **Done when:** a new ride appears after `just fetch && just build`.
 
-### 5. Slice: climbs (OAuth2)
+### 5. Slice: climbs (OAuth2) · done
 
-*Learn: OAuth2 authorization-code flow, refresh tokens, rate limits.*
+*Learn: OAuth2 authorization-code flow, refresh tokens, rate limits. PRs: #6.*
 
 - Register a Strava API app; run the authorization-code flow once, then refresh
   tokens automatically.
@@ -200,9 +206,9 @@ and resolve the difference before anything else.
 **Done when:** an expired token refreshes without manual steps, and the
 golden tests pass.
 
-### 6. Slice: recovery and history
+### 6. Slice: recovery and history · done
 
-*Learn: messy bulk exports, one-off backfills, Parquet.*
+*Learn: messy bulk exports, one-off backfills, Parquet. PRs: #4, #12, #18.*
 
 - Convert the Fitbit Takeout once to Parquet in `data/landing/fitbit/` with the
   existing R loaders; never rebuilt after that.
@@ -214,9 +220,10 @@ golden tests pass.
 
 **Done when:** the old loaders in `_targets.R` are gone.
 
-### 7. Scenarios
+### 7. Scenarios · done
 
-*Learn: modelling inside an app, `targets` for analysis, `shinytest2`.*
+*Learn: modelling inside an app, `targets` for analysis, `shinytest2`. PRs:
+#8, #15, #16, #17.*
 
 - Projection models in R, orchestrated by `targets` (analysis only).
 - Scenario inputs: rate of change, target date, adherence.
@@ -227,30 +234,69 @@ golden tests pass.
   done flags first; automatic checks once the data is in the database.
 
 **Done when:** the app answers "am I on track?" under adjustable assumptions,
-and `mf_refresh.py` and the old Claude dashboards are no longer needed.
+and `mf_refresh.py` and the old Claude dashboards are no longer needed. Met:
+the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
+(trend weight, e1RM) is in the app with golden tests.
 
-### 8. Remote access (optional)
+### 8. Remote access · in progress
 
-*Learn: containers for deployment, private networking.*
+*Learn: private networking, services and timers, containers. PRs: #33
+(Tailscale is set up outside the repo).*
 
-- Dockerfile for the app; run it on an always-on machine at home.
-- Tailscale for access from your phone; nothing exposed to the public internet.
+- Tailscale for access from your phone; nothing exposed to the public
+  internet. Done: the app is served to the tailnet only.
+- For v1.0, on this PC: the app as a systemd user service (it restarts by
+  itself and starts with WSL), and the weekly update on a timer (fetch,
+  build, backup, doctor; a restore test every 28 days). WSL itself runs
+  while a terminal is open and starts with the first one after a restart:
+  nothing on the Windows side keeps it running.
+- After v1.0: a Dockerfile, and the app on an always-on machine at home.
 
-**Done when:** the app opens on your phone over Tailscale only.
+**Done when:** whenever WSL runs, the app opens on your phone over Tailscale
+only, without being started by hand, and the weekly update runs by itself.
 
-### 9. Finishing touches
+### 9. Finishing touches · in progress
 
-*Learn: design systems, configurable apps.*
+*Learn: design systems, configurable apps. PRs: #15, #19, #24, #26, #27,
+#31.*
 
-- Styling: one visual identity across tabs, figures and tables.
-- Integration: modules share selections and dates where it helps.
-- Customisability: what is shown, and how, set from config rather than code.
+- Styling: one visual identity across tabs, figures and tables. Done: the
+  oath look everywhere, corporate mode as the plain alternative.
+- Organisation: four tabs with pills, Home as the hub. Done.
+- Two screens at once: the corporate switch per browser session, not for the
+  whole app.
+- The phone: every figure drawn without a refresh; Weight's tiles two per row.
+- Integration: modules share selections where it helps. Done: Home's cards
+  open their page with the card's selection. For v1.0: a weekly check row on
+  Home (weigh-ins, sessions and km this week), linking to Body and Engine. A
+  date window shared across pages comes after v1.0.
+- Customisability: an inventory of what is still decided in code; what you
+  would change moves to config.
 
-**Done when:** the app looks and behaves as one product, and changing what it
-shows needs no code change.
+**Done when:** the app looks and behaves as one product, on a laptop and a
+phone at once, and what the inventory marks as yours to change is set in
+config, not code.
+
+### 10. Analytics · done
+
+*Learn: lagged correlation, detrending, homogenising across devices. PRs:
+#11, #13, #14.*
+
+- One tab to compare daily variables: over time (up to three series
+  stacked), a scatter (X against Y, with a lag and Spearman's rho) and an
+  overview of all pairs.
+- Smoothing (daily, 7-day, weekly) and detrending, one setting for all views.
+- Device eras as separate series, a homogenised series beside them (the step
+  at the switch, with its interval), marked as a model.
+- Variables and presets in one place (`R/analytics.R`).
+
+**Done when:** any two daily variables can be compared over time and against
+each other, with device eras kept apart.
 
 ## Checklist for every PR
 
+- Names the milestone it fits, if any, in its description, and adds its
+  number to that milestone's PR line above (a commit once the PR is open).
 - No personal values in code, tests, docs or commit messages; fixtures are
   synthetic. The pre-push leak guard checks what it can (`just hooks`, once
   per clone; `docs/architecture.md`); values stay a review item.
