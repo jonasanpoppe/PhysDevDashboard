@@ -264,7 +264,7 @@ only, without being started by hand, and the weekly update runs by itself.
   oath look everywhere, corporate mode as the plain alternative.
 - Organisation: four tabs with pills, Home as the hub. Done.
 - Two screens at once: the corporate switch per browser session, not for the
-  whole app.
+  whole app. Done.
 - The phone: every figure drawn without a refresh; Weight's tiles two per row.
 - Integration: modules share selections where it helps. Done: Home's cards
   open their page with the card's selection. For v1.0: a weekly check row on

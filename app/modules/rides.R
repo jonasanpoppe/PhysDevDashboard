@@ -36,10 +36,10 @@ rides_server <- function(id) {
     shown_years <- reactive(as.integer(input$years %||% head(years, 2)))
 
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       validate(need(length(shown_years()) > 0, "Pick at least one year."))
-      if (identical(input$view, "monthly")) plot_rides_monthly(rides, shown_years())
-      else plot_rides_cumulative(cumulative, targets, shown_years())
+      if (identical(input$view, "monthly")) plot_rides_monthly(rides, shown_years(), pal = pal)
+      else plot_rides_cumulative(cumulative, targets, shown_years(), pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 

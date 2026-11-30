@@ -177,7 +177,7 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   modification time, so a new session doesn't reopen the database ~55
   times, and a rebuild empties it. Figures are cached app-wide with
   `bindCache(plot_key(input, "<output>"))`: the figure, its module's
-  inputs, the look and the database's time.
+  inputs, the session's look and the database's time.
 - Phones: sidebars start closed (`sidebar_open`); a dropped connection
   reloads the page when it is visible again (`reconnect_js`), and the tab
   and page live in the URL (`?tab=body&page=weight`), so the reload opens
@@ -202,8 +202,13 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   the day it is viewed reads Provisional (`quest_stale()`).
   A link names a page (`link: {tab}` in `config/oath.yml`); `oath_follow()`
   opens its tab and pill through `app_pages`.
-- Tab and pill names exist in both looks (`look_label()`); the corporate
-  switch sets `body.pdd-corporate` in the browser to show the plain ones.
+- Two looks, oath and corporate, per browser session: the server keeps
+  each session's look in `session$userData` (`ui_mode()`), so a phone and a
+  laptop open at once each keep theirs. Plot functions take the palette as
+  `pal` (`ui_palette()` in the app, the oath look by default) and never
+  read a global one (`tests/testthat/test-plot-looks.R` checks). Tab and
+  pill names exist in both looks (`look_label()`); the corporate switch
+  sets `body.pdd-corporate` in the browser to show the plain ones.
 - Shared helpers (formatters, the session count) are in `R/common.R`; the
   colours in `R/theme_physdev.R`, which also writes the CSS colour tokens
   that `app/www/oath.css` uses.

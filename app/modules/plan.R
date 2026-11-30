@@ -23,9 +23,9 @@ plan_server <- function(id) {
     limits <- query("SELECT * FROM riding_plan_bands")
     last <- max(as.Date(bands$date))
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       from <- switch(input$period %||% "6m", "6m" = last - 182, "1y" = last - 365, all = NULL)
-      plot_plan_bands(bands, from)
+      plot_plan_bands(bands, from, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
     output$footer <- renderText(sprintf(

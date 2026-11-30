@@ -165,9 +165,9 @@ analytics_server <- function(id) {
 
     # No height: the plot is drawn at the size its (filling) container has.
     output$plot <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(input$view %||% "scatter",
-        scatter = plot_analytics_scatter(pair(), label_of(sx()), label_of(sy()), fit()),
+        scatter = plot_analytics_scatter(pair(), label_of(sx()), label_of(sy()), fit(), pal = pal),
         time = {
           ss <- time_series()
           validate(need(length(ss) > 0, "Pick a series."))
@@ -190,18 +190,18 @@ analytics_server <- function(id) {
           detrended <- if (show_trend || detrend() == "none") character() else
             vapply(Filter(\(s) s$agg != "sparse", ss), title, "")
           plot_analytics_time(d, sparse = sparse, detrended = detrended, overlay = overlay,
-                              ylab = if (overlay) "SDs from the mean" else NULL)
+                              ylab = if (overlay) "SDs from the mean" else NULL, pal = pal)
         },
         matrix = NULL)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 
     output$matrix <- renderPlot({
-      ui_mode()   # redraw when corporate mode flips (colours come from physdev)
+      pal <- ui_palette()   # this session's look: redrawn when its switch flips
       req(identical(input$view, "matrix"))
       m <- matrix_data()
       validate(need(any(!is.na(m$rho)), "Too few overlapping days in this period."))
-      plot_analytics_matrix(m, labels)
+      plot_analytics_matrix(m, labels, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "matrix"))
 

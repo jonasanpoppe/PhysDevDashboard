@@ -11,9 +11,9 @@ library(ggplot2)
 #   target       dotted; the threshold on the bar dashed, with its attempt
 #                level (the e1RM at which a single at the threshold is likely)
 
-forecast_colours <- function() {
-  list(history = physdev$fg_subtle, first = physdev$cat[[2]], round = physdev$accent,
-       forecast = physdev$cat[[3]], target = physdev$cat[[5]], threshold = physdev$fg_muted)
+forecast_colours <- function(pal = physdev) {
+  list(history = pal$fg_subtle, first = pal$cat[[2]], round = pal$accent,
+       forecast = pal$cat[[3]], target = pal$cat[[5]], threshold = pal$fg_muted)
 }
 
 # Best session e1RM per calendar month (date = the month's first day).
@@ -28,8 +28,9 @@ monthly_bests <- function(sessions) {
 # sessions: strength_sessions; fl: forecast_lift() with bands p10, chosen, p90;
 # first: strength_forecast_first_round rows for the lift (or NULL).
 plot_lift_forecast <- function(sessions, fl, first = NULL, target_kg = NA, threshold_kg = NA,
-                               attempt_kg = NA, from = NULL, monthly = TRUE, target_label = NULL) {
-  col <- forecast_colours()
+                               attempt_kg = NA, from = NULL, monthly = TRUE, target_label = NULL,
+                               pal = physdev) {
+  col <- forecast_colours(pal = pal)
   ex <- fl$params$exercise[1]
   round_start <- min(fl$round$date, fl$from)
   hist <- sessions %>% filter(lift == ex, as.Date(date) < round_start) %>% mutate(date = as.Date(date))
@@ -56,7 +57,7 @@ plot_lift_forecast <- function(sessions, fl, first = NULL, target_kg = NA, thres
     geom_ribbon(data = band, aes(date, ymin = p10, ymax = p90), fill = col$forecast, alpha = 0.2) +
     geom_line(data = mid, aes(date, e1rm), colour = col$forecast, linewidth = 1) +
     geom_point(data = filter(hist, date >= from), aes(date, e1rm, shape = target_rpe), colour = col$history,
-               fill = physdev$bg, size = if (monthly) 1.8 else 1.3) +
+               fill = pal$bg, size = if (monthly) 1.8 else 1.3) +
     geom_point(data = fl$round, aes(date, e1rm), colour = col$round, shape = 15, size = 2.2) +
     scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 21), guide = "none")
   lab_x <- from
@@ -80,5 +81,5 @@ plot_lift_forecast <- function(sessions, fl, first = NULL, target_kg = NA, thres
     scale_x_date(limits = c(from, horizon), date_labels = "%Y", date_breaks = "1 year",
                  expand = expansion(mult = 0.01)) +
     labs(x = NULL, y = "Estimated 1RM, bar weight (kg)") +
-    theme_physdev(grid = "y")
+    theme_physdev(grid = "y", pal = pal)
 }

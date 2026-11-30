@@ -94,6 +94,30 @@ test_that("the corporate switch restyles the page and is remembered in the brows
   expect_equal(app$get_js("localStorage.getItem('pdd-corporate')"), "0")
 })
 
+test_that("two browsers keep their own look: a switch in one leaves the other as it was", {
+  skip_if_no_chrome()
+  a <- local_app("looks")
+  # A second browser on the same app process: a phone and a laptop at once
+  b <- shinytest2::AppDriver$new(a$get_url(), load_timeout = 60 * 1000, timeout = 20 * 1000)
+  withr::defer(b$stop())
+  tab_html(a, "oath", "oath-page")
+  # b on Body › Weight, its figure drawn in the oath look
+  b$set_inputs(main = "body", wait_ = FALSE)
+  b$wait_for_js("$('#weight-plot img').length > 0", timeout = 20 * 1000)
+  b$wait_for_idle()
+  figure <- b$get_js("$('#weight-plot img').attr('src')")
+  # a turns corporate
+  a$set_inputs(corporate = TRUE)
+  expect_match(tab_html(a, "oath", "oath-page", corporate = TRUE), "oath-corporate")
+  # b: the figure not redrawn, Home's words still the oath's
+  b$wait_for_idle()
+  expect_identical(b$get_js("$('#weight-plot img').attr('src')"), figure)
+  b$set_inputs(main = "oath", wait_ = FALSE)
+  b$wait_for_js("$('#oath-page > .oath').length > 0", timeout = 20 * 1000)
+  b$wait_for_idle()
+  expect_false(b$get_js("$('#oath-page > .oath').hasClass('oath-corporate')"))
+})
+
 test_that("Scenarios: the verdict table, and a slider that moves it", {
   skip_if_no_chrome()
   app <- local_app("scenarios")
