@@ -97,8 +97,8 @@ what you learned.
 **v1.0** is every milestone done by its own "done when", the app dependable
 on a phone, and the release: a README for the public repo (what it is, the
 demo, the quick start with `just`), the tag `v1.0` on `main`, the demo
-updated. What is left for it: milestone 8 (its first weekly run), then the
-release. The
+updated. Every milestone was done on 30 Nov 2026; the tag `v1.0` marks
+the release. The
 always-on machine and new features come after, in v1.x.
 
 ### 1. Foundations · done
@@ -239,7 +239,7 @@ and `mf_refresh.py` and the old Claude dashboards are no longer needed. Met:
 the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 (trend weight, e1RM) is in the app with golden tests.
 
-### 8. Remote access · in progress
+### 8. Remote access · done
 
 *Learn: private networking, services and timers, containers. PRs: #33
 (Tailscale is set up outside the repo).*
@@ -250,7 +250,9 @@ the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
   itself and starts with WSL), and the weekly update on a timer (fetch,
   build, backup, doctor; a restore test every 28 days). WSL itself runs
   while a terminal is open and starts with the first one after a restart:
-  nothing on the Windows side keeps it running.
+  nothing on the Windows side keeps it running. Done: the first weekly run
+  on `main` (30 Nov 2026, the timer's unit started ahead of its Sunday)
+  fetched, built, restarted the app, backed up and ran the doctor.
 - After v1.0: a Dockerfile, and the app on an always-on machine at home.
 
 **Done when:** whenever WSL runs, the app opens on your phone over Tailscale
