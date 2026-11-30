@@ -70,9 +70,13 @@ sidebar_open <- list(desktop = "open", mobile = "closed")
 
 app_rules <- function(mode) {
   shared <- "
+     /* Compact tiles (Weight). The title and value rules include
+        .bslib-value-box: bslib's own rules for them are as specific and
+        load later, and won before (values far larger, wrapping inside a
+        word) */
      .tiles-compact .value-box-area { padding: 0.6rem 0.75rem !important; }
-     .tiles-compact .value-box-title { font-size: 0.8rem; margin-bottom: 0.15rem; }
-     .tiles-compact .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
+     .tiles-compact .bslib-value-box .value-box-title { font-size: 0.8rem; margin-bottom: 0.15rem; }
+     .tiles-compact .bslib-value-box .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
      .tiles-compact p { font-size: 0.7rem; line-height: 1.25; }
      .navbar .form-switch { margin: 0 0.5rem; }
      /* Tab and pill names in both looks (look_label) */
@@ -86,7 +90,11 @@ app_rules <- function(mode) {
         instead of pushing the page past its margins */
      @media (max-width: 576px) {
        html { font-size: 14px; }
-       .tiles-compact .value-box-value { font-size: 1.05rem; }
+       .tiles-compact .bslib-value-box .value-box-value { font-size: 1.05rem; }
+       /* Tiles two per row (bslib puts every grid in one column on phones),
+          each row as tall as its own tiles */
+       .tiles-compact.bslib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                                   grid-auto-rows: auto !important; }
        .card-body, .bslib-sidebar-layout > .main { overflow-x: auto; }
        table { font-size: 0.85rem; }
      }"

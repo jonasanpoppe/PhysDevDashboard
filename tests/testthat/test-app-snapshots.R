@@ -173,3 +173,18 @@ test_that("on a phone, Engine draws its figure while the sidebar is closed", {
   # The year filter isn't drawn (the sidebar is closed): the figure didn't wait for it
   expect_false(app$get_js("$('#engine-power-year_filter input').length > 0"))
 })
+
+test_that("on a phone, Weight's tiles sit two per row, at their compact size", {
+  skip_if_no_chrome()
+  app <- local_app("weight-phone", width = 412, height = 915)
+  app$set_inputs(main = "body", wait_ = FALSE)
+  app$wait_for_js("$('#weight-tiles .bslib-value-box').length > 0", timeout = 20 * 1000)
+  expect_equal(app$get_js(
+    "getComputedStyle(document.querySelector('#weight-tiles .bslib-grid')).gridTemplateColumns.split(' ').length"), 2)
+  # app_rules()'s sizes, not bslib's own (as specific, and loaded later)
+  rem <- function(el) app$get_js(sprintf(
+    "parseFloat(getComputedStyle(document.querySelector('#weight-tiles %s')).fontSize) /
+     parseFloat(getComputedStyle(document.documentElement).fontSize)", el))
+  expect_equal(rem(".value-box-value"), 1.05, tolerance = 0.01)
+  expect_equal(rem(".value-box-title"), 0.8, tolerance = 0.01)
+})

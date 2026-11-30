@@ -266,6 +266,8 @@ only, without being started by hand, and the weekly update runs by itself.
 - Two screens at once: the corporate switch per browser session, not for the
   whole app. Done.
 - The phone: every figure drawn without a refresh; Weight's tiles two per row.
+  Done: the tiles, and Engine's figure that waited for its closed sidebar.
+  Left: a look on the phone itself.
 - Integration: modules share selections where it helps. Done: Home's cards
   open their page with the card's selection. For v1.0: a weekly check row on
   Home (weigh-ins, sessions and km this week), linking to Body and Engine. A
