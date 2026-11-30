@@ -20,7 +20,9 @@ golden_data <- function() {
 
 test_that("golden: lifting history counts and the switch between sources", {
   d <- golden_data()
-  n <- d$sets %>% dplyr::filter(!is_assisted, !is.na(e1rm_kg)) %>% dplyr::count(source)
+  # Counted up to the golden's last day (e1rm_sets_until): later training adds sets
+  until <- as.Date(d$g$e1rm_sets_until %||% "9999-12-31")
+  n <- d$sets %>% dplyr::filter(!is_assisted, !is.na(e1rm_kg), as.Date(date) <= until) %>% dplyr::count(source)
   expect_equal(n$n[match(names(d$g$e1rm_sets), n$source)], unname(unlist(d$g$e1rm_sets)))
   sw <- d$sessions %>% dplyr::filter(lift == "Barbell Bench Press", as.character(date) %in% d$g$switch_bench$dates)
   expect_equal(round(sw$e1rm[order(sw$date)]), d$g$switch_bench$e1rm)
