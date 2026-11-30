@@ -1,4 +1,5 @@
 source(testthat::test_path("..", "..", "R", "theme_physdev.R"))
+source(testthat::test_path("..", "..", "R", "data_flags.R"))
 source(testthat::test_path("..", "..", "R", "weight_plan.R"))
 source(testthat::test_path("..", "..", "R", "plot_weight.R"))
 

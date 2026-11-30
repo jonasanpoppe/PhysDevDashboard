@@ -339,7 +339,12 @@ list(
   ),
 
   # ── Weight against the plan (goals in config/goals.yml) ───────────────────────
-  tar_target(weight_daily, build_weight_daily(macrofactor_daily, goals_config$weight_goal)),
+  # Underreported intake days (R/data_flags.R, the data checks' settings) left
+  # out of the averages, as Data checks flags them; accepted ones count
+  tar_target(weight_daily, build_weight_daily(macrofactor_daily, goals_config$weight_goal,
+                                              data_check_settings(app_config),
+                                              reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
+             cue = tar_cue(mode = "always")),
   tar_target(sessions_daily, build_sessions(strava_activities, lifting_sets, goals_config$sessions)),
   tar_target(weight_weekly, build_weight_weekly(weight_daily, sessions_daily, goals_config$weight_goal, device_steps)),
   tar_target(
@@ -460,7 +465,7 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables, home_week_table)
+           strength_forecast, riding_tables, home_week_table, data_flags)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")

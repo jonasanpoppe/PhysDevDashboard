@@ -48,6 +48,24 @@ test_that("the scored series carries the band a flag lies outside", {
   expect_equal(nrow(score_data_checks(series("steps", v), vars)), 0)
 })
 
+test_that("intake: a day under half the typical, and a day with nothing logged, flagged with why; the band one-sided", {
+  v <- noisy(2300, 120, 8); v[20] <- 900; v[40] <- 0; v[45] <- 1500   # 1500: about 65%, kept
+  d <- series("kcal", v, "all")
+  sc <- score_data_checks(d, vars)
+  expect_true(all(sc$check == "intake"))
+  expect_true(all(is.na(sc$high)))
+  f <- detect_data_flags(scored = sc)
+  expect_equal(f$date, days[c(40, 20)])
+  expect_equal(f$rule, c("nothing logged", "underreported intake"))
+  expect_match(f$detail[2], "^900 kcal against a typical 2,[0-9]{3} \\(±14 days\\): [0-9]+% of it, below 50%")
+  expect_match(f$detail[1], "nothing logged that day")
+  # One function for Data checks and the Weight page
+  expect_equal(underreported_intake(d$date, d$value)$underreported, days %in% days[c(20, 40)])
+  off <- utils::modifyList(data_check_defaults, list(intake_share = NULL))
+  expect_equal(nrow(score_data_checks(d, vars, off)), 0)
+  expect_error(data_check_settings(list(data_checks = list(intake_share = 2))), "intake_share")
+})
+
 test_that("a reviewed flag stays listed, marked with its note", {
   v <- noisy(52, 1.5, 6); v[30] <- 75
   rv <- tibble::tibble(date = days[30], variable = "rhr", era = "garmin", note = "ill")

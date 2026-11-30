@@ -35,6 +35,13 @@ check_views <- function(con) {
     if (has("weight_goal")) same("weight target", "goals.yml (Weight tab)", get("SELECT target_kg FROM weight_goal")$target_kg,
                                  "Home card", w$target_value)
   }
+  # Underreported intake: the days Data checks flags (and aren't accepted)
+  # are the days the Weight page leaves out of its averages
+  if (has("weight_daily") && has("data_flags")) {
+    wd <- get("SELECT count(*) AS n FROM weight_daily WHERE underreported")
+    df <- get("SELECT count(*) AS n FROM data_flags WHERE variable = 'kcal' AND NOT reviewed")
+    same("underreported intake days", "Weight (left out of the averages)", wd$n, "Data checks (flagged)", df$n)
+  }
   if (has("weight_status") && nrow(q("bjj_sessions_per_week"))) {
     ws <- get("SELECT * FROM weight_status")
     b <- q("bjj_sessions_per_week")

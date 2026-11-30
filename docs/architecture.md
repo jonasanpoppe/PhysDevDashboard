@@ -289,8 +289,13 @@ skin temperature; each device era on its own) against the days within a
 window around it: a value many robust SDs from their median is flagged,
 with the reason, and never dropped. Analytics › Data checks (its own pill,
 `app/modules/checks.R`) draws each series with its band of normal values
-and the flags marked, and lists them; the build says how many are new. Behaviour (steps, sleep, intake) gets
-rules of its own.
+and the flags marked, and lists them; the build says how many are new.
+Intake has a rule of its own (`underreported_intake()`): a day logged at
+under a share of the typical intake around it is flagged as underreported
+(0 kcal: nothing logged); the Weight page leaves those days out of its
+averages and shows what they would be with them, unless a day is accepted
+as real. The two pages use the one function, and `R/consistency.R` checks
+they count the same days. Steps and sleep get rules of their own.
 
 `just doctor` and the start of `just build` stop when a number is written in
 both files and differs, a reference leads nowhere, or a plan number is typed
