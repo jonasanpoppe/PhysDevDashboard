@@ -103,6 +103,11 @@ write_fake_app_db <- function(dir) {
     weekly = DBI::dbReadTable(con, "weight_weekly"), goal = fake_goal(),
     forecast = list(params = fct$params, curve = fct$curve)))
   DBI::dbWriteTable(con, "quest_scenarios", sc)
+  # Home's weekly check (R/home_week.R), as the pipeline builds it
+  source(testthat::test_path("..", "..", "R", "home_week.R"), local = TRUE)
+  DBI::dbWriteTable(con, "home_week", home_week(
+    DBI::dbReadTable(con, "weight_weekly"), wd, ws, rt$rides, cfgs$goals$sessions,
+    cfgs$goals$riding$annual_km, oath$adherence_met, as_of = max(wd$date)))
   DBI::dbDisconnect(con, shutdown = TRUE)
   list(db = db, oath = oath, level = level, scenarios = sc)
 }

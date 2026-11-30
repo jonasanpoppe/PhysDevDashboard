@@ -186,13 +186,19 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   Roadmap, Scenarios), Body (pills: Weight, Strength, Vitals), Engine (its
   own view selector in the sidebar) and Analytics. Home, the Quest Board,
   is the hub: a Today strip (level, the roadmap's current phase and next
-  gate), the quest cards and the relic shelf, each linking to its full page.
+  gate), a This week strip (`home_week`, `R/home_week.R`: the week's change
+  in trend weight against its plan, the same bar as on Weight; sessions and
+  km so far against the week's goals), the quest cards and the relic shelf,
+  each linking to its full page.
   A card shows its number over time against the target (`quest_history`:
   `quest_now()` week by week, so the chart ends on the card's number;
   inline SVG from `R/plot_quests.R`), or one pip per stage; its notes fold
   under Details. From 1400 px wide Home fits one screen: the poster (title,
-  Today, main quest, relics) left, the board and the rules right, three
-  cards a row (four from 1800 px), charts sized by the screen's height.
+  Today, main quest, relics) left; This week, the board and the rules right
+  (This week sits there, not under Today, because the board column has room
+  to spare: under Today Home scrolled at 1400 to 1600 px), three cards a row
+  (four from 1800 px), charts sized by the screen's height. On phones This
+  week follows Today.
   Statuses override a projection's verdict (`quest_status()`): Preparing
   before `progress_start`, then Met or Missed once a numeric quest's
   deadline has passed (its value that day against the target), and

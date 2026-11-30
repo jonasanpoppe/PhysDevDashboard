@@ -124,6 +124,22 @@ test_that("check_views: the synthetic app database agrees; a drifted number is c
   expect_error(assert_views(fake$db), "BJJ a week, last 28 days: Weight tile")
 })
 
+test_that("check_views: Home's weekly row agrees with Weight's bar and Engine's target; a drift is caught", {
+  dir <- withr::local_tempdir()
+  fake <- write_fake_app_db(dir)
+  con <- DBI::dbConnect(duckdb::duckdb(), fake$db)
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  v <- check_views(con)
+  week <- c("this week's change in trend weight", "this week's planned change", "BJJ goal a week", "BJJ met at",
+            "lifting goal a week", "lifting met at", "km a week, even pace")
+  expect_true(all(week %in% v$check))                                  # the synthetic week is in the export
+  expect_true(all(v$ok[v$check %in% week]))
+  hw <- DBI::dbReadTable(con, "home_week")
+  hw$trend_change <- hw$trend_change + 0.1
+  DBI::dbWriteTable(con, "home_week", hw, overwrite = TRUE)
+  expect_equal(dplyr::filter(check_views(con), !ok)$check, "this week's change in trend weight")
+})
+
 test_that("real data: the tabs agree (local only)", {
   db <- testthat::test_path("..", "..", "db", "health.db")
   testthat::skip_if_not(file.exists(db), "no db/health.db (run just build)")

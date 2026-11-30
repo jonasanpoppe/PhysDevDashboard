@@ -401,6 +401,17 @@ list(
     cue = tar_cue(mode = "always")
   ),
 
+  # Home's weekly check (its This week strip): this week's numbers, each
+  # from its one source (R/home_week.R); always rerun, as the board
+  tar_target(
+    home_week_table,
+    write_home_week(home_week(weight_weekly, weight_daily, sessions_daily, strava_rides, goals_config$sessions,
+                              goals_config$riding$annual_km, oath_config$adherence_met %||% 0.8,
+                              as_of = pdd_as_of()),
+                    db_path = "db/health.db"),
+    cue = tar_cue(mode = "always")
+  ),
+
   # ── Reliquary: relics unlocked by rules in oath.yml (R/relics.R) ────────────
   # The manual log is optional (no file: nothing logged yet), so it is read
   # on every run rather than tracked as a file target.
@@ -447,7 +458,7 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables)
+           strength_forecast, riding_tables, home_week_table)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")
