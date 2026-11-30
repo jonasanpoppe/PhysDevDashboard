@@ -241,8 +241,8 @@ the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 
 ### 8. Remote access · done
 
-*Learn: private networking, services and timers, containers. PRs: #33
-(Tailscale is set up outside the repo).*
+*Learn: private networking, services and timers, containers. PRs: #33,
+#37 (Tailscale is set up outside the repo).*
 
 - Tailscale for access from your phone; nothing exposed to the public
   internet. Done: the app is served to the tailnet only.
