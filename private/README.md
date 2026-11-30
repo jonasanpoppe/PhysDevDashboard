@@ -3,8 +3,11 @@
 Personal analyses and tailored modules: Quarto (`.qmd`) or R Markdown
 (`.Rmd`) files with content that doesn't belong in a public repo.
 
-- Everything here except this README is **gitignored**, including rendered
-  HTML. It never reaches GitHub.
+- Everything here except this README is **gitignored** by this repository,
+  including rendered HTML: none of it reaches this public repo. The folder
+  is its own private Git repository, so it syncs between machines without
+  touching this one; this README is tracked by both, so it holds nothing
+  private.
 - It **is** backed up: `private` is in `backup_paths` in the `justfile`, so
   `just backup` includes it.
 - Read data from the pipeline, not from raw files, so a report always matches
