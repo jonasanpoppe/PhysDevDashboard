@@ -299,6 +299,67 @@ config, not code.
 **Done when:** any two daily variables can be compared over time and against
 each other, with device eras kept apart.
 
+## v1.1: Lose the noise
+
+v1.0 built every view; v1.1 makes the numbers in them trustworthy and the
+plan's numbers deliberate. In this order; milestone 14's small items ride
+along whenever they fit.
+
+### 11. Clean inputs · next
+
+*Learn: data validation, anomaly detection.*
+
+- A check per source for implausible values and jumps, every build:
+  flagged in the database with a reason, overrides in config, raw files
+  untouched (builds on `sql/checks/`). A "Data checks" page in Analytics
+  lists what is flagged and whether it was accepted; the build says when
+  something new is flagged.
+- Underreported intake days flagged, not dropped, with their effect on the
+  weekly averages shown.
+- MacroFactor's expenditure from before its reset, backfilled once and
+  labelled as a model output.
+
+**Done when:** every variable a page shows has its anomaly check, and a
+flagged value says why on the page that shows it.
+
+### 12. Comparable across devices
+
+*Learn: measurement error, calibration.*
+
+- Heart-rate zones from intervals.icu; the time in each zone made
+  comparable across heart-rate sensors.
+- Lift ratios from your own data: each variant against its parent lift
+  where both were trained close in time, with an interval, beside the
+  planned ratio (a figure in Strength); the config updated only where you
+  approve. With them, the homogenised e1RM series cover the variants left
+  out so far.
+
+**Done when:** every series that crosses a device or exercise switch is
+homogenised with its interval, or marked as not comparable, with the
+reason.
+
+### 13. The plan's numbers
+
+*Learn: goal setting, sensitivity of projections.*
+
+- A review of the goals, then what depends on them: the Scenarios
+  follow-ups, the Reliquary's defaults checked against the data, the year
+  plan as config (Sunday blocks, monthly km targets).
+
+**Done when:** every number in `config/goals.yml` is one you chose on
+purpose, and the views that judge it agree.
+
+### 14. Reading the numbers
+
+*Learn: presenting uncertainty.*
+
+- Analytics: one fit per year in the scatter, as an option.
+- Home: how fresh each source is, at a glance.
+- Long footers folded into "How to read this".
+
+**Done when:** a page says how current its numbers are and how to read them
+without a wall of text.
+
 ## Checklist for every PR
 
 - Names the milestone it fits, if any, in its description, and adds its
