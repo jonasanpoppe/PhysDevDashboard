@@ -258,7 +258,7 @@ only, without being started by hand, and the weekly update runs by itself.
 ### 9. Finishing touches · in progress
 
 *Learn: design systems, configurable apps. PRs: #15, #19, #24, #26, #27,
-#31.*
+#31, #34.*
 
 - Styling: one visual identity across tabs, figures and tables. Done: the
   oath look everywhere, corporate mode as the plain alternative.
