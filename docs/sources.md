@@ -47,13 +47,22 @@ is allowed only as a derived, labelled series beside the originals.
   MacroFactor after edits; store them with the export date.
 - **Quirks:** the workout CSV is double-encoded UTF-8 (BOM and text), handled
   in `load_macrofactor_workouts()`.
+- **Expenditure before the reset:** a reset of MacroFactor's expenditure
+  restarts its estimates; later exports hold them only from the reset on
+  (intake and weight keep their history). A summary export from before the
+  reset lands once in `data/landing/backfill/`, frozen; only its expenditure
+  is read, for the days before the current estimates start
+  (`macrofactor_expenditure_backfill`, with its export date). Two runs of a
+  model, so two series: Analytics shows "before reset" and "since reset".
+  `load_macrofactor_expenditure_backfill()`.
 
 ## Lifting history (one-off backfills)
 
 - **System of record for:** lifting sets before MacroFactor's first day, from
   two sources: training templates (spreadsheets) and the Strong app.
 - **Landing:** `data/landing/backfill/`, frozen:
-  `drive_templates_workout_log.csv` and `strong_workout_log.csv`. Both are
+  `drive_templates_workout_log.csv` and `strong_workout_log.csv` (beside
+  them, MacroFactor's export from before its expenditure reset, above). Both are
   already converted to MacroFactor's workout-log layout (its 12 columns, names
   and units), followed by provenance columns: source workout and exercise
   name, how the MacroFactor exercise name was chosen, where the RIR came from

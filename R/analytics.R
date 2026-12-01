@@ -11,6 +11,9 @@ library(dplyr)
 #     variable from two devices is two series; they are never pooled.
 #     "homogenised" is a third, derived series beside them: Fitbit moved onto
 #     Garmin's scale at the switch, then Garmin (R/homogenise.R).
+#     Expenditure, a model output, has eras too when MacroFactor's estimates
+#     from before its reset are backfilled: "before reset" and "since reset"
+#     (load_macrofactor_expenditure_backfill(), R/load_macrofactor.R).
 # analytics_variables: the registry below (label, group, unit, kind, agg).
 #
 # family: variables that are the same quantity or parts of one another
@@ -93,7 +96,7 @@ check_analytics_presets <- function(presets, variables) {
 # plus any main lift that isn't one of them; without it, per main-lift group.
 build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, plan_bands,
                                   strength_sessions, climb_efforts, vitals_homogenised = NULL,
-                                  device_steps = NULL, strength_fc = NULL) {
+                                  device_steps = NULL, strength_fc = NULL, expenditure_backfill = NULL) {
   long <- function(df, cols, era = "all") {
     purrr::imap(cols, \(col, v) tibble(date = as.Date(df$date), variable = v, era = era,
                                        value = as.numeric(df[[col]]))) %>%
@@ -105,7 +108,13 @@ build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, pl
   }
 
   weight <- long(weight_daily, c(scale_kg = "scale_kg", trend_kg = "trend_kg", kcal = "kcal",
-                                 protein_g = "protein_g", expenditure_kcal = "expenditure_kcal"))
+                                 protein_g = "protein_g"))
+  # Expenditure: the current estimates, and those from before MacroFactor's
+  # reset beside them when backfilled (two runs of a model, never one series)
+  backfilled <- !is.null(expenditure_backfill) && nrow(expenditure_backfill) > 0
+  expenditure <- bind_rows(
+    long(weight_daily, c(expenditure_kcal = "expenditure_kcal"), era = if (backfilled) "since reset" else "all"),
+    if (backfilled) long(expenditure_backfill, c(expenditure_kcal = "expenditure_kcal"), era = "before reset"))
   steps <- if (is.null(device_steps)) NULL else
     transmute(device_steps, date = as.Date(date), variable = "steps", era, value = as.numeric(steps))
 
@@ -167,7 +176,7 @@ build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, pl
     summarise(.by = date, value = max(wkg)) %>%
     transmute(date = as.Date(date), variable = "wkg", era = "all", value)
 
-  bind_rows(weight, steps, vitals, training, sess, bands, e1rm, wkg) %>%
+  bind_rows(weight, expenditure, steps, vitals, training, sess, bands, e1rm, wkg) %>%
     filter(!is.na(value), is.finite(value)) %>%
     arrange(variable, era, date)
 }
