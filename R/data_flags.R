@@ -9,8 +9,12 @@ library(dplyr)
 # The rule: for each series (variable and era), a day's value against the
 # median of the days within `window_days` before and after it (the day
 # itself left out), scaled by their MAD (x 1.4826, an SD for normal data):
-# a robust z of `robust_z` or more is flagged. At least `min_neighbours`
-# values around it, or the day isn't judged. Checked: `variables`, the
+# a robust z of `robust_z` or more is flagged. The scale is never smaller
+# than the series' reading resolution (reading_resolution(): 1 for whole
+# numbers, 0.1 for one decimal): a device that reads in whole breaths or
+# percent gives a MAD of 0 on most days, which would leave them unjudged,
+# and a spread finer than the device reads isn't real. At least
+# `min_neighbours` values around it, or the day isn't judged. Checked: `variables`, the
 # sensor readings by default (scale weight, resting HR, HRV, breathing
 # rate, SpO2, skin temperature), each device era on its own. Not this rule:
 # behaviour (steps, sleep length, intake: a spike there is mostly real;
@@ -55,7 +59,7 @@ data_check_settings <- function(app_cfg) {
 
 # One series (date, value; sorted or not): each day's median and robust
 # scale of its neighbours, the robust z
-robust_z_series <- function(date, value, window_days = 14L, min_neighbours = 10L) {
+robust_z_series <- function(date, value, window_days = 14L, min_neighbours = 10L, min_scale = 0) {
   o <- order(date); d <- as.numeric(as.Date(date)[o]); v <- value[o]
   lo <- findInterval(d - window_days, d, left.open = TRUE) + 1L
   hi <- findInterval(d + window_days, d)
@@ -63,7 +67,7 @@ robust_z_series <- function(date, value, window_days = 14L, min_neighbours = 10L
     idx <- setdiff(lo[i]:hi[i], i)
     nb <- v[idx]; nb <- nb[!is.na(nb)]
     if (length(nb) < min_neighbours || is.na(v[i])) return(c(NA_real_, NA_real_, NA_real_))
-    m <- stats::median(nb); s <- stats::mad(nb)        # mad() is already x 1.4826
+    m <- stats::median(nb); s <- max(stats::mad(nb), min_scale)   # mad() is already x 1.4826
     c(m, s, if (s > 0) (v[i] - m) / s else NA_real_)
   }, numeric(3))
   out <- tibble(median = res[1, ], scale = res[2, ], z = res[3, ])
@@ -98,6 +102,15 @@ device_not_worn <- function(variable, value, settings = data_check_defaults) {
   !is.na(value) & value < floor
 }
 
+# The step a series is read in: 10^-k for the fewest decimals k (0 to 3)
+# that hold 95% of its values; 0 (no floor) for finer readings
+reading_resolution <- function(value) {
+  v <- value[is.finite(value)]
+  if (length(v) == 0) return(0)
+  for (k in 0:3) if (mean(abs(v * 10^k - round(v * 10^k)) < 1e-6) >= 0.95) return(10^-k)
+  0
+}
+
 # The checked series, every day scored: its value, the typical value of the
 # days around it (median), their robust scale, the robust z, and the normal
 # range (typical ± robust_z scales; outside it is flagged). daily:
@@ -114,7 +127,8 @@ score_data_checks <- function(daily, variables, settings = data_check_defaults) 
     select(date, variable, era, value) %>%
     group_by(variable, era) %>%
     group_modify(\(s, k) bind_cols(s, robust_z_series(s$date, s$value, settings$window_days,
-                                                      settings$min_neighbours))) %>%
+                                                      settings$min_neighbours,
+                                                      min_scale = reading_resolution(s$value)))) %>%
     ungroup() %>%
     transmute(date = as.Date(date), variable, era, value, typical = median, scale, robust_z = z,
               low = median - settings$robust_z * scale, high = median + settings$robust_z * scale,
