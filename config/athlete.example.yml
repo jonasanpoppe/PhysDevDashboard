@@ -48,6 +48,18 @@ hr_device_eras:
   "Example Bike Computer": chest_strap
   "Example Watch": wrist
 
+# Wrist against chest strap (R/wrist_calibration.R): the watch's all-day
+# heart rate (python/extract_garmin_monitoring_hr.py) set against the strap
+# on the rides both measured: the evidence for how far wrist and strap zone
+# time can be compared (time in the plan's bands stays one series, coloured
+# by sensor). Nothing is moved.
+hr_calibration:
+  monitoring_product: example_watch  # FIT product name of the watch
+  reference_era: chest_strap
+  calibrated_era: wrist           # the watch's era (hr_device_eras)
+  borrowed_by: []                 # other wrist eras, assumed to read alike (no overlap of their own)
+  strap_window_s: 180             # the strap's mean over this long before each reading
+
 # Fitness: watts at the same heart rate per season (R/fitness_model.R)
 fitness:
   hr_era: chest_strap         # only efforts with this HR era

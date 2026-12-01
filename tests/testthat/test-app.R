@@ -198,8 +198,8 @@ test_that("the app starts and renders the Vitals plot", {
     expect_match(as.character(output$`strength-footer`$html), "starts at 100 kg")
 
     # Analytics: scatter with its statistic, over time, the overview matrix
-    session$setInputs(`analytics-view` = "scatter", `analytics-x` = "sleep_h@garmin",
-                      `analytics-y` = "hrv@garmin", `analytics-lag` = 0,
+    session$setInputs(`analytics-view` = "scatter", `analytics-x` = "sleep_h",
+                      `analytics-y` = "hrv", `analytics-lag` = 0,
                       `analytics-smooth` = "daily", `analytics-period` = "all")
     expect_gt(nchar(output$`analytics-plot`$src), 1000)
     expect_match(as.character(output$`analytics-stat`$html), "Spearman's rho 0\\.[89]")
@@ -216,12 +216,13 @@ test_that("the app starts and renders the Vitals plot", {
     session$setInputs(`analytics-fit` = "log")
     expect_match(as.character(output$`analytics-stat`$html), "per doubling of X")
     session$setInputs(`analytics-fit` = "linear")
-    session$setInputs(`analytics-y` = "hrv@fitbit")       # devices never overlap
-    expect_error(output$`analytics-plot`, "Two devices never overlap")
-    session$setInputs(`analytics-x` = "sleep_h@garmin", `analytics-y` = "sleep_h@garmin")
+    session$setInputs(`analytics-x` = "sleep_h", `analytics-y` = "sleep_h")
     expect_error(output$`analytics-plot`, "same quantity")
-    session$setInputs(`analytics-view` = "time", `analytics-smooth` = "7d")
+    # Over time: a variable is one series, its eras joined and coloured, with a note saying so
+    session$setInputs(`analytics-view` = "time", `analytics-smooth` = "7d", `analytics-x` = "hrv",
+                      `analytics-y` = "rhr")
     expect_gt(nchar(output$`analytics-plot`$src), 1000)
+    expect_match(as.character(output$`analytics-stat`$html), "Fitbit, then Garmin")
     session$setInputs(`analytics-view` = "matrix", `analytics-lag` = 3)
     expect_gt(nchar(output$`analytics-plot`$src), 1000)
     expect_match(as.character(output$`analytics-top`$html), "Strongest pairs")

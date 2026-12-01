@@ -29,7 +29,7 @@ plan_server <- function(id) {
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
     output$footer <- renderText(sprintf(
-      "Seconds per ride at each heart rate, summed per week. Zone 2: %s–%s bpm; sweet spot: %s–%s bpm; above the cap: over %s bpm. Judge rides on time in band, not average heart rate. Heart rate before the chest strap came from a wrist sensor and reads differently.",
+      "Seconds per ride at each heart rate, summed per week. Zone 2: %s–%s bpm; sweet spot: %s–%s bpm; above the cap: over %s bpm. Judge rides on time in band, not average heart rate. The strip under the bars: the week's heart-rate sensor. A wrist sensor matches the chest strap in level but scatters, which moves some zone 2 time into zone 1 (Analytics shows by how much).",
       limits$z2_low, limits$z2_high, limits$ss_low, limits$ss_high, limits$cap))
   })
 }

@@ -132,13 +132,16 @@ estimate_era_steps <- function(vitals_daily, spec = homogenise_spec, window_days
     purrr::list_rbind()
 }
 
+# A value moved by a step: Fitbit's onto Garmin's scale, Garmin as it is.
+homogenise_move <- function(value, era, scale, k) {
+  case_when(era == "garmin" ~ value, scale == "log" ~ value * exp(k), TRUE ~ value + k)
+}
+
 # The homogenised series: Fitbit moved by the step, Garmin as measured, under
 # era "homogenised". Also returns, per row, the value at both ends of the
 # step's interval, so a caller can show how much the choice of step matters.
 homogenise_vitals <- function(vitals_daily, steps) {
-  move <- function(value, era, scale, k) {
-    case_when(era == "garmin" ~ value, scale == "log" ~ value * exp(k), TRUE ~ value + k)
-  }
+  move <- homogenise_move
   s <- filter(steps, applied)
   vitals_daily %>%
     select(date, metric, era, value) %>%
@@ -153,6 +156,38 @@ homogenise_vitals <- function(vitals_daily, steps) {
     ) %>%
     select(date, metric, era, source_era, value, value_low, value_high) %>%
     arrange(metric, date)
+}
+
+# vitals_daily for the Vitals page with the Fitbit era moved onto Garmin's
+# scale where a step is applied: the value, its 7-day mean and its band (the
+# same move as homogenise_vitals()), era kept, so the page still colours by
+# device. Metrics without an applied step stay as measured; `homogenised`
+# says which were moved.
+homogenise_vitals_view <- function(vitals, steps) {
+  s <- if (is.null(steps)) NULL else filter(steps, applied)
+  if (is.null(s) || !nrow(s)) return(mutate(vitals, homogenised = FALSE))
+  vitals %>%
+    left_join(select(s, metric, scale, step), by = "metric") %>%
+    mutate(homogenised = !is.na(step) & era == "fitbit",
+           across(c(value, mean_7d, band_low, band_high),
+                  \(x) if_else(homogenised, homogenise_move(x, era, scale, step), x))) %>%
+    select(-scale, -step)
+}
+
+# Flags (data_flags) of the Fitbit era drawn where the moved value is:
+# variables maps each metric to its data-check name (vitals_check_variable),
+# scales each metric to the page's units (additive steps are in the
+# metric's own units).
+homogenise_flags_view <- function(flags, steps, variables, scales = list()) {
+  s <- if (is.null(steps)) NULL else filter(steps, applied, metric %in% names(variables))
+  if (is.null(flags) || !nrow(flags) || is.null(s) || !nrow(s)) return(flags)
+  unit <- unname(vapply(s$metric, \(m) as.numeric(scales[[m]] %||% 1), 0))
+  k <- tibble(variable = unname(variables[s$metric]), scale = s$scale,
+              step = if_else(s$scale == "log", s$step, s$step * unit))
+  flags %>%
+    left_join(k, by = "variable") %>%
+    mutate(value = if_else(!is.na(step) & era == "fitbit", homogenise_move(value, era, scale, step), value)) %>%
+    select(-scale, -step)
 }
 
 write_homogenisation_tables <- function(steps, db_path = "db/health.db") {

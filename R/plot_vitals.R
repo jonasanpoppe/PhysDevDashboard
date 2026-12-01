@@ -7,6 +7,9 @@ library(ggplot2)
 # Daily values are faint points, the 7-day mean (within an era) is the line,
 # and HRV carries its band (Garmin's baseline, or the derived Fitbit band).
 #
+# homogenised: `vitals` has the Fitbit era moved onto Garmin's scale
+# (homogenise_vitals_view(), R/homogenise.R); only the switch's label says so.
+#
 # Flagged nights (data_flags, R/data_flags.R) are ringed in their panel,
 # as on Data checks (geom_flag_marks(), R/plot_data_checks.R).
 #
@@ -42,7 +45,8 @@ vitals_switch_date <- function(vitals) {
 
 plot_vitals <- function(vitals, from = NULL, to = NULL,
                         switch_date = vitals_switch_date(vitals),
-                        metrics = vitals_panels$metric, show_points = TRUE, flags = NULL, pal = physdev) {
+                        metrics = vitals_panels$metric, show_points = TRUE, flags = NULL,
+                        homogenised = FALSE, pal = physdev) {
   panels <- filter(vitals_panels, metric %in% metrics)
   d <- vitals %>%
     mutate(date = as.Date(date)) %>%
@@ -96,7 +100,8 @@ plot_vitals <- function(vitals, from = NULL, to = NULL,
       # Labelled once, in the first panel
       geom_text(
         data = tibble::tibble(date = switch_date, panel = levels(d$panel)[1]),
-        aes(x = date, y = Inf, label = "Fitbit → Garmin"), inherit.aes = FALSE,
+        aes(x = date, y = Inf, label = if (homogenised) "Fitbit → Garmin (Fitbit moved by the step)" else "Fitbit → Garmin"),
+        inherit.aes = FALSE,
         hjust = -0.05, vjust = 1.5, size = 3, colour = pal$fg_muted
       )
   }

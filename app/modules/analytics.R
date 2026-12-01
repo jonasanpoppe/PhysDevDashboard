@@ -64,6 +64,18 @@ analytics_server <- function(id) {
     daily <- query("SELECT * FROM analytics_daily") %>% mutate(date = as.Date(date))
     variables <- query("SELECT * FROM analytics_variables")
     era_steps <- tryCatch(query("SELECT * FROM vitals_era_steps WHERE applied"), error = \(e) NULL)
+    # A series is coloured by what recorded each value: its eras, or the
+    # source a row names (the heart-rate sensor of time in the plan's bands;
+    # the device behind a homogenised value). Every source, for fixed colours.
+    if (!"source" %in% names(daily)) daily$source <- NA_character_
+    measured <- filter(daily, era != "homogenised")
+    eras_of <- measured %>% summarise(.by = c(variable, era), first = min(date)) %>% arrange(first) %>%
+      { split(.$era, .$variable) }
+    has_homogenised <- unique(daily$variable[daily$era == "homogenised"])
+    sources <- unique(c(stats::na.omit(daily$source), unlist(Filter(\(e) length(e) > 1, eras_of))))
+    # Mixed sensors within one era (time in the plan's bands): the wrist calibration as its note
+    sourced <- unique(measured$variable[!is.na(measured$source)])
+    calibration <- if (db_has_table("hr_wrist_calibration")) query("SELECT * FROM hr_wrist_calibration") else NULL
     series <- analytics_series(daily, variables)
     labels <- setNames(series$series_label, series$series)
     choices <- lapply(split(series, factor(series$group, levels = unique(series$group))),
@@ -114,14 +126,16 @@ analytics_server <- function(id) {
                     "These two are the same quantity, or one is part of the other: pick another pair."))
       p <- analytics_pair(daily, series, sx()$series, sy()$series, lag = lag(), smooth = smooth(),
                          from = from(), detrend = detrend(), window = window())
-      validate(need(nrow(p) >= 3, paste(
-        "Too few days where both have a value. Two devices never overlap in time,",
-        "so a Fitbit series and a Garmin series have no days in common.")))
+      validate(need(nrow(p) >= 3, "Too few days where both have a value."))
       p
     })
     fit <- reactive(input$fit %||% "linear")
     stat <- reactive(analytics_fit_stats(pair()$x, pair()$y, fit = fit(), block = analytics_block_len(smooth())))
-    matrix_data <- reactive(analytics_matrix(daily, series, lag = lag(), smooth = smooth(), from = from(),
+    # The overview: one series per variable, the one presets use (homogenised
+    # where it exists): a measured series across the switch carries the
+    # device's step, which would read as a relationship
+    matrix_series <- series[series$series %in% vapply(unique(series$variable), \(v) resolve_series(series, v), ""), ]
+    matrix_data <- reactive(analytics_matrix(daily, matrix_series, lag = lag(), smooth = smooth(), from = from(),
                                                      detrend = detrend(), window = window()))
 
     output$stat <- renderUI({
@@ -166,7 +180,10 @@ analytics_server <- function(id) {
 
     notes <- reactive({
       shown <- if (identical(input$view, "time")) time_series() else list(sx(), sy())
-      n <- unique(unlist(lapply(shown, homogenised_note, steps = era_steps)))
+      n <- unique(unlist(lapply(shown, \(s) c(
+        homogenised_note(s, era_steps),
+        analytics_eras_note(s, eras_of[[s$variable]], s$variable %in% has_homogenised),
+        if (s$variable %in% sourced && s$era == "measured") sensor_note(s, calibration)))))
       if (length(n) == 0) NULL else div(class = "small text-muted", lapply(n, div))
     })
 
@@ -198,7 +215,9 @@ analytics_server <- function(id) {
           detrended <- if (show_trend || detrend() == "none") character() else
             vapply(Filter(\(s) s$agg != "sparse", ss), title, "")
           plot_analytics_time(d, sparse = sparse, detrended = detrended, overlay = overlay,
-                              ylab = if (overlay) "SDs from the mean" else NULL, pal = pal)
+                              ylab = if (overlay) "SDs from the mean" else NULL,
+                              source_colours = if (length(sources)) source_colours(sources, pal = pal),
+                              pal = pal)
         },
         matrix = NULL)
     }, res = 96) %>%
@@ -214,7 +233,7 @@ analytics_server <- function(id) {
       bindCache(plot_key(input, "matrix"))
 
     output$top <- renderUI({
-      top <- analytics_top_pairs(matrix_data(), series, lag = lag())
+      top <- analytics_top_pairs(matrix_data(), matrix_series, lag = lag())
       if (nrow(top) == 0) return(NULL)
       rows <- lapply(seq_len(nrow(top)), \(k) tags$tr(
         tags$td(labels[[top$x[k]]]), tags$td(labels[[top$y[k]]]),
@@ -234,8 +253,8 @@ analytics_server <- function(id) {
         "Neighbouring days are alike, so the intervals come from a block bootstrap and are wider than naive ones.",
         "Smoothing: levels take a 7-day mean, hours and sessions a 7-day total, e1RM and W/kg the mean of what falls in the window.",
         "Detrending (all views) removes each series' slow course and keeps its departures from it: a centred rolling mean, a LOESS curve, or the change from the step before. Steps and riding lose their weekday rhythm first (daily values only); e1RM and W/kg are never detrended. Near the ends the window is cut short, drawn lighter. The removed trend is a model, not a measurement. In the scatter and overview, detrending keeps shared seasons and blocks from making two series look related.",
-        "Devices are separate series, never pooled; model outputs are marked (model).",
-        "A homogenised series is derived: the Fitbit era moved onto Garmin's scale by the step at the switch, then Garmin as measured. The intervals above do not include the uncertainty of that step.")
+        "A variable is one series, coloured by what recorded each value (device, heart-rate sensor or model run); smoothing and detrending stay within each, and different colours aren't on one scale. Model outputs are marked (model).",
+        "A homogenised series is derived: the Fitbit era moved onto Garmin's scale by the step at the switch, then Garmin as measured, coloured by device. Presets use it where it exists. The intervals above do not include the uncertainty of that step.")
       if (identical(input$view, "matrix"))
         paste("With this many pairs some look strong by chance: use the overview to find candidates, the scatter to check them.",
               "Blank: fewer than 30 days (10 weeks) in common, or the same quantity (scale and trend weight; sleep and its stages; hours and the loads built from them).", base)
