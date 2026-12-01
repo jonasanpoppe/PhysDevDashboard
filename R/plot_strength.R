@@ -8,6 +8,9 @@ library(ggplot2)
 #                            window) against its target and the ceilings
 #   plot_strength_standards  the same, as multiples of bodyweight, against
 #                            public standards
+#   plot_strength_ratios     each variant's ratio to its parent lift:
+#                            measured from your pairs (R/lift_ratios.R)
+#                            beside the one set in goals.yml
 
 # "Now" for a lift: the best e1RM in the last `window_days` before the latest
 # session of any lift; if the lift has none there, its last session (dated).
@@ -109,4 +112,39 @@ plot_strength_standards <- function(now, standards, pal = physdev) {
     labs(x = "Estimated 1RM ÷ trend weight", y = NULL) +
     theme_physdev(grid = "x", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
+}
+
+# ratios, pairs: measure_lift_ratios() (strength_variant_ratios,
+# strength_ratio_pairs). Per variant: its pairs (faint dots), their median
+# with its interval (ink; hollow while there are too few pairs to offer it),
+# and the ratio set in goals.yml (tick; dashed while a placeholder).
+plot_strength_ratios <- function(ratios, pairs, pal = physdev) {
+  r <- ratios %>% mutate(label = sprintf("%s (%s)", variant, lift))
+  rows <- r$label
+  y <- function(v) match(r$label[match(v, r$variant)], rows)
+  p <- pairs %>% mutate(y = y(variant))
+  m <- r %>% filter(n_pairs > 0) %>% mutate(y = y(variant))
+  note <- r %>% mutate(y = y(variant),
+                       text = ifelse(n_pairs == 0, "no pairs",
+                                     sprintf("%d pair%s · %s", n_pairs, ifelse(n_pairs == 1, "", "s"), status)))
+  xr <- range(c(p$ratio, r$configured, m$low, m$high), na.rm = TRUE)
+  ggplot() +
+    geom_point(data = p, aes(x = ratio, y = y), colour = pal$accent_light, alpha = 0.6, size = 1.6,
+               position = position_jitter(height = 0.12, width = 0, seed = 1)) +
+    geom_segment(data = filter(r, !placeholder) %>% mutate(y = y(variant)),
+                 aes(x = configured, xend = configured, y = y - 0.32, yend = y + 0.32),
+                 colour = pal$accent, linewidth = 1.1) +
+    geom_segment(data = filter(r, placeholder) %>% mutate(y = y(variant)),
+                 aes(x = configured, xend = configured, y = y - 0.32, yend = y + 0.32),
+                 colour = pal$accent, linewidth = 0.8, linetype = "22") +
+    geom_segment(data = filter(m, !is.na(low)), aes(x = low, xend = high, y = y, yend = y),
+                 colour = pal$fg, linewidth = 0.8) +
+    geom_point(data = m, aes(x = measured, y = y, fill = enough), shape = 21, colour = pal$fg, size = 3.2,
+               stroke = 1) +
+    scale_fill_manual(values = c(`TRUE` = pal$fg, `FALSE` = pal$bg), guide = "none") +
+    geom_text(data = note, aes(x = xr[2], y = y + 0.4, label = text), hjust = 1, size = 2.9, colour = pal$fg_muted) +
+    scale_y_continuous(breaks = seq_along(rows), labels = rows, expand = expansion(add = 0.6)) +
+    scale_x_continuous(expand = expansion(mult = 0.04)) +
+    labs(x = "Ratio: variant e1RM ÷ parent lift e1RM", y = NULL) +
+    theme_physdev(grid = "x", pal = pal)
 }

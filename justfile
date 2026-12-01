@@ -183,6 +183,12 @@ service-remove:
     systemctl --user daemon-reload
     loginctl disable-linger "$USER"
 
+# Set a lift variant's ratio in config/goals.yml and log it with a reason
+# (config/goal_log.csv); Strength > Variant ratios shows the measured ones.
+# Example: just ratio-set "Pause Barbell Bench Press" 0.88 "measured, 25 pairs"
+ratio-set variant ratio reason:
+    uv run python/goals_update.py ratio "{{ variant }}" {{ ratio }} --reason "{{ reason }}"
+
 # Run the R tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'

@@ -65,6 +65,11 @@ fitness:
 strength:
   e1rm_formula: wathen
   max_rir: 3
+  # Variant ratios measured from your sessions (R/lift_ratios.R): a variant
+  # session pairs with its parent's nearest session at most this many days
+  # apart; this many pairs before a measured ratio is offered
+  ratio_window_days: 14
+  ratio_min_pairs: 8
 
 # Training-plan heart-rate bands (bpm, inclusive), for plan compliance only.
 # The descriptive zones are hr_zones above; the two sets are never mixed.

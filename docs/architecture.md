@@ -272,7 +272,8 @@ Personal settings live in `config/` (gitignored), each with an invented
   relics, roadmap, deadlines, `adherence_met` (80% counts as met) and the
   scenario assumptions. Its numbers are filled from goals.yml
   (`R/plan_config.R`); text names them as `{weight_goal.target_kg}`.
-- `athlete.yml`: zones, the climb matching and power model settings.
+- `athlete.yml`: zones, the climb matching and power model settings, the
+  e1RM method and how variant ratios are measured.
 - `app.yml`: **the app's own choices**: Analytics' presets (a pair of
   variables, the lag, the smoothing; the build checks them against the
   data's variables and stops on one it doesn't have), and the data checks'
@@ -281,6 +282,16 @@ Personal settings live in `config/` (gitignored), each with an invented
   accept as real (date, variable, era, note). Written by hand or by the
   app (Analytics › Data checks, "Accept as real"): the one file the app
   writes; never the database. The demo takes no reviews.
+- `goal_log.csv`: **every deliberate change to goals.yml**, append-only
+  (date, goal, old, new, reason). Written by `python/goals_update.py`,
+  which edits the one line in goals.yml (comments and alignment kept),
+  checks that nothing else changed, and logs it; never edited by hand.
+  First use: `just ratio-set` sets a lift variant's ratio, after Strength ›
+  "Variant ratios" shows it measured from your sessions (`R/lift_ratios.R`:
+  each variant session against the parent's nearest session within
+  `strength.ratio_window_days` in athlete.yml, the median and a bootstrap
+  interval, offered from `ratio_min_pairs` pairs). The build only measures;
+  the ratio used stays the one in goals.yml.
 
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges

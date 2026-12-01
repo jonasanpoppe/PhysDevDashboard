@@ -395,6 +395,13 @@ list(
       write_strength_forecast(db_path = "db/health.db")
   ),
   tar_target(strength_tables, write_strength_tables(strength_sessions, strength_goals, db_path = "db/health.db")),
+  # Variant ratios measured from your sessions, beside those set in goals.yml
+  # (R/lift_ratios.R; a proposal: just ratio-set applies one)
+  tar_target(
+    lift_ratios,
+    measure_lift_ratios(strength_sessions, goals_config$strength_forecast, athlete_config$strength) %>%
+      write_lift_ratio_tables(db_path = "db/health.db")
+  ),
 
   # ── Riding (targets in goals.yml, plan bands in athlete.yml) ──────────────────
   tar_target(strava_rides, build_rides(strava_activities)),
@@ -481,7 +488,7 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables, home_week_table, data_flags)
+           strength_forecast, riding_tables, home_week_table, data_flags, lift_ratios)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")
