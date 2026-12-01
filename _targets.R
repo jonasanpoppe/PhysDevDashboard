@@ -35,6 +35,14 @@ list(
     format = "file",
     cue = tar_cue(mode = "always")
   ),
+  # MacroFactor's expenditure from before its reset: old summary exports in
+  # data/landing/backfill/ (none in CI or the demo)
+  tar_target(
+    macrofactor_backfill_file,
+    macrofactor_backfill_files("data/landing/backfill"),
+    format = "file",
+    cue = tar_cue(mode = "always")
+  ),
   tar_target(azm_dir, "data/landing/fitbit/Takeout/Fitbit/Active Zone Minutes (AZM)", format = "file"),
   tar_target(physical_activity_dir, "data/landing/fitbit/Takeout/Fitbit/Physical Activity_GoogleData", format = "file"),
   tar_target(readiness_dir, "data/landing/fitbit/Takeout/Fitbit/Daily Readiness", format = "file"),
@@ -90,6 +98,11 @@ list(
       path    = macrofactor_file,
       db_path = "db/health.db"
     )
+  ),
+  tar_target(
+    macrofactor_expenditure_backfill,
+    load_macrofactor_expenditure_backfill(macrofactor_backfill_file, macrofactor_daily,
+                                          db_path = "db/health.db")
   ),
   tar_target(
     macrofactor_food_log,
@@ -480,7 +493,8 @@ list(
     build_analytics_daily(weight_daily, vitals_daily, strava_daily_load, sessions_daily,
                           strava_plan_bands, strength_sessions, strava_climb_efforts,
                           vitals_homogenised = vitals_homogenised, device_steps = device_steps,
-                          strength_fc = goals_config$strength_forecast)
+                          strength_fc = goals_config$strength_forecast,
+                          expenditure_backfill = macrofactor_expenditure_backfill)
   ),
   # Fitbit era drawn onto Garmin's scale: a derived series beside the two
   # originals, with the step and its interval in vitals_era_steps (R/homogenise.R)

@@ -27,6 +27,32 @@ test_that("a homogenised series sits beside the eras, marked as a model output, 
   expect_equal(resolve_series(s, "rhr"), "rhr@garmin")
 })
 
+test_that("expenditure from before MacroFactor's reset is its own era, beside the current one", {
+  wd <- tibble::tibble(date = as.Date("2030-03-01") + 0:1, scale_kg = 80, trend_kg = 80, kcal = 2500,
+                       protein_g = 150, expenditure_kcal = c(2700, 2710))
+  empty <- function(...) tibble::tibble(date = as.Date(character()), ...)
+  args <- list(wd, empty(metric = character(), era = character(), value = numeric()),
+               tibble::tibble(date = wd$date, ride_h = 0, run_h = 0, ride_6w_hpw = 0, run_6w_hpw = 0,
+                              fitness_h = 0, fatigue_h = 0),
+               empty(kind = character()), empty(z2_s = numeric(), sweet_spot_s = numeric()),
+               tibble::tibble(date = as.Date("2030-03-01"), group = "Bench", main = TRUE, e1rm = 100),
+               tibble::tibble(date = as.Date("2030-03-01"), status = "clean", short = FALSE, wkg = 4))
+  old <- tibble::tibble(date = as.Date("2029-01-01") + 0:2, expenditure_kcal = c(2900, 2890, 2880),
+                        export_date = as.Date("2029-01-04"))
+  d <- do.call(build_analytics_daily, c(args, list(expenditure_backfill = old)))
+  e <- d[d$variable == "expenditure_kcal", ]
+  expect_equal(e$value[e$era == "before reset"], c(2900, 2890, 2880))
+  expect_equal(e$value[e$era == "since reset"], c(2700, 2710))
+  s <- analytics_series(d, analytics_variables(d))
+  expect_setequal(s$series[s$variable == "expenditure_kcal"],
+                  c("expenditure_kcal@before reset", "expenditure_kcal@since reset"))
+  expect_true(all(s$kind[s$variable == "expenditure_kcal"] == "model output"))
+  expect_equal(resolve_series(s, "expenditure_kcal"), "expenditure_kcal@since reset")
+  # Without a backfill: one series, as before
+  d0 <- do.call(build_analytics_daily, c(args, list(expenditure_backfill = old[0, ])))
+  expect_equal(unique(d0$era[d0$variable == "expenditure_kcal"]), "all")
+})
+
 test_that("build_analytics_daily: eras kept, sleep in hours, volumes 0 on rest days", {
   wd <- tibble::tibble(date = as.Date("2030-01-01") + 0:2, scale_kg = c(80, NA, 79.8), trend_kg = 80,
                        kcal = 2500, protein_g = 150, steps = 8000, expenditure_kcal = 2700)
