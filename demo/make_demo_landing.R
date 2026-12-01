@@ -24,7 +24,12 @@ DEMO <- list(
   # Next to the example climbs (config/climbs.example.csv), at open sea:
   # invented coordinates that are no real place
   home        = c(lat = 45.00, lon = -30.00),
-  seed        = 42
+  seed        = 42,
+  # Days the data checks flag (R/data_flags.R), so the demo shows them:
+  # intake logged in part, and nothing logged (0 kcal)
+  kcal_at     = data.frame(date = as.Date(c("2030-03-12", "2030-05-20")), kcal = c(850, 0)),
+  # the watch left off: a few hundred steps and a short partial night
+  not_worn    = as.Date("2030-04-15")
 )
 
 wj <- function(x, path) {
@@ -83,6 +88,20 @@ demo_days <- function() {
     dplyr::mutate(light = sleep_s - deep - rem,
                   bed_end = bed_start + sleep_s + awake,
                   score = round(pmin(95, pmax(50, 60 + 3 * (sleep_s / 3600 - 6) + (hrv - 40) / 3 + rnorm(dplyr::n(), 0, 4)))))
+}
+
+# The day the watch stayed off (DEMO$not_worn): steps and the night under
+# the not_worn floors; set after the noise is drawn, so no other day changes
+plant_not_worn <- function(days) {
+  k <- days$date == DEMO$not_worn
+  f <- 4300 / days$sleep_s[k]                 # 1.2 h asleep
+  days$steps[k] <- 420
+  days$deep[k] <- round(days$deep[k] * f)
+  days$rem[k] <- round(days$rem[k] * f)
+  days$sleep_s[k] <- 4300
+  days$light[k] <- days$sleep_s[k] - days$deep[k] - days$rem[k]
+  days$bed_end[k] <- days$bed_start[k] + days$sleep_s[k] + days$awake[k]
+  days
 }
 
 write_fitbit <- function(days, active, root) {
@@ -552,7 +571,7 @@ make_demo_landing <- function(root, repo = ".") {
   message("demo: Strava")
   active <- demo_strava(root, climbs_cfg)
   message("demo: Fitbit and Garmin")
-  days <- demo_days()
+  days <- plant_not_worn(demo_days())
   write_fitbit(days, active, root)
   write_garmin(days, active, root)
   message("demo: lifting and MacroFactor")
@@ -561,6 +580,6 @@ make_demo_landing <- function(root, repo = ".") {
   mf_days <- seq(DEMO$mf_from, DEMO$as_of, by = "day")
   make_macrofactor_fixture(file.path(root, "data/landing/macrofactor"), start = DEMO$mf_from,
                            days = length(mf_days), seed = DEMO$seed, trend = trend_weight(mf_days),
-                           sets = dplyr::filter(sets, Date >= DEMO$mf_from))
+                           sets = dplyr::filter(sets, Date >= DEMO$mf_from), kcal_at = DEMO$kcal_at)
   invisible(root)
 }

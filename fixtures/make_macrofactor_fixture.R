@@ -13,12 +13,14 @@
 #
 # `trend` (kg, one per day) and `sets` (Date, Workout, Exercise, Set Type,
 # Weight (kg), Reps, RIR) replace the invented defaults; the demo database
-# (demo/make_demo_landing.R) passes its own.
+# (demo/make_demo_landing.R) passes its own. `kcal_at` (date, kcal) sets the
+# intake of chosen days, for the demo's underreported days; a 0-kcal day has
+# no food in the food log (nothing logged).
 #
 # Needs fixtures/macrofactor_schema.R sourced first.
 
 make_macrofactor_fixture <- function(dir, start = as.Date("2029-11-01"), days = 150, seed = 1,
-                                     trend = NULL, sets = NULL) {
+                                     trend = NULL, sets = NULL, kcal_at = NULL) {
   set.seed(seed)
   dir.create(dir, recursive = TRUE, showWarnings = FALSE)
   dates <- start + seq_len(days) - 1
@@ -33,6 +35,12 @@ make_macrofactor_fixture <- function(dir, start = as.Date("2029-11-01"), days = 
   scale <- ifelse(weighed, round(trend + rnorm(n, 0, 0.5), 1), NA)
   kcal <- round(rnorm(n, 2300, 250))
   protein <- round(rnorm(n, 140, 20))
+  if (!is.null(kcal_at)) {
+    i <- match(as.Date(kcal_at$date), dates)
+    stopifnot(!anyNA(i))
+    kcal[i] <- kcal_at$kcal
+    protein[i] <- round(protein[i] * kcal_at$kcal / 2300)
+  }
   fat <- round(kcal * 0.3 / 9); carbs <- round((kcal - protein * 4 - fat * 9) / 4)
   na_sheet <- function(cols) stats::setNames(as.data.frame(matrix(NA, n, length(cols))), cols)
 
@@ -85,6 +93,7 @@ make_macrofactor_fixture <- function(dir, start = as.Date("2029-11-01"), days = 
   food$`Serving Size` <- c("100 g", "1 bowl", "250 g")[items$k]
   food$`Calories (kcal)` <- round(rep(kcal, each = 3) / 3)
   food$`Protein (g)` <- round(rep(protein, each = 3) / 3)
+  food <- food[rep(kcal, each = 3) > 0, ]
   food_csv <- file.path(dir, paste0("MacroFactor-", stamp(1), ".csv"))
   utils::write.csv(food, food_csv, row.names = FALSE, na = "")
 
