@@ -116,6 +116,19 @@ check_views <- function(con) {
       if (length(t)) same("km a week, even pace", "Engine tab (km a year / 52)", t / 52, "Home, this week", hw$km_pace)
     }
   }
+  # A variant ratio Scenarios borrows ("the squat curve × 0.85") is the one
+  # Strength shows as set for a variant of that lift (strength_variant_ratios)
+  if (has("quest_scenarios") && has("strength_variant_ratios")) {
+    sc <- get("SELECT id, summary FROM quest_scenarios")
+    vr <- get("SELECT variant, lift, configured FROM strength_variant_ratios")
+    m <- regmatches(sc$summary, regexec("the (\\w+) curve × ([0-9.]+)", sc$summary))
+    for (i in which(lengths(m) == 3)) {
+      lift <- m[[i]][2]; used <- as.numeric(m[[i]][3])
+      set <- vr$configured[vr$lift == lift]
+      same(sprintf("variant ratio (%s)", sc$id[i]), "Scenarios", used, "Strength, variant ratios",
+           if (length(set) && any(abs(set - used) < 1e-9)) used else set[1])
+    }
+  }
   for (t in c("quest_scenarios", "relic_status", "roadmap_phases", "home_week")) {
     if (has(t)) same("as of", "Home", qb$as_of, t, get(sprintf("SELECT max(as_of) AS d FROM %s", t))$d)
   }
