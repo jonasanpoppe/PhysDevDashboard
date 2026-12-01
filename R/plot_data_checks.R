@@ -90,3 +90,19 @@ plot_data_check <- function(s, flags, ylab = NULL, from = NULL, to = NULL, focus
     p + labs(x = NULL, y = ylab)
   }
 }
+
+# The same marks on the page that shows a variable (Vitals, Weight): a ring
+# on each flagged day, filled in the flag colour while new, hollow once
+# accepted as real, as on Data checks; outlined in ink, since a page's own
+# points may share the flag colour (Garmin's on Vitals). f: date, value (in the figure's
+# units), reviewed, and any facet columns the figure needs. Two layers, no
+# fill scale, so a figure's own fill scale (device eras) stays its own.
+geom_flag_marks <- function(f, pal = physdev, size = 2.8) {
+  if (is.null(f) || nrow(f) == 0) return(list())
+  f <- mutate(f, date = as.Date(date), reviewed = reviewed %in% TRUE)
+  ring <- function(d, fill) {
+    geom_point(data = d, aes(x = date, y = value), inherit.aes = FALSE, shape = 21, colour = pal$fg,
+               fill = fill, size = size, stroke = 0.9)
+  }
+  list(ring(filter(f, !reviewed), pal$div_low), ring(filter(f, reviewed), NA))
+}

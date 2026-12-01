@@ -7,6 +7,9 @@ library(ggplot2)
 # Daily values are faint points, the 7-day mean (within an era) is the line,
 # and HRV carries its band (Garmin's baseline, or the derived Fitbit band).
 #
+# Flagged nights (data_flags, R/data_flags.R) are ringed in their panel,
+# as on Data checks (geom_flag_marks(), R/plot_data_checks.R).
+#
 # `vitals` is vitals_daily (see sql/marts/vitals_daily.sql). Needs
 # R/theme_physdev.R for the palette and theme.
 
@@ -26,6 +29,11 @@ vitals_era_colours <- function(pal = physdev) {
 
 vitals_era_labels <- c(fitbit = "Fitbit", garmin = "Garmin")
 
+# The data checks' name for each panel's metric (analytics_daily: sleep in
+# hours, the rest as here)
+vitals_check_variable <- c(rhr = "rhr", hrv = "hrv", sleep_s = "sleep_h", resp = "resp", spo2 = "spo2",
+                           skin_temp_dev = "skin_temp_dev")
+
 # First day of the Garmin era across all metrics (NA if there is none).
 vitals_switch_date <- function(vitals) {
   g <- vitals$date[vitals$era == "garmin"]
@@ -34,7 +42,7 @@ vitals_switch_date <- function(vitals) {
 
 plot_vitals <- function(vitals, from = NULL, to = NULL,
                         switch_date = vitals_switch_date(vitals),
-                        metrics = vitals_panels$metric, show_points = TRUE, pal = physdev) {
+                        metrics = vitals_panels$metric, show_points = TRUE, flags = NULL, pal = physdev) {
   panels <- filter(vitals_panels, metric %in% metrics)
   d <- vitals %>%
     mutate(date = as.Date(date)) %>%
@@ -70,6 +78,16 @@ plot_vitals <- function(vitals, from = NULL, to = NULL,
     guides(colour = guide_legend(override.aes = list(size = 3, alpha = 1, linewidth = 0.7))) +
     theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
+
+  # Flags in their panel; their values are already in the panel's units
+  if (!is.null(flags) && nrow(flags) > 0) {
+    f <- flags %>%
+      mutate(date = as.Date(date), metric = names(vitals_check_variable)[match(variable, vitals_check_variable)]) %>%
+      inner_join(panels, by = "metric") %>%
+      filter(date >= min(d$date), date <= max(d$date)) %>%
+      mutate(panel = factor(label, levels = levels(d$panel)))
+    p <- p + geom_flag_marks(filter(f, !is.na(panel)), pal = pal)
+  }
 
   if (!is.na(switch_date) && switch_date >= min(d$date) && switch_date <= max(d$date)) {
     p <- p +

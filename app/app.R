@@ -49,6 +49,7 @@ source(file.path(project_root, "R", "scenarios.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_scenarios.R"), local = TRUE)
 source("db.R", local = TRUE)
 source("fill_plot.R", local = TRUE)
+source("flag_notes.R", local = TRUE)   # flags explained under a figure (Vitals, Weight)
 source("pages.R", local = TRUE)    # app_pages: every page and its navbar tab
 physdev_font()   # register the web font once at start-up, not on the first figure
 for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) source(f, local = TRUE)

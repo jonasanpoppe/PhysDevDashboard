@@ -292,6 +292,9 @@ series' reading resolution (whole-number readings: 1), so a device that
 reads in whole steps still has every day judged. Analytics › Data checks (its own pill,
 `app/modules/checks.R`) draws each series with its band of normal values
 and the flags marked, and lists them; the build says how many are new.
+The pages that show a checked variable say so too: Vitals and Weight ring
+its flagged values in their figure (`geom_flag_marks()`) and list each
+with its reason under it (`app/flag_notes.R`), from the same `data_flags`.
 Intake has a rule of its own (`underreported_intake()`): a day logged at
 under a share of the typical intake around it is flagged as underreported
 (0 kcal: nothing logged); the Weight page leaves those days out of its

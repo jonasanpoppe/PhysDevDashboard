@@ -251,3 +251,16 @@ write_data_flags <- function(flags, scored = NULL, db_path = "db/health.db") {
           else sprintf("✓ data checks: no new flags (%d reviewed)", sum(flags$reviewed)))
   invisible(TRUE)
 }
+
+# The flags a page shows beside its own figure (the "done when" of
+# milestone 11: a flagged value says why where it is shown): those of
+# `variables` from `from` to `to`, newest first. flags: data_flags (the
+# build's reviews; a review in the app counts on the next build, as on Data
+# checks). Old databases without the table: none.
+flags_in_view <- function(flags, variables, from = NULL, to = NULL) {
+  if (is.null(flags) || nrow(flags) == 0) return(flags)
+  f <- flags %>% mutate(date = as.Date(date)) %>% filter(variable %in% variables)
+  if (!is.null(from)) f <- filter(f, date >= as.Date(from))
+  if (!is.null(to)) f <- filter(f, date <= as.Date(to))
+  arrange(f, desc(date), variable, era)
+}

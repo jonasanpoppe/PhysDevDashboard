@@ -132,3 +132,12 @@ test_that("a review from the app adds a line, an undo removes it, the rest stays
   expect_equal(read_reviewed_flags(path)$variable, "hrv")
   expect_false(file.exists(paste0(path, ".tmp")))
 })
+
+test_that("a page's flags: its variables in its period, newest first", {
+  f <- tibble::tibble(date = as.Date("2030-01-01") + c(0, 10, 20, 30), variable = c("rhr", "rhr", "hrv", "kcal"),
+                      era = "garmin")
+  v <- flags_in_view(f, c("rhr", "hrv"), from = as.Date("2030-01-05"))
+  expect_equal(v$date, as.Date("2030-01-01") + c(20, 10))
+  expect_equal(nrow(flags_in_view(f, "steps")), 0)
+  expect_null(flags_in_view(NULL, "rhr"))
+})
