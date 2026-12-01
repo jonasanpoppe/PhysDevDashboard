@@ -259,6 +259,12 @@ test_that("the app starts and renders the Vitals plot", {
     session$setInputs(`checks-undo` = paste(flag_day, "rhr", "fitbit", sep = "|"))
     expect_equal(nrow(read.csv(reviews)), 0)
     expect_match(as.character(output$`checks-summary`$html), "1 new, 0 reviewed")
+
+    # Comparability: every series across a switch, grouped by status
+    comp <- as.character(output$`comparability-table`$html)
+    for (st in c("homogenised", "comparable as measured", "not comparable")) expect_match(comp, st)
+    expect_match(comp, "An invented reason")
+    expect_null(output$`comparability-wrist`)      # no wrist calibration in this database
   })
 })
 

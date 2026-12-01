@@ -296,6 +296,19 @@ Personal settings live in `config/` (gitignored), each with an invented
   interval, offered from `ratio_min_pairs` pairs). The build only measures;
   the ratio used stays the one in goals.yml.
 
+**Comparability** (`R/comparability.R`, table `comparability`): every
+series that crosses a device, sensor, model or exercise switch, with its
+eras and a status: homogenised (the step or ratio, with its interval),
+comparable as measured (checked: the step's interval spans zero) or not
+comparable (the reason). Each comes from the evidence already built: the
+steps at the switch (`vitals_era_steps`, `no_step_ok` in `homogenise_spec`),
+the wrist calibration (`hr_wrist_*`), the variant ratios
+(`strength_variant_ratios`); the switches with no estimate behind them
+(MacroFactor's reset) have a fixed reason there. The build stops when a
+series crosses a switch with no rule, so the list can't go stale. Shown in
+Analytics › Comparability (`app/modules/comparability.R`), with the wrist
+against the strap below it.
+
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges
 each sensor reading (scale weight, resting HR, HRV, breathing rate, SpO2,

@@ -44,7 +44,11 @@ analytics_registry <- tibble::tribble(
   "hrv",              "HRV",                          "Vitals",           "ms",        "measurement",  "level",   NA,
   "sleep_h",          "Sleep",                        "Vitals",           "h",         "measurement",  "level",   "sleep",
   "sleep_deep_h",     "Deep sleep",                   "Vitals",           "h",         "measurement",  "level",   "sleep",
+  "sleep_light_h",    "Light sleep",                  "Vitals",           "h",         "measurement",  "level",   "sleep",
   "sleep_rem_h",      "REM sleep",                    "Vitals",           "h",         "measurement",  "level",   "sleep",
+  "sleep_awake_h",    "Awake in bed",                 "Vitals",           "h",         "measurement",  "level",   "sleep",
+  "sleep_rem_pct",    "REM share of sleep",           "Vitals",           "%",         "derived",      "level",   "sleep",
+  "sleep_awake_pct",  "Awake share of time in bed",   "Vitals",           "%",         "derived",      "level",   "sleep",
   "resp",             "Breathing rate",               "Vitals",           "br/min",    "measurement",  "level",   NA,
   "spo2",             "SpO2",                         "Vitals",           "%",         "measurement",  "level",   NA,
   "skin_temp_dev",    "Skin temperature (deviation)", "Vitals",           "°C",        "measurement",  "level",   NA,
@@ -126,14 +130,16 @@ build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, pl
   steps <- if (is.null(device_steps)) NULL else
     transmute(device_steps, date = as.Date(date), variable = "steps", era, value = as.numeric(steps))
 
-  sleep_vars <- c(sleep_s = "sleep_h", sleep_deep_s = "sleep_deep_h", sleep_rem_s = "sleep_rem_h")
+  sleep_vars <- sleep_metric_variables   # R/homogenise.R
   # A homogenised value keeps the device it came from as its source
   vitals <- vitals_daily %>%
     select(date, metric, era, value) %>%
+    bind_rows(sleep_shares(vitals_daily)) %>%
     bind_rows(if (!is.null(vitals_homogenised))
                 select(vitals_homogenised, date, metric, era, value, source = source_era)) %>%
     # steps: only the homogenised series comes this way (the eras come from device_steps)
-    filter(metric %in% c("rhr", "hrv", "resp", "spo2", "skin_temp_dev", "steps", names(sleep_vars))) %>%
+    filter(metric %in% c("rhr", "hrv", "resp", "spo2", "skin_temp_dev", "steps", names(sleep_vars),
+                         "sleep_rem_pct", "sleep_awake_pct")) %>%
     transmute(date = as.Date(date),
               variable = if_else(metric %in% names(sleep_vars), unname(sleep_vars[metric]), metric),
               era, value = if_else(metric %in% names(sleep_vars), value / 3600, value),

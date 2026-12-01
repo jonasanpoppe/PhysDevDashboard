@@ -4,4 +4,5 @@
 # Its own file so the tests can read it.
 app_pages <- list(oath = "oath", reliquary = "oath", roadmap = "oath", scenarios = "oath",
                   weight = "body", strength = "body", vitals = "body",
-                  engine = "engine", analytics = "analytics", checks = "analytics")
+                  engine = "engine", analytics = "analytics", checks = "analytics",
+                  comparability = "analytics")

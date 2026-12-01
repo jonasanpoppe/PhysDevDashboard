@@ -208,11 +208,12 @@ ui <- page_navbar(
   # Engine: everything on the bike (climbs, fitness, riding), its own selector
   nav_panel(look_label("🚴", "Engine"), value = "engine", engine_ui("engine")),
   # Analytics: any two variables side by side; the data checks, each flag in
-  # its series
+  # its series; which series cross a switch and whether they compare
   nav_panel(look_label("🔍", "Analytics"), value = "analytics",
     navset_pill(id = "analytics_page",
       nav_panel(look_label("📈", "Compare"), value = "analytics", analytics_ui("analytics")),
-      nav_panel(look_label("⚠️", "Data checks"), value = "checks", checks_ui("checks")))),
+      nav_panel(look_label("⚠️", "Data checks"), value = "checks", checks_ui("checks")),
+      nav_panel(look_label("⇄", "Comparability"), value = "comparability", comparability_ui("comparability")))),
   nav_spacer(),
   # Hidden, not removed, when the look is locked: the input still switches the theme
   nav_item(div(style = if (look_locked) "display: none;", input_switch("corporate", "Corporate mode", value = look_locked)))
@@ -257,6 +258,7 @@ server <- function(input, output, session) {
   engine_server("engine")
   analytics_server("analytics")
   checks_server("checks")
+  comparability_server("comparability")
 }
 
 shinyApp(ui, server)
