@@ -154,3 +154,23 @@ test_that("the Vitals page's homogenised view: Fitbit's value, mean and band mov
   mf <- homogenise_flags_view(f, st2, c(rhr = "rhr", sleep_s = "sleep_h"), list(sleep_s = 1 / 3600))
   expect_equal(mf$value, c(62, 7.5, 55))
 })
+
+test_that("sleep: shares per night, the note in minutes, REM and awake moved", {
+  v <- tibble::tibble(date = as.Date("2030-01-01") + c(0, 0, 0, 1, 1), era = "fitbit",
+                      metric = c("sleep_s", "sleep_rem_s", "sleep_awake_s", "sleep_s", "sleep_awake_s"),
+                      value = c(24000, 6000, 3000, 25200, 1800))
+  sh <- sleep_shares(v)
+  expect_equal(sh$value[sh$metric == "sleep_rem_pct"], 25)           # one night: the other has no stages
+  expect_equal(sh$value[sh$metric == "sleep_awake_pct"], 100 * c(3000 / 27000, 1800 / 27000))
+  expect_equal(vitals_metric_of(c("sleep_rem_h", "sleep_rem_pct", "rhr")), c("sleep_rem_s", "sleep_rem_pct", "rhr"))
+
+  d <- dplyr::mutate(fake_eras(step = -0.25, scale = "log"), metric = "sleep_rem_s")   # Garmin scores less REM
+  s <- estimate_era_steps(d, reps = 100)
+  expect_true(s$applied[s$metric == "sleep_rem_s"])
+  expect_true(all(c("sleep_awake_s", "sleep_rem_pct", "sleep_awake_pct") %in% s$metric[homogenise_spec$apply[match(s$metric, homogenise_spec$metric)]]))
+  row <- tibble::tibble(variable = "sleep_rem_h", era = "homogenised", series_label = "REM sleep · homogenised", unit = "h")
+  expect_match(homogenised_note(row, s), "Fitbit values × 0\\.[0-9]+ \\(95% interval")
+  # An additive sleep step is shown in minutes
+  s_add <- dplyr::mutate(s, scale = "additive", step = -1140, step_low = -1800, step_high = -600)
+  expect_match(homogenised_note(row, s_add), "Fitbit values −19 min \\(95% interval −30 to −10\\)")
+})

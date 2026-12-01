@@ -537,6 +537,16 @@ list(
       db_path = "db/health.db"
     )
   ),
+  # Comparability: every series across a switch and its status (R/comparability.R);
+  # stops the build when one has no rule
+  tar_target(
+    comparability,
+    build_comparability(analytics_daily,
+                        analytics_variables(analytics_daily, e1rm_names(strength_sessions, goals_config$strength_forecast)),
+                        steps = vitals_era_steps, calibration = wrist_calibration,
+                        fc = goals_config$strength_forecast, ratios = lift_ratios$ratios)
+  ),
+  tar_target(comparability_tables, write_comparability_tables(comparability, db_path = "db/health.db")),
   # Data checks against your own history (R/data_flags.R): a measured value
   # far from the days around it is flagged, never dropped. The reviewed
   # flags are an optional file, read on every run.

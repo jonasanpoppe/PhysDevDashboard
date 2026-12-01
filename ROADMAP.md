@@ -330,12 +330,14 @@ flagged value says why on the page that shows it.
 
 ### 12. Comparable across devices · next
 
-*Learn: measurement error, calibration. PRs: #52, #53.*
+*Learn: measurement error, calibration. PRs: #52, #53, #54.*
 
 - Heart-rate zones from intervals.icu; the time in each zone made
   comparable across heart-rate sensors.
 - Sleep stages homogenised across Fitbit and Garmin, as the vitals and
-  steps are: each device era kept, a derived series beside them.
+  steps are: each device era kept, a derived series beside them. Where the
+  eras step (REM and awake time, in minutes and as a share), a ratio on the
+  log scale; where they don't (total, deep, light), comparable as measured.
 - Lift ratios from your own data: each variant against its parent lift
   where both were trained close in time, with an interval, beside the
   planned ratio (a figure in Strength); the config updated only where you
@@ -348,14 +350,19 @@ reason.
 
 ### 13. The plan's numbers
 
-*Learn: goal setting, sensitivity of projections.*
+*Learn: goal setting, forecast validation, sensitivity of projections.*
 
+- First, the forecasts' track record: the strength and weight forecasts
+  refitted from past dates and checked against what happened (error, how
+  often the outcome fell inside the band, skill against a naive forecast),
+  so the goals review knows which forecasts to trust.
 - A review of the goals, then what depends on them: the Scenarios
   follow-ups, the Reliquary's defaults checked against the data, the year
   plan as config (Sunday blocks, monthly km targets).
 
-**Done when:** every number in `config/goals.yml` is one you chose on
-purpose, and the views that judge it agree.
+**Done when:** every forecast shows its track record, every number in
+`config/goals.yml` is one you chose on purpose, and the views that judge it
+agree.
 
 ### 14. Reading the numbers
 

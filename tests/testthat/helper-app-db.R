@@ -69,6 +69,16 @@ write_fake_app_db <- function(dir) {
   ad <- fake_analytics_daily()
   DBI::dbWriteTable(con, "analytics_daily", ad)
   DBI::dbWriteTable(con, "analytics_variables", analytics_variables(ad))
+  # Comparability (R/comparability.R) from invented steps at the switch
+  source(testthat::test_path("..", "..", "R", "theme_physdev.R"), local = TRUE)
+  source(testthat::test_path("..", "..", "R", "homogenise.R"), local = TRUE)
+  source(testthat::test_path("..", "..", "R", "plot_vitals.R"), local = TRUE)
+  source(testthat::test_path("..", "..", "R", "comparability.R"), local = TRUE)
+  era_steps <- tibble::tibble(metric = c("rhr", "hrv", "sleep_s"), scale = c("additive", "log", "additive"),
+                              no_step_ok = c(FALSE, FALSE, TRUE), applied = c(TRUE, FALSE, FALSE),
+                              step = c(-5, 0.1, 30), step_low = c(-7, 0.05, -300), step_high = c(-3, 0.15, 300),
+                              why_not = c(NA, "an invented reason", "staging differs by device"), window_days = 180L)
+  DBI::dbWriteTable(con, "comparability", build_comparability(ad, analytics_variables(ad), steps = era_steps))
   # Data checks (R/data_flags.R) on a copy with one resting-HR spike: one flag
   source(testthat::test_path("..", "..", "R", "data_flags.R"), local = TRUE)
   spiked <- ad
