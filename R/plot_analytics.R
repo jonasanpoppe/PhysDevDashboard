@@ -20,12 +20,16 @@ analytics_axis_label <- function(s) {
 #   trend  drawn thin and grey over the series (the trend a detrend removes)
 #   edge   TRUE where a detrend's window was cut short: drawn lighter (the
 #          trend line when one is shown, else the series)
+#   source what recorded each value (analytics_daily): with source_colours,
+#          a series that has one is drawn in the colour of its source, one
+#          line (each stretch in the colour it starts with), legend above
 # detrended: panels that get a zero line. overlay: all series in one panel,
 # one colour each (for z-scores, which share a scale), ylab on the axis.
 plot_analytics_time <- function(d, sparse = character(), detrended = character(),
-                                overlay = FALSE, ylab = NULL, pal = physdev) {
+                                overlay = FALSE, ylab = NULL, source_colours = NULL, pal = physdev) {
   if (!"trend" %in% names(d)) d$trend <- NA_real_
   if (!"edge" %in% names(d)) d$edge <- FALSE
+  if (!"source" %in% names(d)) d$source <- NA_character_
   d <- d %>%
     mutate(panel = factor(panel, levels = unique(panel)), edge = edge %in% TRUE) %>%   # X on top, as given
     arrange(panel, date) %>%
@@ -50,12 +54,26 @@ plot_analytics_time <- function(d, sparse = character(), detrended = character()
       theme_physdev(grid = "y", pal = pal) +
       theme(legend.position = "top", legend.justification = "left")
   } else {
+    # Panels whose series has a source are coloured by it
+    # (a stretch without a source, e.g. a long break, in a neutral colour)
+    by_source <- if (is.null(source_colours)) dense[0, ] else
+      filter(dense, any(!is.na(source)), .by = panel) %>% mutate(source = coalesce(source, "none"))
+    plain <- anti_join(dense, distinct(by_source, panel), by = "panel")
     p <- p +
       geom_point(data = filter(d, panel %in% sparse), colour = pal$accent, size = 2) +
-      geom_line(data = dense, aes(group = run, alpha = fade), colour = pal$accent, linewidth = 0.7) +
+      geom_line(data = plain, aes(group = run, alpha = fade), colour = pal$accent, linewidth = 0.7) +
       facet_wrap(~panel, ncol = 1, scales = "free_y") +
       theme_physdev(grid = "y", pal = pal) +
       theme(strip.text = element_text(hjust = 0, face = "bold"))
+    if (nrow(by_source) > 0) {
+      shown <- source_colours[names(source_colours) %in% by_source$source]
+      p <- p +
+        geom_path(data = by_source, aes(group = run, colour = source, alpha = fade), linewidth = 0.7) +
+        scale_colour_manual(values = c(shown, none = pal$fg_subtle), breaks = names(shown),
+                            labels = source_label(names(shown)), name = "Source") +
+        guides(colour = guide_legend(override.aes = list(linewidth = 1.2))) +
+        theme(legend.position = "top", legend.justification = "left")
+    }
   }
   if (has_trend) {
     p <- p + geom_line(data = filter(d, !is.na(trend)), aes(y = trend, group = run, alpha = edge),

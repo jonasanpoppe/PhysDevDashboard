@@ -18,7 +18,8 @@ vitals_ui <- function(id) {
         choices = setNames(vitals_panels$metric, vitals_panels$label),
         selected = vitals_panels$metric
       ),
-      checkboxInput(ns("points"), "Show nightly values", value = TRUE)
+      checkboxInput(ns("points"), "Show nightly values", value = TRUE),
+      checkboxInput(ns("homogenised"), "Fitbit on Garmin's scale (homogenised)", value = FALSE)
     ),
     card(
       full_screen = TRUE,
@@ -33,7 +34,9 @@ vitals_ui <- function(id) {
         "derived band (mean ± 1 SD of ln RMSSD over the previous 60 nights).",
         "Fitbit skin temperature is a deviation from Fitbit's 30-day baseline",
         "(derived). Devices are never spliced: the dashed line marks the switch.",
-        "Ringed: a value the data checks flagged (filled while new, hollow once accepted as real)."
+        "Ringed: a value the data checks flagged (filled while new, hollow once accepted as real).",
+        "Homogenised: the Fitbit era moved by the step estimated at the switch (resting HR, HRV, breathing rate;",
+        "Analytics notes each step and its interval), still coloured by device. A model output, not a measurement."
       )
     )
   )
@@ -42,14 +45,21 @@ vitals_ui <- function(id) {
 vitals_server <- function(id) {
   moduleServer(id, function(input, output, session) {
     # Read once per session; the build replaces the database, not the app.
-    vitals <- query("SELECT * FROM vitals_daily")
+    vitals_measured <- query("SELECT * FROM vitals_daily")
+    era_steps <- if (db_has_table("vitals_era_steps")) query("SELECT * FROM vitals_era_steps") else NULL
+    vitals_moved <- homogenise_vitals_view(vitals_measured, era_steps)
+    vitals <- vitals_measured
     switch_date <- vitals_switch_date(vitals)
     last_day <- max(as.Date(vitals$date))
     flags <- if (db_has_table("data_flags")) query("SELECT * FROM data_flags") else NULL
     labels <- query("SELECT variable, label FROM analytics_variables")
     from_day <- reactive(if (input$range == "all") NULL else last_day - as.numeric(input$range) + 1)
     # The flags of the metrics shown, in the period shown
-    in_view <- reactive(flags_in_view(flags, vitals_check_variable[metrics()], from = from_day()))
+    in_view <- reactive({
+      f <- flags_in_view(flags, vitals_check_variable[metrics()], from = from_day())
+      if (!isTRUE(input$homogenised)) return(f)
+      homogenise_flags_view(f, era_steps, vitals_check_variable, setNames(as.list(vitals_panels$scale), vitals_panels$metric))
+    })
 
     metrics <- reactive({
       validate(need(length(input$metrics) > 0, "Pick at least one metric."))
@@ -58,8 +68,10 @@ vitals_server <- function(id) {
 
     output$plot <- renderPlot({
       pal <- ui_palette()   # this session's look: redrawn when its switch flips
-      plot_vitals(vitals, from = from_day(), switch_date = switch_date,
-                  metrics = metrics(), show_points = isTRUE(input$points), flags = in_view(), pal = pal)
+      moved <- isTRUE(input$homogenised)
+      plot_vitals(if (moved) vitals_moved else vitals_measured, from = from_day(), switch_date = switch_date,
+                  metrics = metrics(), show_points = isTRUE(input$points), flags = in_view(),
+                  homogenised = moved, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 

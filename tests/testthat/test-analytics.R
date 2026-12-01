@@ -1,7 +1,8 @@
+source(testthat::test_path("..", "..", "R", "theme_physdev.R"))   # source_label()
 source(testthat::test_path("..", "..", "R", "analytics.R"))
 source(testthat::test_path("..", "..", "R", "homogenise.R"))
 
-test_that("a homogenised series sits beside the eras, marked as a model output, never a preset's pick", {
+test_that("a variable is one series as measured, the homogenised one beside it (a model output, presets' pick)", {
   vit <- tibble::tibble(date = as.Date("2030-01-01") + 0:1, metric = "rhr",
                         era = c("fitbit", "garmin"), value = c(60, 50))
   hom <- tibble::tibble(date = as.Date("2030-01-01") + 0:1, metric = "rhr", era = "homogenised",
@@ -20,11 +21,35 @@ test_that("a homogenised series sits beside the eras, marked as a model output, 
     vitals_homogenised = hom)
   expect_equal(d$value[d$variable == "rhr" & d$era == "homogenised"], c(52, 50))
   expect_equal(d$value[d$variable == "rhr" & d$era == "fitbit"], 60)         # original untouched
+  expect_equal(d$source[d$variable == "rhr" & d$era == "homogenised"], c("fitbit", "garmin"))
   s <- analytics_series(d, analytics_variables(d))
-  expect_setequal(s$series[s$variable == "rhr"], c("rhr@fitbit", "rhr@garmin", "rhr@homogenised"))
+  expect_equal(s$series[s$variable == "rhr"], c("rhr", "rhr@homogenised"))
   expect_equal(s$kind[s$series == "rhr@homogenised"], "model output")
-  expect_equal(s$kind[s$series == "rhr@garmin"], "measurement")
-  expect_equal(resolve_series(s, "rhr"), "rhr@garmin")
+  expect_equal(s$kind[s$series == "rhr"], "measurement")
+  expect_equal(s$series_label[s$series == "rhr@homogenised"], "Resting HR · homogenised")
+  expect_equal(resolve_series(s, "rhr"), "rhr@homogenised")
+  # As measured: both eras, each its own source; homogenised: the device behind each value
+  m <- analytics_values(d, s[s$series == "rhr", ], smooth = "daily")
+  expect_equal(m$value, c(60, 50))
+  expect_equal(m$source, c("fitbit", "garmin"))
+  h <- analytics_values(d, s[s$series == "rhr@homogenised", ], smooth = "daily")
+  expect_equal(h$value, c(52, 50))
+  expect_equal(h$source, c("fitbit", "garmin"))
+  expect_match(analytics_eras_note(s[s$series == "rhr", ], c("fitbit", "garmin"), TRUE),
+               "Fitbit, then Garmin.*homogenised series puts them on one")
+  expect_null(analytics_eras_note(s[s$series == "rhr@homogenised", ], c("fitbit", "garmin")))
+})
+
+test_that("smoothing and detrending stay within an era", {
+  days <- as.Date("2030-01-01") + 0:19
+  d <- tibble::tibble(date = days, variable = "rhr", era = rep(c("fitbit", "garmin"), each = 10),
+                      value = rep(c(60, 50), each = 10), source = NA_character_)
+  s <- analytics_series(d, analytics_variables(d))
+  v <- analytics_values(d, s, smooth = "7d")
+  # No 7-day mean mixes the two: each era starts again after 4 days
+  expect_equal(unique(v$value[v$source == "fitbit"]), 60)
+  expect_equal(unique(v$value[v$source == "garmin"]), 50)
+  expect_equal(min(v$date[v$source == "garmin"]), days[14])
 })
 
 test_that("expenditure from before MacroFactor's reset is its own era, beside the current one", {
@@ -44,10 +69,11 @@ test_that("expenditure from before MacroFactor's reset is its own era, beside th
   expect_equal(e$value[e$era == "before reset"], c(2900, 2890, 2880))
   expect_equal(e$value[e$era == "since reset"], c(2700, 2710))
   s <- analytics_series(d, analytics_variables(d))
-  expect_setequal(s$series[s$variable == "expenditure_kcal"],
-                  c("expenditure_kcal@before reset", "expenditure_kcal@since reset"))
+  expect_equal(s$series[s$variable == "expenditure_kcal"], "expenditure_kcal")   # one series, two runs
   expect_true(all(s$kind[s$variable == "expenditure_kcal"] == "model output"))
-  expect_equal(resolve_series(s, "expenditure_kcal"), "expenditure_kcal@since reset")
+  expect_equal(resolve_series(s, "expenditure_kcal"), "expenditure_kcal")
+  v <- analytics_values(d, s[s$variable == "expenditure_kcal", ], smooth = "daily")
+  expect_equal(v$source, rep(c("before reset", "since reset"), c(3, 2)))
   # Without a backfill: one series, as before
   d0 <- do.call(build_analytics_daily, c(args, list(expenditure_backfill = old[0, ])))
   expect_equal(unique(d0$era[d0$variable == "expenditure_kcal"]), "all")
@@ -105,15 +131,15 @@ test_that("build_analytics_daily: eras kept, sleep in hours, volumes 0 on rest d
   expect_equal(d2$value[d2$variable == "e1rm_bench" & d2$era == "homogenised"], 102)   # the lift itself that day
   expect_equal(e1rm_names(ss2, fc), "Bench")
   s2 <- analytics_series(d2, analytics_variables(d2, e1rm_names(ss2, fc)))
-  expect_setequal(s2$series[s2$variable == "e1rm_bench"], c("e1rm_bench@measured", "e1rm_bench@homogenised"))
+  expect_setequal(s2$series[s2$variable == "e1rm_bench"], c("e1rm_bench", "e1rm_bench@homogenised"))
   expect_equal(s2$kind[s2$series == "e1rm_bench@homogenised"], "model output")
 
   v <- analytics_variables(d, e1rm_groups = c("Bench"))
   expect_equal(v$label[v$variable == "e1rm_bench"], "e1RM: Bench")
   expect_false("spo2" %in% v$variable)                         # absent variables dropped
   s <- analytics_series(d, v)
-  expect_setequal(s$series[s$variable == "hrv"], c("hrv@fitbit", "hrv@garmin"))
-  expect_equal(s$series_label[s$series == "hrv@garmin"], "HRV · garmin")
+  expect_equal(s$series[s$variable == "hrv"], "hrv")
+  expect_equal(s$series_label[s$series == "hrv"], "HRV")
   expect_equal(s$series[s$variable == "bjj"], "bjj")
 })
 
@@ -142,24 +168,23 @@ test_that("pairs: the lag finds the delayed relationship", {
   d <- fake_analytics_daily()
   s <- analytics_series(d, analytics_variables(d))
   rho_at <- function(lag) {
-    p <- analytics_pair(d, s, "scale_kg", "rhr@garmin", lag = lag, smooth = "daily")
+    p <- analytics_pair(d, s, "scale_kg", "rhr", lag = lag, smooth = "daily")
     cor(p$x, p$y, method = "spearman")
   }
   expect_gt(rho_at(3), 0.95)
   expect_gt(rho_at(3), rho_at(0))
-  p <- analytics_pair(d, s, "scale_kg", "rhr@garmin", lag = 3, smooth = "daily")
-  expect_true(all(p$date >= as.Date("2030-06-01") - 3))        # garmin era only
+  p <- analytics_pair(d, s, "scale_kg", "rhr", lag = 3, smooth = "daily")
   # weekly: the lag rounds to whole weeks
   pw <- analytics_pair(d, s, "scale_kg", "steps", lag = 9, smooth = "weekly")
   pw1 <- analytics_pair(d, s, "scale_kg", "steps", lag = 7, smooth = "weekly")
   expect_equal(pw, pw1)
-  expect_error(analytics_pair(d, s, "hrv", "rhr@garmin"), "unknown series")
+  expect_error(analytics_pair(d, s, "hrv", "rhr@fitbit"), "unknown series")
 })
 
 test_that("fit stats: rho and the line's slope, each with an interval; none for tiny samples", {
   d <- fake_analytics_daily()
   s <- analytics_series(d, analytics_variables(d))
-  p <- analytics_pair(d, s, "sleep_h@fitbit", "hrv@fitbit", smooth = "daily")
+  p <- analytics_pair(d, s, "sleep_h", "hrv", smooth = "daily")
   r <- analytics_fit_stats(p$x, p$y, block = 14, reps = 300)
   expect_gt(r$rho, 0.8)
   expect_true(r$rho_low <= r$rho && r$rho <= r$rho_high)
@@ -192,24 +217,20 @@ test_that("fits: log per doubling, quadratic turning point, loess has no numbers
   expect_error(analytics_fit_stats(1:30, 1:30, fit = "cubic"))
 })
 
-test_that("matrix: no variable against itself or its family, eras never pooled, thin pairs blank", {
+test_that("matrix: no variable against itself or its family, thin pairs blank", {
   d <- fake_analytics_daily()
   d <- dplyr::bind_rows(d, dplyr::filter(d, variable == "scale_kg") %>% dplyr::mutate(variable = "trend_kg"))
   s <- analytics_series(d, analytics_variables(d))
   m <- analytics_matrix(d, s, lag = 0, smooth = "daily")
   expect_true(all(is.na(m$rho[m$x == m$y])))
   expect_true(is.na(m$rho[m$x == "scale_kg" & m$y == "trend_kg"]))          # weight against weight
-  expect_true(is.na(m$rho[m$x == "sleep_h@garmin" & m$y == "sleep_h@fitbit"]))
-  expect_false(is.na(m$rho[m$x == "sleep_h@garmin" & m$y == "hrv@garmin"]))
+  expect_false(is.na(m$rho[m$x == "sleep_h" & m$y == "hrv"]))
   expect_true(analytics_same_family(s, "scale_kg", "trend_kg"))
   expect_false(analytics_same_family(s, "scale_kg", "steps"))
-  # fitbit and garmin eras never overlap in time: no pairs, blank cell
-  expect_true(is.na(m$rho[m$x == "hrv@fitbit" & m$y == "hrv@garmin"]))
-  expect_equal(m$n[m$x == "hrv@fitbit" & m$y == "hrv@garmin"], 0)
   m3 <- analytics_matrix(d, s, lag = 3, smooth = "daily")
-  at <- function(mm) mm$rho[mm$x == "scale_kg" & mm$y == "rhr@garmin"]
+  at <- function(mm) mm$rho[mm$x == "scale_kg" & mm$y == "rhr"]
   expect_gt(at(m3), at(m))
-  p <- analytics_pair(d, s, "scale_kg", "rhr@garmin", lag = 3, smooth = "daily")
+  p <- analytics_pair(d, s, "scale_kg", "rhr", lag = 3, smooth = "daily")
   expect_equal(at(m3), cor(p$x, p$y, method = "spearman"))     # same pairing as the scatter
   late <- analytics_matrix(d, s, smooth = "daily", from = max(d$date) - 20)
   expect_true(all(is.na(late$rho)))                             # under 30 pairs
@@ -279,7 +300,7 @@ test_that("detrending through the views: sparse series untouched, labels say wha
   expect_equal(nrow(m), nrow(s)^2)
 })
 
-test_that("plan bands by heart-rate era: separate series, each 0-filled over its own span", {
+test_that("plan bands: one series, 0-filled, each day with its heart-rate sensor as source", {
   wd <- tibble::tibble(date = as.Date("2030-01-01"), scale_kg = 80, trend_kg = 80, kcal = NA,
                        protein_g = NA, expenditure_kcal = NA)
   vit <- tibble::tibble(date = as.Date("2030-01-01"), metric = "rhr", era = "garmin", value = 50)
@@ -293,11 +314,55 @@ test_that("plan bands by heart-rate era: separate series, each 0-filled over its
                              tibble::tibble(date = as.Date("2030-01-01"), group = "Bench", main = TRUE, e1rm = 100),
                              tibble::tibble(date = as.Date("2030-01-01"), status = "clean", short = FALSE, wkg = 4))
   z <- d[d$variable == "z2_h", ]
-  expect_setequal(unique(z$era), c("wrist", "chest_strap"))
-  expect_equal(z$value[z$era == "wrist"], c(1, 0, 1))          # 1 to 3 Jan
-  expect_equal(z$value[z$era == "chest_strap"], c(1, 0, 1))    # 4 to 6 Jan
+  expect_equal(unique(z$era), "all")
+  expect_equal(z$value, c(1, 0, 1, 1, 0, 1))                   # 1 to 6 Jan
+  # A day without a ride carries the last sensor
+  expect_equal(z$source, rep(c("wrist", "chest_strap"), each = 3))
+  expect_true(all(is.na(d$source[d$variable != "z2_h" & d$variable != "sweet_spot_h"])))
   s <- analytics_series(d, analytics_variables(d))
-  expect_setequal(s$series[s$variable == "z2_h"], c("z2_h@wrist", "z2_h@chest_strap"))
+  expect_equal(s$series[s$variable == "z2_h"], "z2_h")
+  # Smoothed values keep their source; a week takes its most frequent
+  v <- analytics_values(d, s[s$variable == "z2_h", ], smooth = "daily")
+  expect_equal(v$source, z$source)
+  w <- analytics_values(d, s[s$variable == "z2_h", ], smooth = "weekly")
+  expect_true(all(w$source %in% c("wrist", "chest_strap")))
+})
+
+test_that("a day with two sensors takes the one with more heart-rate time", {
+  wd <- tibble::tibble(date = as.Date("2030-01-01"), scale_kg = 80, trend_kg = 80, kcal = NA,
+                       protein_g = NA, expenditure_kcal = NA)
+  vit <- tibble::tibble(date = as.Date("2030-01-01"), metric = "rhr", era = "garmin", value = 50)
+  load <- tibble::tibble(date = as.Date("2030-01-01"), ride_h = 1, run_h = 0, ride_6w_hpw = 3,
+                         run_6w_hpw = 0, fitness_h = 0.5, fatigue_h = 0.5)
+  bands <- tibble::tibble(activity_id = c("1", "2"), date = as.Date("2030-01-01"),
+                          hr_era = c("wrist", "chest_strap"), z2_s = c(600, 1200), sweet_spot_s = 0,
+                          above_cap_s = 0, hr_s = c(600, 3000))
+  empty <- tibble::tibble(date = as.Date(character()), kind = character())
+  d <- build_analytics_daily(wd, vit, load, empty, bands,
+                             tibble::tibble(date = as.Date("2030-01-01"), group = "Bench", main = TRUE, e1rm = 100),
+                             tibble::tibble(date = as.Date("2030-01-01"), status = "clean", short = FALSE, wkg = 4))
+  z <- d[d$variable == "z2_h", ]
+  expect_equal(z$value, 0.5)
+  expect_equal(z$source, "chest_strap")
+})
+
+test_that("a break of more than 28 days without rides has no sensor", {
+  wd <- tibble::tibble(date = as.Date("2030-01-01"), scale_kg = 80, trend_kg = 80, kcal = NA,
+                       protein_g = NA, expenditure_kcal = NA)
+  vit <- tibble::tibble(date = as.Date("2030-01-01"), metric = "rhr", era = "garmin", value = 50)
+  load <- tibble::tibble(date = as.Date("2030-01-01"), ride_h = 1, run_h = 0, ride_6w_hpw = 3,
+                         run_6w_hpw = 0, fitness_h = 0.5, fatigue_h = 0.5)
+  bands <- tibble::tibble(activity_id = c("1", "2"), date = as.Date("2030-01-01") + c(0, 60),
+                          hr_era = c("wrist", "chest_strap"), z2_s = 3600, sweet_spot_s = 0,
+                          above_cap_s = 0, hr_s = 3600)
+  empty <- tibble::tibble(date = as.Date(character()), kind = character())
+  d <- build_analytics_daily(wd, vit, load, empty, bands,
+                             tibble::tibble(date = as.Date("2030-01-01"), group = "Bench", main = TRUE, e1rm = 100),
+                             tibble::tibble(date = as.Date("2030-01-01"), status = "clean", short = FALSE, wkg = 4))
+  z <- d[d$variable == "z2_h", ]
+  expect_equal(z$source[1:29], rep("wrist", 29))                # the ride day and 28 after
+  expect_true(all(is.na(z$source[30:60])))
+  expect_equal(z$source[61], "chest_strap")
 })
 
 test_that("presets come from config/app.yml; a bad one stops the build with its name", {

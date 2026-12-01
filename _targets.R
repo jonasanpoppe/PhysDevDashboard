@@ -412,6 +412,24 @@ list(
              write_riding_tables(strava_rides, strava_plan_bands, goals_config$riding,
                                  bands = athlete_config$plan_bands, db_path = "db/health.db")),
 
+  # ── Wrist against chest strap (R/wrist_calibration.R) ────────────────────────
+  # The watch's all-day heart rate, extracted from the Garmin export by
+  # python/extract_garmin_monitoring_hr.py (none in CI or the demo)
+  tar_target(
+    monitoring_hr_files,
+    list.files("data/landing/garmin_monitoring", "_monitoring_hr\\.csv\\.gz$", full.names = TRUE),
+    format = "file",
+    cue = tar_cue(mode = "always")
+  ),
+  tar_target(monitoring_hr, load_monitoring_hr(monitoring_hr_files,
+                                               hr_calibration_settings(athlete_config$hr_calibration)$monitoring_product)),
+  tar_target(wrist_pairs, wrist_strap_pairs(strava_stream_files, strava_activities, monitoring_hr,
+                                            athlete_config$hr_device_eras, athlete_config$hr_calibration)),
+  tar_target(wrist_calibration, calibrate_wrist(wrist_pairs, unlist(athlete_config$hr_zones$upper_bpm$ride),
+                                                athlete_config$hr_calibration)),
+  tar_target(wrist_calibration_tables,
+             write_wrist_calibration_tables(wrist_calibration, wrist_pairs, db_path = "db/health.db")),
+
   # ── Quests: the Quest Board on the Home tab (config/oath.yml, R/quests.R) ────
   # Always rerun: the board counts days up to today (last 28 days, the
   # year's pace), so it goes stale even when no data changes.

@@ -64,11 +64,17 @@ the home timezone (set in config). Sleep and overnight HRV belong to the date
 you wake up. Store UTC timestamps next to the local date. Document each source's
 native convention in `docs/sources.md` and convert in staging.
 
-**No silent splicing.** Series from different devices or measurement windows
-stay separate (Fitbit vs. Garmin; wrist vs. chest-strap HR; morning
-chest-strap HRV vs. overnight watch HRV). Each record carries its device era.
-A spliced series is allowed only as a derived, clearly labelled series kept
-beside the originals, and models filter on era, not on year.
+**No silent splicing.** Values from different devices or measurement windows
+(Fitbit vs. Garmin; wrist vs. chest-strap HR; morning chest-strap HRV vs.
+overnight watch HRV) are never silently put on one scale. Each record carries
+its device era, every computation (smoothing, trends, models, data checks)
+runs within an era, and models filter on era, not on year. Shown, a quantity
+is **one series coloured by era**: each value as its device read it, the
+colour saying which, and a note where colours aren't on one scale. Where a
+step between eras is estimated, a homogenised series sits beside it: derived,
+labelled a model output, coloured by the device each value came from. Where
+no correction fixes the difference, the note gives the reason (time in the
+plan's bands across heart-rate sensors, `R/wrist_calibration.R`).
 
 **Heart-rate zones.** Two named sets, never mixed: `hr_zones` (descriptive,
 from intervals.icu) and `plan_bands` (training-plan compliance). Both are

@@ -110,6 +110,11 @@ fetch-strava:
 fetch-garmin:
     uv run python/fetch_garmin_api.py
 
+# The watch's all-day heart rate from a Garmin export (once per new export):
+# the wrist against the chest strap (R/wrist_calibration.R)
+garmin-monitoring-hr *args:
+    uv run python/extract_garmin_monitoring_hr.py {{args}}
+
 # Rebuild the database from data/landing/ (R loaders in _targets.R for now)
 build:
     Rscript -e 'targets::tar_make()'
