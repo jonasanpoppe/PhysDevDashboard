@@ -75,19 +75,36 @@ plot_benchmark <- function(attempts, pal = physdev) {
 
 plan_band_colours <- c("Zone 2" = "#5C8F2A", "Sweet spot" = "#1F7FB8", "Above the cap" = "#B5533C")
 
+# One stack per week; under it a thin strip in the colour of the week's
+# heart-rate sensor (hr_era: the one with the most heart-rate time), so the
+# series stays one while showing what read it (R/wrist_calibration.R).
 plot_plan_bands <- function(bands, from = NULL, pal = physdev) {
-  d <- bands %>% mutate(date = as.Date(date))
+  d <- bands %>% mutate(date = as.Date(date), week = date - (as.integer(format(date, "%u")) - 1L))
   if (!is.null(from)) d <- filter(d, date >= from)
-  d <- d %>% mutate(week = date - (as.integer(format(date, "%u")) - 1L)) %>%
+  stacks <- d %>%
     summarise(.by = week, `Zone 2` = sum(z2_s) / 3600, `Sweet spot` = sum(sweet_spot_s) / 3600,
               `Above the cap` = sum(above_cap_s) / 3600) %>%
     tidyr::pivot_longer(-week, names_to = "band", values_to = "hours") %>%
     mutate(band = factor(band, levels = names(plan_band_colours)))
-  ggplot(d, aes(week, hours, fill = band)) +
+  p <- ggplot(stacks, aes(week, hours, fill = band)) +
     geom_col(width = 5.5) +
-    scale_fill_manual(values = plan_band_colours, name = NULL) +
+    scale_fill_manual(values = plan_band_colours, name = NULL)
+  if ("hr_era" %in% names(d) && nrow(d) > 0) {
+    sensor <- d %>%
+      summarise(.by = c(week, hr_era), hr_s = sum(hr_s)) %>%
+      arrange(week, desc(hr_s)) %>%
+      distinct(week, .keep_all = TRUE)
+    top <- max(summarise(stacks, .by = week, h = sum(hours))$h, 0.1)
+    cols <- source_colours(bands$hr_era, pal = pal)   # from every ride: the same colours as Analytics
+    p <- p +
+      geom_segment(data = sensor, aes(x = week - 2.75, xend = week + 2.75, y = -0.04 * top, yend = -0.04 * top,
+                                      colour = hr_era), inherit.aes = FALSE, linewidth = 2.2) +
+      scale_colour_manual(values = cols, labels = source_label(names(cols)), name = "Sensor") +
+      guides(fill = guide_legend(order = 1), colour = guide_legend(order = 2))
+  }
+  p +
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = 0.01)) +
-    scale_y_continuous(expand = expansion(mult = c(0, 0.05))) +
+    scale_y_continuous(expand = expansion(mult = c(0.02, 0.05))) +
     labs(x = "Week starting", y = "Hours in band") +
     theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")

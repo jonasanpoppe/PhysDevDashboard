@@ -14,6 +14,14 @@ library(dplyr)
 #     Expenditure, a model output, has eras too when MacroFactor's estimates
 #     from before its reset are backfilled: "before reset" and "since reset"
 #     (load_macrofactor_expenditure_backfill(), R/load_macrofactor.R).
+#   - source: what recorded the day where that isn't the era: the heart-rate
+#     sensor for time in the plan's bands (one era, "all"), the device behind
+#     a homogenised value; else NA (the era itself is the source).
+#
+# Shown as series (analytics_series()): one per variable as measured, its
+# eras joined and coloured by era (or source), and the homogenised one
+# beside it, coloured by the device each value came from. Eras are never
+# pooled in a computation: smoothing and detrending run within each era.
 # analytics_variables: the registry below (label, group, unit, kind, agg).
 #
 # family: variables that are the same quantity or parts of one another
@@ -119,14 +127,17 @@ build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, pl
     transmute(device_steps, date = as.Date(date), variable = "steps", era, value = as.numeric(steps))
 
   sleep_vars <- c(sleep_s = "sleep_h", sleep_deep_s = "sleep_deep_h", sleep_rem_s = "sleep_rem_h")
+  # A homogenised value keeps the device it came from as its source
   vitals <- vitals_daily %>%
     select(date, metric, era, value) %>%
-    bind_rows(if (!is.null(vitals_homogenised)) select(vitals_homogenised, date, metric, era, value)) %>%
+    bind_rows(if (!is.null(vitals_homogenised))
+                select(vitals_homogenised, date, metric, era, value, source = source_era)) %>%
     # steps: only the homogenised series comes this way (the eras come from device_steps)
     filter(metric %in% c("rhr", "hrv", "resp", "spo2", "skin_temp_dev", "steps", names(sleep_vars))) %>%
     transmute(date = as.Date(date),
               variable = if_else(metric %in% names(sleep_vars), unname(sleep_vars[metric]), metric),
-              era, value = if_else(metric %in% names(sleep_vars), value / 3600, value))
+              era, value = if_else(metric %in% names(sleep_vars), value / 3600, value),
+              source = if ("source" %in% names(.)) source else NA_character_)
 
   load_d <- load %>% mutate(load_6w_hpw = ride_6w_hpw + run_6w_hpw)
   training <- bind_rows(
@@ -142,16 +153,30 @@ build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, pl
     distinct() %>%
     { purrr::map(split(., .$variable), \(k) fill_days(k, min(k$date), span[[2]])) } %>%
     purrr::list_rbind()
-  # Time in the plan's bands per heart-rate sensor era (hr_era, from the
-  # recording device): wrist and chest strap read differently, so the eras
-  # stay apart; each era is 0-filled over its own span
+  # Time in the plan's bands: one series, each ride as its sensor read it.
+  # `source` is the day's heart-rate era (hr_era, from the recording device;
+  # the one with the most heart-rate time when a day has two), carried
+  # over the days without a ride up to 28 days on (a longer break has no
+  # sensor: NA, drawn neutral), so the series can be coloured by sensor.
+  # Wrist and chest strap differ in scatter, not level (R/wrist_calibration.R).
+  has_era <- "hr_era" %in% names(plan_bands)
   bands <- plan_bands %>%
-    mutate(era = if ("hr_era" %in% names(plan_bands)) hr_era else "all") %>%
-    summarise(.by = c(date, era), z2_h = sum(z2_s) / 3600, sweet_spot_h = sum(sweet_spot_s) / 3600)
-  bands <- purrr::map(split(bands, bands$era), \(b) {
-    long(b, c(z2_h = "z2_h", sweet_spot_h = "sweet_spot_h"), era = b$era[[1]]) %>%
-      fill_days(min(.$date), max(.$date))
-  }) %>% purrr::list_rbind()
+    mutate(source = if (has_era) hr_era else NA_character_,
+           hr_s = if ("hr_s" %in% names(plan_bands)) hr_s else 1) %>%
+    summarise(.by = c(date, source), z2_s = sum(z2_s), sweet_spot_s = sum(sweet_spot_s), hr_s = sum(hr_s)) %>%
+    arrange(date, desc(hr_s)) %>%
+    summarise(.by = date, source = first(source), z2_h = sum(z2_s) / 3600, sweet_spot_h = sum(sweet_spot_s) / 3600)
+  bands <- if (nrow(bands) == 0) NULL else {
+    src <- select(bands, date, source)
+    long(bands, c(z2_h = "z2_h", sweet_spot_h = "sweet_spot_h")) %>%
+      fill_days(min(bands$date), max(bands$date)) %>%
+      left_join(src, by = "date") %>%
+      left_join(transmute(src, date, ride_date = date), by = "date") %>%
+      arrange(variable, date) %>%
+      tidyr::fill(source, ride_date, .by = variable, .direction = "down") %>%
+      mutate(source = if_else(has_era & as.numeric(date - ride_date) <= 28, source, NA_character_)) %>%
+      select(-ride_date)
+  }
 
   # Best e1RM on lift days (an estimate from a submaximal set)
   e1rm <- if (is.null(strength_fc)) {
@@ -177,6 +202,7 @@ build_analytics_daily <- function(weight_daily, vitals_daily, load, sessions, pl
     transmute(date = as.Date(date), variable = "wkg", era = "all", value)
 
   bind_rows(weight, expenditure, steps, vitals, training, sess, bands, e1rm, wkg) %>%
+    mutate(source = if ("source" %in% names(.)) source else NA_character_) %>%
     filter(!is.na(value), is.finite(value)) %>%
     arrange(variable, era, date)
 }
@@ -199,28 +225,39 @@ analytics_variables <- function(daily, e1rm_groups = character()) {
   bind_rows(analytics_registry, extra) %>% semi_join(distinct(daily, variable), by = "variable")
 }
 
-# Series keys: "variable" for single-era variables, "variable@era" otherwise,
-# with a label that names the device when there is more than one.
+# Series: one per variable as measured (key "variable", era "measured": all
+# its eras but the homogenised one, joined in time), and the homogenised one
+# beside it where it exists (key "variable@homogenised", a model output).
 analytics_series <- function(daily, variables) {
   daily %>%
+    mutate(era = if_else(era == "homogenised", "homogenised", "measured")) %>%
     summarise(.by = c(variable, era), last_date = max(as.Date(date))) %>%
-    mutate(n_eras = n(), .by = variable) %>%
     inner_join(variables, by = "variable") %>%
     # The Fitbit part of a homogenised series is adjusted by an estimate
-    mutate(kind = if_else(era == "homogenised", "model output", kind)) %>%
-    mutate(series = if_else(n_eras > 1, paste0(variable, "@", era), variable),
-           series_label = if_else(n_eras > 1, paste0(label, " · ", era), label)) %>%
+    mutate(kind = if_else(era == "homogenised", "model output", kind),
+           series = if_else(era == "homogenised", paste0(variable, "@homogenised"), variable),
+           series_label = if_else(era == "homogenised", paste0(label, " · homogenised"), label)) %>%
     select(series, series_label, variable, era, label, group, unit, kind, agg, family, last_date) %>%
     arrange(match(group, unique(analytics_registry$group)), match(variable, analytics_registry$variable),
-            variable, era)
+            variable, desc(era == "measured"))
 }
 
-# The series for a variable: its most recent measured era (presets name
-# variables; a homogenised series is never picked for them).
+# The series for a variable (presets name variables): the homogenised one
+# where it exists (one scale across devices, so a pair isn't driven by the
+# step at the switch), else as measured.
 resolve_series <- function(series, variable) {
-  s <- series[series$variable == variable & series$era != "homogenised", ]
+  s <- series[series$variable == variable, ]
   if (nrow(s) == 0) return(NA_character_)
-  s$series[which.max(s$last_date)]
+  if (any(s$era == "homogenised")) s$series[s$era == "homogenised"][1] else s$series[1]
+}
+
+# One line under a series as measured that joins eras: which, and that
+# they aren't on one scale. eras: the variable's measured eras, in time order.
+analytics_eras_note <- function(s, eras, homogenised = FALSE) {
+  if (s$era != "measured" || length(eras) < 2) return(NULL)
+  sprintf("%s: %s, each as recorded and in its own colour, joined in time. Values in different colours aren't on one scale%s.",
+          s$series_label, paste(source_label(eras), collapse = ", then "),
+          if (homogenised) " (the homogenised series puts them on one)" else "")
 }
 
 # TRUE where two series are the same variable or the same family.
@@ -345,10 +382,40 @@ analytics_detrend_label <- function(s, detrend, window = 56L, smooth = "7d") {
 # One series (a row of analytics_series), smoothed, then detrended. Returns
 # date, value, raw, trend, edge. Every view gets its values from here.
 analytics_values <- function(daily, s, smooth = "7d", detrend = "none", window = 56L) {
-  d <- daily %>% filter(variable == s$variable, era == s$era) %>% smooth_series(s$agg, smooth)
+  rows <- daily %>% filter(variable == s$variable)
+  if (!"source" %in% names(rows)) rows$source <- NA_character_
+  rows <- if (s$era == "homogenised") filter(rows, era == "homogenised") else
+    filter(rows, era != "homogenised") %>%
+      # The era is the source unless the row names its own (one era, "all")
+      mutate(source = if (n_distinct(era) > 1) coalesce(source, era) else source)
   if (s$agg == "sparse") detrend <- "none"
-  detrend_series(d, detrend, window, weekday = s$variable %in% analytics_weekday_vars,
-                 step = if (smooth == "weekly") 7L else 1L)
+  # Within each era: a device's step never enters a mean or a trend
+  # (a homogenised series is one era)
+  by_era <- split(rows, rows$era)
+  purrr::map(by_era, \(r) {
+    smooth_series(r, s$agg, smooth) %>%
+      detrend_series(detrend, window, weekday = s$variable %in% analytics_weekday_vars,
+                     step = if (smooth == "weekly") 7L else 1L) %>%
+      analytics_add_source(r, smooth)
+  }) %>%
+    purrr::list_rbind() %>%
+    arrange(date)
+}
+
+# The source of each smoothed value (see analytics_daily): the day's own, or
+# a week's most frequent. NA throughout when the series has none.
+analytics_add_source <- function(v, rows, smooth = "7d") {
+  if (!"source" %in% names(rows) || all(is.na(rows$source))) return(mutate(v, source = NA_character_))
+  src <- rows %>% filter(!is.na(source)) %>% select(date, source)
+  if (smooth == "weekly") {
+    src <- src %>%
+      mutate(date = date - (as.integer(format(date, "%u")) - 1L)) %>%
+      count(date, source) %>%
+      arrange(date, desc(n), source) %>%
+      distinct(date, .keep_all = TRUE) %>%
+      select(date, source)
+  }
+  left_join(v, src, by = "date")
 }
 
 # Standardised: SDs from the mean (for the overlay of several series).

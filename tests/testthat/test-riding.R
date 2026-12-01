@@ -51,6 +51,19 @@ test_that("riding charts build, with the target pace for target years shown", {
   expect_s3_class(ggplot2::ggplot_build(plot_plan_bands(t$bands)), "ggplot_built")
 })
 
+test_that("plan bands: one stack per week, a strip in the week's sensor colour", {
+  t <- fake_riding_tables()
+  p <- plot_plan_bands(t$bands)
+  b <- ggplot2::ggplot_build(p)
+  tiles <- b$data[[which(vapply(p$layers, \(l) class(l$geom)[1], "") == "GeomSegment")]]
+  expect_equal(nrow(tiles), nrow(t$bands))                              # one ride a week here
+  expect_setequal(unique(tiles$colour), unname(source_colours(c("wrist", "chest_strap"))))
+  expect_true(all(tiles$y < 0))                                         # under the bars
+  # Without an era: the stacks only
+  p0 <- plot_plan_bands(dplyr::select(t$bands, -hr_era))
+  expect_false("GeomSegment" %in% vapply(p0$layers, \(l) class(l$geom)[1], ""))
+})
+
 test_that("benchmark: clean attempts filled, stopped ones labelled with their stop", {
   a <- fake_climb_tables()$efforts
   a <- a[a$climb == "Example Berg", ]

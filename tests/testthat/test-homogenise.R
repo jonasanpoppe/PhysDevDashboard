@@ -131,3 +131,26 @@ test_that("e1RM onto the reference lift: variants divided by their ratio, the li
   expect_false(any(hs$source %in% c("Front Squat", "Hack Squat")))
   expect_equal(nrow(homogenise_e1rm(ss, list())), 0)
 })
+
+test_that("the Vitals page's homogenised view: Fitbit's value, mean and band moved, era kept", {
+  v <- tibble::tibble(date = as.Date("2030-01-01") + c(0, 0, 1, 1, 0), metric = c("rhr", "hrv", "rhr", "hrv", "spo2"),
+                      era = c("fitbit", "fitbit", "garmin", "garmin", "fitbit"), value = c(60, 40, 50, 50, 95),
+                      mean_7d = c(61, 41, 51, 51, 95), band_low = c(NA, 35, NA, 45, NA),
+                      band_high = c(NA, 45, NA, 55, NA))
+  st <- tibble::tibble(metric = c("rhr", "hrv", "spo2"), scale = c("additive", "log", "additive"),
+                       applied = c(TRUE, TRUE, FALSE), step = c(-8, log(1.2), 2))
+  h <- homogenise_vitals_view(v, st)
+  expect_equal(h$era, v$era)                                   # still coloured by device
+  expect_equal(h$value, c(52, 48, 50, 50, 95))                 # spo2: no applied step
+  expect_equal(h$mean_7d[1:2], c(53, 41 * 1.2))
+  expect_equal(h$band_low[2], 35 * 1.2)
+  expect_equal(h$homogenised, c(TRUE, TRUE, FALSE, FALSE, FALSE))
+  expect_equal(homogenise_vitals_view(v, NULL)$value, v$value)
+
+  # Flags drawn where the moved value is; sleep in hours moves by its step in hours
+  f <- tibble::tibble(date = as.Date("2030-01-01"), variable = c("rhr", "sleep_h", "rhr"),
+                      era = c("fitbit", "fitbit", "garmin"), value = c(70, 7, 55))
+  st2 <- dplyr::bind_rows(st, tibble::tibble(metric = "sleep_s", scale = "additive", applied = TRUE, step = 1800))
+  mf <- homogenise_flags_view(f, st2, c(rhr = "rhr", sleep_s = "sleep_h"), list(sleep_s = 1 / 3600))
+  expect_equal(mf$value, c(62, 7.5, 55))
+})

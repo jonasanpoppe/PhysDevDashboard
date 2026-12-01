@@ -28,6 +28,19 @@ test_that("analytics charts build", {
                                          overlay = TRUE, ylab = "SDs"))
   expect_equal(length(unique(ov$layout$layout$PANEL)), 1)      # overlay: one panel
 
+  # A series with a source: one line, coloured by it, with a sensor legend
+  ts <- mutate(td, source = if_else(panel == "B", if_else(date < median(date), "wrist", "chest_strap"), NA_character_))
+  cols <- source_colours(c("wrist", "chest_strap"))
+  expect_equal(names(cols), c("chest_strap", "wrist"))                 # the strap first, the usual colour
+  sp <- plot_analytics_time(ts, source_colours = cols)
+  sb <- ggplot_build(sp)
+  path <- sb$data[[which(vapply(sp$layers, \(l) class(l$geom)[1], "") == "GeomPath")]]
+  expect_setequal(unique(path$colour), unname(cols))
+  expect_equal(sp$scales$get_scales("colour")$name, "Source")
+  expect_equal(source_label("chest_strap"), "Chest strap")
+  # Without colours, the source is ignored
+  expect_false("GeomPath" %in% vapply(plot_analytics_time(ts)$layers, \(l) class(l$geom)[1], ""))
+
   m <- analytics_matrix(d, s, smooth = "daily")
   mb <- ggplot_build(plot_analytics_matrix(m, setNames(s$series_label, s$series)))
   expect_equal(nrow(mb$data[[1]]), nrow(s)^2)

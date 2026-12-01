@@ -213,6 +213,25 @@ scale_fill_physdev_div <- function(midpoint = 0, ..., pal = physdev) {
   )
 }
 
+# Sources: one series coloured by what recorded each value (a device era,
+# a heart-rate sensor, a model run). A device keeps one colour everywhere:
+# Fitbit the first, Garmin the second (as on Vitals), and a source named
+# after one (fitbit_wrist, garmin_wrist) takes its colour; the chest strap
+# the third; any other the next, in name order. Pass every source there is,
+# not only those shown, so a source keeps its colour from view to view.
+source_colours <- function(sources, pal = physdev) {
+  s <- sort(unique(stats::na.omit(as.character(sources))))
+  k <- ifelse(startsWith(s, "fitbit"), 1L, ifelse(startsWith(s, "garmin"), 2L, ifelse(s == "chest_strap", 3L, NA_integer_)))
+  k[is.na(k)] <- 3L + seq_len(sum(is.na(k)))
+  stats::setNames(pal$cat[pmin(k, length(pal$cat))], s)
+}
+
+# "chest_strap" -> "Chest strap"
+source_label <- function(x) {
+  x <- gsub("_", " ", x)
+  paste0(toupper(substr(x, 1, 1)), substring(x, 2))
+}
+
 # ── bslib Shiny theme ─────────────────────────────────────────────────────────
 
 # Uncomment when using in a Shiny app:

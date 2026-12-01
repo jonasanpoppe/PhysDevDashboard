@@ -24,8 +24,9 @@ Every new source gets a section here (see the PR checklist in ROADMAP.md).
 
 Each record carries the device era it was measured in (`fitbit`, `garmin`;
 `fitbit_wrist`, `chest_strap` for heart rate during rides). Eras are set by
-source and device, never by date, and stay separate series. A spliced series
-is allowed only as a derived, labelled series beside the originals.
+source and device, never by date. Shown as one series coloured by era, never
+put on one scale silently; a homogenised series is derived and labelled,
+beside it (ROADMAP.md, "No silent splicing").
 
 ## MacroFactor (export)
 
@@ -100,7 +101,10 @@ is allowed only as a derived, labelled series beside the originals.
   IDs are above 2^53, where a double rounds them).
 - **Recording device** (`device_name`) sets the heart-rate era of a ride
   (`hr_device_eras` in `config/athlete.yml`: wrist or chest strap). The
-  fitness model uses one era; time in the plan's bands is kept per era.
+  fitness model uses one era. Time in the plan's bands is one series, each
+  ride as its sensor read it and coloured by its era: wrist and strap agree
+  in level but the wrist scatters (the calibration, Garmin Connect export
+  below), which an offset can't correct.
   Elevation gain also depends on the device (barometric or GPS); the bike
   computer is the reference.
 
@@ -119,10 +123,24 @@ is allowed only as a derived, labelled series beside the originals.
 
 ## Garmin Connect (one-off export)
 
-- **Role:** none; not loaded. The raw files stay in landing.
-- **Landing:** `data/landing/garmin_export/DI_CONNECT/`.
-- **Dates:** `calendarDate`, same convention as the API.
-- **Why it was dropped:** its `healthStatusData` files are Garmin's Health
+- **Role:** one thing, the watch's all-day heart rate: its daily
+  monitoring FIT files (in `DI-Connect-Uploaded-Files/*.zip`), about one
+  reading a minute from the wrist, also during rides the bike computer
+  records with the chest strap. That makes them the calibration of wrist
+  against strap (`R/wrist_calibration.R`). Everything else is not loaded.
+- **Landing:** `data/landing/garmin_export/DI_CONNECT/` (the export, never
+  changed); `just garmin-monitoring-hr` (`python/extract_garmin_monitoring_hr.py`)
+  reads its zips in place and writes
+  `data/landing/garmin_monitoring/<first>_<last>_monitoring_hr.csv.gz`
+  (time_utc in Unix seconds, hr, the device's FIT product). Once per new
+  export.
+- **Dates:** `calendarDate`, same convention as the API. Monitoring
+  readings: UTC; their 16-bit timestamps are completed from the file's
+  last full one.
+- **A reading** behaves like an average of the last few minutes: it matches
+  the strap's mean over the preceding ~3 minutes best (`strap_window_s` in
+  `hr_calibration`, `config/athlete.yml`).
+- **Why the rest was dropped:** its `healthStatusData` files are Garmin's Health
   Status: overnight averages of HRV, heart rate, SpO2, skin temperature and
   breathing rate, each with Health Status's own baseline and status. On the
   days both exist, every value matches the API exactly (HRV = last-night

@@ -12,7 +12,8 @@ plan and the milestones; `docs/sources.md` holds the per-source details
  Garmin API ─┼─ python/ (uv) ─▶ data/landing/<source>/      │
  exports ────┘   writes files     raw files, never edited    │
  (MacroFactor,                           │                   │
-  Fitbit Takeout)                        ▼                   ▼
+  Fitbit Takeout,                        │                   │
+  Garmin export)                         ▼                   ▼
                      SQL staging, R marts and analysis, run by targets (_targets.R)
                                          │  the only writer
                                          ▼
@@ -37,7 +38,7 @@ Three rules hold the flow together:
 
 | Layer | Tool | Role here |
 |---|---|---|
-| Fetching | Python 3.12 via `uv` (`httpx`, `garminconnect`) | `python/fetch_*.py` write JSON to `data/landing/`. Dependencies in `pyproject.toml`, locked in `uv.lock`; the interpreter is uv's own (`.python-version`), never an active conda environment's |
+| Fetching | Python 3.12 via `uv` (`httpx`, `garminconnect`, `fitdecode`) | `python/fetch_*.py` write JSON to `data/landing/`; `python/extract_garmin_monitoring_hr.py` reads FIT files from the Garmin export. Dependencies in `pyproject.toml`, locked in `uv.lock`; the interpreter is uv's own (`.python-version`), never an active conda environment's |
 | Pipeline | R 4.6 + `targets` | `_targets.R` lists every step; only changed inputs are rebuilt |
 | R packages | `renv` | Versions locked in `renv.lock`; `renv::snapshot()` after adding a package |
 | Database | DuckDB (R package `duckdb`) | One file, `db/health.db`. R's duckdb version decides the file format; every other reader must be the same version or newer |
@@ -220,9 +221,10 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   that `app/www/oath.css` uses.
 - Files are sourced with `local = TRUE`: `runApp()` evaluates `app.R` in its
   own environment, and helpers sourced into the global one can't see it.
-- Charts follow the data conventions: one y-axis per panel, device eras as
-  separate series with fixed colours, derived values and model outputs
-  labelled as such.
+- Charts follow the data conventions: one y-axis per panel, a quantity as
+  one series coloured by device era (`source_colours()`: a device keeps one
+  colour everywhere; in Analytics the era, or `source` in analytics_daily),
+  derived values and model outputs labelled as such.
 
 ## Testing
 
@@ -273,7 +275,8 @@ Personal settings live in `config/` (gitignored), each with an invented
   scenario assumptions. Its numbers are filled from goals.yml
   (`R/plan_config.R`); text names them as `{weight_goal.target_kg}`.
 - `athlete.yml`: zones, the climb matching and power model settings, the
-  e1RM method and how variant ratios are measured.
+  e1RM method, how variant ratios are measured, and the wrist-against-strap
+  calibration (`hr_calibration`).
 - `app.yml`: **the app's own choices**: Analytics' presets (a pair of
   variables, the lag, the smoothing; the build checks them against the
   data's variables and stops on one it doesn't have), and the data checks'
