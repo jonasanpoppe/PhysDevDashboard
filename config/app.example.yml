@@ -15,6 +15,8 @@ analytics_presets:
 # Data checks (R/data_flags.R): a measured daily value is flagged when it
 # sits `robust_z` robust SDs or more from the median of the days within
 # `window_days` before and after it (at least `min_neighbours` of them).
+# The robust SD is at least the series' reading resolution (1 for readings
+# in whole numbers), so those days are judged too.
 # Reviewed flags you accept as real: config/data_flags_reviewed.csv
 # (date, variable, era, note; see its example twin). Lower robust_z: more
 # flags.

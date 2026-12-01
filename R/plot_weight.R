@@ -15,7 +15,8 @@ weight_week_colours <- function(pal = physdev) {
   c(Met = "#5E8C6A", Missed = "#B5533C", "Before the plan" = pal$fg_subtle)
 }
 
-plot_weight_trend <- function(daily, goal, from = NULL, pal = physdev) {
+# flags: scale weight's rows of data_flags, ringed on their weigh-ins
+plot_weight_trend <- function(daily, goal, from = NULL, flags = NULL, pal = physdev) {
   d <- daily %>% mutate(date = as.Date(date))
   if (!is.null(from)) d <- filter(d, date >= from)
   start <- as.Date(goal$start_date)
@@ -32,6 +33,7 @@ plot_weight_trend <- function(daily, goal, from = NULL, pal = physdev) {
              hjust = 0, vjust = -0.6, size = 3, colour = pal$fg_muted) +
     annotate("text", x = start, y = start_kg, label = "goal pace", hjust = -0.15, vjust = -0.9,
              size = 3, colour = pal$accent) +
+    (if (!is.null(flags)) geom_flag_marks(filter(flags, as.Date(date) >= min(d$date)), pal = pal)) +
     scale_x_date(date_labels = "%b %Y", expand = expansion(mult = c(0.01, 0.04))) +
     labs(x = NULL, y = "Weight (kg)") +
     theme_physdev(grid = "y", pal = pal)

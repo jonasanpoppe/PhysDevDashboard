@@ -6534,13 +6534,16 @@
       "checksum": "2f07421c73abeb96d5a1354c60f91b90"
     },
     "app/app.R": {
-      "checksum": "46675f33e658bf59dacca5a1093b64cf"
+      "checksum": "5d9b062e6765d1fbf9fbaf5751471d07"
     },
     "app/db.R": {
       "checksum": "05028eea259e20870df81c740ac2a67d"
     },
     "app/fill_plot.R": {
       "checksum": "81b7f68342a95948489cb6a398f65602"
+    },
+    "app/flag_notes.R": {
+      "checksum": "6cc99cfa7e84045ee68689c9bf01f41a"
     },
     "app/modules/analytics.R": {
       "checksum": "b98de85098b39ed106205d927ba76c19"
@@ -6585,10 +6588,10 @@
       "checksum": "fb01d5337eb885e505abe7ceb63154cb"
     },
     "app/modules/vitals.R": {
-      "checksum": "4e65599638ca61bafcb192ab6ee85ec1"
+      "checksum": "2e3b5445000a85b6b8feb9db5412c24f"
     },
     "app/modules/weight.R": {
-      "checksum": "37f7223eee2816c9ad20fc19f42497cd"
+      "checksum": "8ba2c2cafcf229a9b00cdf10878c487f"
     },
     "app/pages.R": {
       "checksum": "d5cb90689a9ebb29e4c7f505ca5cb1c0"
@@ -6597,13 +6600,13 @@
       "checksum": "0693183c894fd31b850047ec9ba4248e"
     },
     "demo/demo.db": {
-      "checksum": "bf5e87a867f649c21dd759a2b5694887"
+      "checksum": "03dac6c753ae97d8e68131e5c23a7531"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
     },
     "R/analytics.R": {
-      "checksum": "22fa93931d1ba9e336b87d51e2d89d50"
+      "checksum": "c98be5d305739292cf1d40d292555c2c"
     },
     "R/assign_bikes.R": {
       "checksum": "d01e4baf1a2254a1aa587dafaa72b8e5"
@@ -6627,7 +6630,7 @@
       "checksum": "5aec214714ac99294e99e6c7ebc794b1"
     },
     "R/data_flags.R": {
-      "checksum": "b82ae4037f3e2b5f7f294d7c52c665bc"
+      "checksum": "4542f777d795476ebf82f346ee0be8dd"
     },
     "R/e1rm.R": {
       "checksum": "6496689187f6ad2031c0e01ff349181b"
@@ -6660,7 +6663,7 @@
       "checksum": "ca4527418615288a6c25b60ab854dff9"
     },
     "R/load_macrofactor.R": {
-      "checksum": "84abc0d3a58a83a4f649b11a0a98517e"
+      "checksum": "1dc9d85fa44b6f58028919e93ecb2a60"
     },
     "R/plan_config.R": {
       "checksum": "2ca4bae44d3e10b9e3710bf386b28422"
@@ -6669,7 +6672,7 @@
       "checksum": "1f7761d433978f2e74fbbee03b77973b"
     },
     "R/plot_data_checks.R": {
-      "checksum": "13f3413848b42b1c908d08565de2b0c1"
+      "checksum": "f80aa2e52c823507dae7e215b1daed87"
     },
     "R/plot_engine.R": {
       "checksum": "3c7410529706479ef70bbe512e43036e"
@@ -6693,10 +6696,10 @@
       "checksum": "9fb04386891d8c9cc3bbe6bc88af6111"
     },
     "R/plot_vitals.R": {
-      "checksum": "aa3e125c24d9230f126ed64cc34c61b5"
+      "checksum": "9be635aa787209076526b32963a127f9"
     },
     "R/plot_weight.R": {
-      "checksum": "c2982a5a1eb330b11f1a841bdadf8cf9"
+      "checksum": "86377e90bcfd6e465985511f2acfa0ab"
     },
     "R/power_model.R": {
       "checksum": "4c6f23422be4a18e72c0bf9bb33b77c3"

@@ -88,3 +88,22 @@ test_that("a workbook of neither kind is ignored, with a warning", {
   expect_warning(ex <- find_macrofactor_exports(dir), "unrecognised")
   expect_false(grepl("2099", ex$summary))
 })
+
+test_that("expenditure from before the reset: old days only, with their export date, never empty-handed", {
+  dir <- withr::local_tempdir()
+  old <- make_macrofactor_fixture(file.path(dir, "backfill"), start = as.Date("2029-06-01"), days = 100)
+  current <- tibble::tibble(date = as.Date("2029-08-01") + 0:9, expenditure = 2600)
+  db <- file.path(dir, "health.db")
+  paths <- macrofactor_backfill_files(file.path(dir, "backfill"))
+  expect_equal(paths, unname(old["summary"]))               # the summary, not the logs beside it
+  b <- load_macrofactor_expenditure_backfill(paths, current, db_path = db)
+  expect_equal(range(b$date), as.Date(c("2029-06-01", "2029-07-31")))   # stops where the current estimates start
+  expect_false(anyDuplicated(b$date) > 0)
+  expect_equal(unique(b$export_date), as.Date(str_extract(basename(paths), "\\d{8}"), "%Y%m%d"))
+  con <- DBI::dbConnect(duckdb::duckdb(), db, read_only = TRUE)
+  expect_equal(DBI::dbGetQuery(con, "select count(*) n from macrofactor_expenditure_backfill")$n, nrow(b))
+  DBI::dbDisconnect(con, shutdown = TRUE)
+  # No old export (CI, the demo): an empty table
+  none <- load_macrofactor_expenditure_backfill(macrofactor_backfill_files(file.path(dir, "nothing")), current, db)
+  expect_equal(nrow(none), 0)
+})
