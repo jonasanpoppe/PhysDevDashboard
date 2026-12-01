@@ -14,3 +14,14 @@ test_that("weight charts build: trend with pace, weeks by status, intake with go
   expect_true("GeomHline" %in% vapply(intake$layers, \(l) class(l$geom)[1], ""))
   expect_false("GeomHline" %in% vapply(plot_weight_intake(w, "steps")$layers, \(l) class(l$geom)[1], ""))
 })
+
+test_that("a flagged weigh-in is ringed on the trend", {
+  source(testthat::test_path("..", "..", "R", "plot_data_checks.R"))
+  d <- build_weight_daily(fake_macrofactor_daily(), fake_goal())
+  day <- d$date[!is.na(d$scale_kg)][5]
+  f <- tibble::tibble(date = day, variable = "scale_kg", era = "all", value = 90, reviewed = FALSE)
+  b <- ggplot2::ggplot_build(plot_weight_trend(d, fake_goal(), flags = f))
+  rings <- purrr::keep(b$data, \(l) "shape" %in% names(l) && any(l$shape %in% 21))
+  expect_length(rings, 1)
+  expect_equal(rings[[1]]$y, 90)
+})

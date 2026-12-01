@@ -59,3 +59,20 @@ test_that("metric selection and hidden points", {
   hidden <- ggplot2::ggplot_build(plot_vitals(v, show_points = FALSE))
   expect_equal(nrow(hidden$data[[2]]), 0)
 })
+
+test_that("flagged nights are ringed in their own panel: filled while new, hollow once accepted", {
+  source(testthat::test_path("..", "..", "R", "plot_data_checks.R"))
+  flags <- tibble::tibble(date = as.Date(c("2024-03-10", "2024-03-20", "2024-03-25")),
+                          variable = c("rhr", "sleep_h", "resp"), era = "garmin", value = c(70, 1.2, 20),
+                          reviewed = c(FALSE, TRUE, FALSE))
+  p <- plot_vitals(fake_vitals(), metrics = c("rhr", "sleep_s"), flags = flags)
+  b <- ggplot2::ggplot_build(p)
+  rings <- purrr::keep(b$data, \(l) "shape" %in% names(l) && any(l$shape %in% 21))
+  expect_length(rings, 2)                                   # new, then accepted
+  expect_equal(rings[[1]]$y, 70)
+  expect_equal(rings[[2]]$y, 1.2)                           # sleep in hours, as its panel
+  expect_true(is.na(rings[[2]]$fill))
+  expect_equal(as.character(rings[[2]]$PANEL), as.character(b$layout$layout$PANEL[b$layout$layout$panel == "Sleep (h)"]))
+  # resp isn't shown: its flag isn't drawn; no flags, no rings
+  expect_false(any(vapply(ggplot2::ggplot_build(plot_vitals(fake_vitals()))$data, \(l) any(l$shape %in% 21), TRUE)))
+})

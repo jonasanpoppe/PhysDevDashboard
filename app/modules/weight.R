@@ -7,7 +7,7 @@ weight_figures <- c("Trend weight and goal pace" = "trend",
                     "Intake and steps" = "intake")
 
 weight_footers <- list(
-  trend = "Dots are weigh-ins (measurements); the line is MacroFactor's trend weight, a model output that MacroFactor recalculates; dashed is the goal pace, with its pause.",
+  trend = "Dots are weigh-ins (measurements); the line is MacroFactor's trend weight, a model output that MacroFactor recalculates; dashed is the goal pace, with its pause. Ringed: a weigh-in the data checks flagged (filled while new, hollow once accepted as real).",
   weeks = "Each bar is the change in trend weight over a Monday-to-Sunday week; the black tick is the planned change for that week. Grey: before the plan. Pale: the week isn't over.",
   intake = "Weekly averages over logged days. The day of the export is left out: it wasn't finished. Underreported days (logged at under half the typical intake of the days around them, or nothing logged; Analytics > Data checks) are left out too, unless accepted there as real: a hollow point marks a week's average with them. Steps are the wrist device's count (Fitbit, then Garmin), not MacroFactor's; a week spanning the switch has none; days the device wasn't worn (Data checks) are left out, a hollow point marks the average with them."
 )
@@ -34,6 +34,7 @@ weight_ui <- function(id) {
     card(
       full_screen = TRUE,
       fill_plot(ns("plot"), min_height = 280),
+      uiOutput(ns("flags"), fill = FALSE),
       card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
     )
   )
@@ -45,6 +46,16 @@ weight_server <- function(id) {
     weekly <- query("SELECT * FROM weight_weekly")
     st     <- query("SELECT * FROM weight_status")
     goal   <- as.list(query("SELECT * FROM weight_goal"))
+    flags  <- if (db_has_table("data_flags")) query("SELECT * FROM data_flags") else NULL
+    labels <- query("SELECT variable, label FROM analytics_variables")
+    trend_from <- reactive(if (identical(input$period, "all")) NULL else as.Date(goal$start_date) - 90)
+    # The flags behind the figure shown: weigh-ins on the trend, the intake
+    # or step days behind the weekly averages (the weeks: none)
+    in_view <- reactive(switch(input$figure %||% "trend",
+      trend = flags_in_view(flags, "scale_kg", from = trend_from() %||% min(as.Date(daily$date))),
+      intake = flags_in_view(flags, if (identical(input$metric, "steps")) "steps" else "kcal",
+                             from = min(as.Date(weekly$week))),
+      NULL))
 
     output$tiles <- renderUI({
       tick <- function(ok) if (is.na(ok)) "" else if (ok) "✓ " else "✕ "
@@ -96,15 +107,15 @@ weight_server <- function(id) {
     output$plot <- renderPlot({
       pal <- ui_palette()   # this session's look: redrawn when its switch flips
       switch(input$figure,
-        trend = plot_weight_trend(daily, goal,
-                                  from = if (identical(input$period, "all")) NULL else as.Date(goal$start_date) - 90,
-                                  pal = pal),
+        trend = plot_weight_trend(daily, goal, from = trend_from(), flags = in_view(), pal = pal),
         weeks = plot_weight_weeks(weekly, pal = pal),
         intake = plot_weight_intake(weekly, input$metric %||% "kcal",
                                     if (identical(input$metric, "protein_g")) st$protein_goal else NULL, pal = pal)
       )
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
+
+    output$flags <- renderUI(flag_notes(in_view(), labels))
 
     output$footer <- renderText(weight_footers[[input$figure %||% "trend"]])
   })
