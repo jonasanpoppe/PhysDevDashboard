@@ -6534,7 +6534,7 @@
       "checksum": "2f07421c73abeb96d5a1354c60f91b90"
     },
     "app/app.R": {
-      "checksum": "b627ebb0e15ef7f38a7f327abfb869c2"
+      "checksum": "16172655960c85ba57d005e973040b59"
     },
     "app/db.R": {
       "checksum": "05028eea259e20870df81c740ac2a67d"
@@ -6556,6 +6556,9 @@
     },
     "app/modules/climbs.R": {
       "checksum": "39e643fcd4d75d5707064499e208237f"
+    },
+    "app/modules/comparability.R": {
+      "checksum": "a3e494d6a1cfd637b3fde84f8c272136"
     },
     "app/modules/engine.R": {
       "checksum": "71e4ea59c924cb76806257654d6dc695"
@@ -6594,19 +6597,19 @@
       "checksum": "8ba2c2cafcf229a9b00cdf10878c487f"
     },
     "app/pages.R": {
-      "checksum": "d5cb90689a9ebb29e4c7f505ca5cb1c0"
+      "checksum": "ca323aa35dd32a7b13781f06a346ac14"
     },
     "app/www/oath.css": {
       "checksum": "0693183c894fd31b850047ec9ba4248e"
     },
     "demo/demo.db": {
-      "checksum": "bdd410e93336099657120f347150c79b"
+      "checksum": "b3c216d7c274915e69189c6ac5eddf7c"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
     },
     "R/analytics.R": {
-      "checksum": "368b110a02d12c33e5b97ef24d69c59c"
+      "checksum": "7a2c18238485d98db376d64ace3656f9"
     },
     "R/assign_bikes.R": {
       "checksum": "d01e4baf1a2254a1aa587dafaa72b8e5"
@@ -6625,6 +6628,9 @@
     },
     "R/common.R": {
       "checksum": "48ba3b3151dc7d1291eeed4df35959ba"
+    },
+    "R/comparability.R": {
+      "checksum": "38b95193c4211d79b63ec60091e63370"
     },
     "R/consistency.R": {
       "checksum": "9c4f15652ce664d834042abfc7416b2d"
@@ -6651,7 +6657,7 @@
       "checksum": "1ff4708bc3f1fc1453c3a90aa387fa9a"
     },
     "R/homogenise.R": {
-      "checksum": "22792e7bd1437f239456ff8b74a180d6"
+      "checksum": "8bab86698cb79d6e55ad6e0450157ded"
     },
     "R/lift_ratios.R": {
       "checksum": "91e166219ab602d4846b9b264198add3"
