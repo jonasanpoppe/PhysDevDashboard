@@ -350,14 +350,19 @@ reason.
 
 ### 13. The plan's numbers
 
-*Learn: goal setting, sensitivity of projections.*
+*Learn: goal setting, forecast validation, sensitivity of projections.*
 
+- First, the forecasts' track record: the strength and weight forecasts
+  refitted from past dates and checked against what happened (error, how
+  often the outcome fell inside the band, skill against a naive forecast),
+  so the goals review knows which forecasts to trust.
 - A review of the goals, then what depends on them: the Scenarios
   follow-ups, the Reliquary's defaults checked against the data, the year
   plan as config (Sunday blocks, monthly km targets).
 
-**Done when:** every number in `config/goals.yml` is one you chose on
-purpose, and the views that judge it agree.
+**Done when:** every forecast shows its track record, every number in
+`config/goals.yml` is one you chose on purpose, and the views that judge it
+agree.
 
 ### 14. Reading the numbers
 
