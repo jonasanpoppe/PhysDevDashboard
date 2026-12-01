@@ -24,7 +24,21 @@ test_that("noise alone, a few days of data, or a flat series: nothing flagged", 
   expect_equal(nrow(detect_data_flags(series("rhr", noisy(52, 1.5, 2)), vars)), 0)
   short <- series("rhr", noisy(52, 1.5, 3))[1:8, ]; short$value[4] <- 90
   expect_equal(nrow(detect_data_flags(short, vars)), 0)                  # under 10 neighbours: not judged
-  expect_equal(nrow(detect_data_flags(series("rhr", rep(50, 60)), vars)), 0)   # no spread: no z
+  expect_equal(nrow(detect_data_flags(series("rhr", rep(50, 60)), vars)), 0)   # flat: nothing far from it
+})
+
+test_that("whole-number readings: the spread is at least one step, so their days are judged", {
+  expect_equal(reading_resolution(c(14, 15, 15, 16)), 1)
+  expect_equal(reading_resolution(c(14.2, 14.5, 15)), 0.1)
+  expect_equal(reading_resolution(c(95.83, 96.1)), 0.01)
+  expect_equal(reading_resolution(c(1 / 3, 2 / 3)), 0)                    # finer than 3 decimals: no floor
+  # Breathing rate read in whole breaths: MAD 0 on most days (14 most of the time)
+  v <- rep(14, 60); v[c(5, 18, 41)] <- 15; v[30] <- 21; v[50] <- 16
+  sc <- score_data_checks(series("resp", v), tibble::tibble(variable = "resp", agg = "level", kind = "measurement"))
+  expect_false(anyNA(sc$robust_z))                                       # every day judged
+  expect_true(all(sc$scale >= 1))
+  f <- detect_data_flags(series("resp", v), tibble::tibble(variable = "resp", agg = "level", kind = "measurement"))
+  expect_equal(f$date, days[30])                                         # 7 steps off: flagged; 2 steps: not
 })
 
 test_that("only the configured sensor readings, each era on its own; derived and model series left out", {
