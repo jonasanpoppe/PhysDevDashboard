@@ -305,9 +305,9 @@ v1.0 built every view; v1.1 makes the numbers in them trustworthy and the
 plan's numbers deliberate. In this order; milestone 14's small items ride
 along whenever they fit.
 
-### 11. Clean inputs · next
+### 11. Clean inputs · done
 
-*Learn: data validation, anomaly detection. PRs: #41, #42, #43, #44, #45, #46, #47.*
+*Learn: data validation, anomaly detection. PRs: #41, #42, #43, #44, #45, #46, #47, #48, #49, #50.*
 
 - A check per source for implausible values and jumps, every build:
   flagged in the database with a reason, overrides in config, raw files
@@ -322,9 +322,9 @@ along whenever they fit.
 **Done when:** every variable a page shows has its anomaly check, and a
 flagged value says why on the page that shows it.
 
-### 12. Comparable across devices
+### 12. Comparable across devices · next
 
-*Learn: measurement error, calibration.*
+*Learn: measurement error, calibration. PRs: #52.*
 
 - Heart-rate zones from intervals.icu; the time in each zone made
   comparable across heart-rate sensors.

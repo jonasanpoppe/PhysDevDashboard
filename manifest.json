@@ -6585,7 +6585,7 @@
       "checksum": "2fee2508685161f50843d7ac213dea38"
     },
     "app/modules/strength.R": {
-      "checksum": "fb01d5337eb885e505abe7ceb63154cb"
+      "checksum": "49008e0c5701a5941c9ef7aeab55e4bc"
     },
     "app/modules/vitals.R": {
       "checksum": "2e3b5445000a85b6b8feb9db5412c24f"
@@ -6600,7 +6600,7 @@
       "checksum": "0693183c894fd31b850047ec9ba4248e"
     },
     "demo/demo.db": {
-      "checksum": "03dac6c753ae97d8e68131e5c23a7531"
+      "checksum": "522b7b55224e19a0f26ee8c6cb087ab2"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
@@ -6627,7 +6627,7 @@
       "checksum": "48ba3b3151dc7d1291eeed4df35959ba"
     },
     "R/consistency.R": {
-      "checksum": "5aec214714ac99294e99e6c7ebc794b1"
+      "checksum": "9c4f15652ce664d834042abfc7416b2d"
     },
     "R/data_flags.R": {
       "checksum": "4542f777d795476ebf82f346ee0be8dd"
@@ -6652,6 +6652,9 @@
     },
     "R/homogenise.R": {
       "checksum": "d1eaf97ad8a66ee46c4f4195ba7c5b25"
+    },
+    "R/lift_ratios.R": {
+      "checksum": "91e166219ab602d4846b9b264198add3"
     },
     "R/lifting_sets.R": {
       "checksum": "0383b9e160c178857559e5ea2d962a13"
@@ -6693,7 +6696,7 @@
       "checksum": "56c92e380b095f0c94475984a33309da"
     },
     "R/plot_strength.R": {
-      "checksum": "9fb04386891d8c9cc3bbe6bc88af6111"
+      "checksum": "e8a9e1ee67ca9ab293ab44962e7d1f8a"
     },
     "R/plot_vitals.R": {
       "checksum": "9be635aa787209076526b32963a127f9"
