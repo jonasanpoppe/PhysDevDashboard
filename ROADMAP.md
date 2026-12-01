@@ -330,7 +330,7 @@ flagged value says why on the page that shows it.
 
 ### 12. Comparable across devices · next
 
-*Learn: measurement error, calibration. PRs: #52.*
+*Learn: measurement error, calibration. PRs: #52, #53.*
 
 - Heart-rate zones from intervals.icu; the time in each zone made
   comparable across heart-rate sensors.
