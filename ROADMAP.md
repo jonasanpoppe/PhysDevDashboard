@@ -5,7 +5,7 @@ with the best tool for each layer rather than the most familiar one.
 
 Earlier Claude dashboards (a weight and strength tracker; strength and cycling
 projections) were the design reference for which views matter. The Shiny app
-has replaced them (milestone 7).
+has replaced them (Milestone 7: Scenarios).
 
 ## Principles
 
@@ -26,7 +26,8 @@ has replaced them (milestone 7).
    `config/*.csv`: goals, zones, bikes, climbs, overrides) is gitignored; each
    file has a committed `*.example.*` twin with invented values.
 6. **Keep the old tracker running** until the app covers each of its views.
-   Met with milestone 7: the old dashboards and `mf_refresh.py` are retired.
+   Met in Milestone 7: Scenarios; the old dashboards and `mf_refresh.py`
+   are retired.
 
 ## Architecture
 
@@ -96,8 +97,9 @@ histograms (in R, incremental). The analysis stays in `targets`.
 ## Milestones
 
 A milestone takes as many branches and PRs as it needs. Each heading carries
-the milestone's state, and the line under it lists the PRs that built it, so
-every PR can be traced to the milestone it fits. Each PR has a short note on
+the milestone's number, its short name (say "Milestone 13: Backtest", never
+the number alone) and its state, and the line under it lists the PRs that
+built it, so every PR can be traced to the milestone it fits. Each PR has a short note on
 what you learned.
 
 **v1.0** is every milestone done by its own "done when", the app dependable
@@ -107,7 +109,7 @@ updated. Every milestone was done on 30 Nov 2026; the tag `v1.0` marks
 the release. The
 always-on machine and new features come after, in v1.x.
 
-### 1. Foundations · done
+### Milestone 1: Foundations · done
 
 *Learn: Linux filesystem and permissions, `uv`, `just`, `restic`. PRs: #3.*
 
@@ -131,7 +133,9 @@ always-on machine and new features come after, in v1.x.
 **Done when:** a fresh clone runs `just doctor && just build-fixture && just test`
 green without any real data.
 
-### 2. Slice: weight vs. plan · done
+### Milestone 2: Weigh-in · done
+
+*Slice: weight vs. plan.*
 
 *Learn: SQL layering, loading files with DuckDB, GitHub Actions. PRs: #9.*
 
@@ -150,7 +154,9 @@ green without any real data.
 **Done when:** dropping a new export and running `just build` updates the view,
 and CI is green.
 
-### 3. Slice: strength (gate) · done
+### Milestone 3: Strength gate · done
+
+*Slice: strength, golden-tested against the reference.*
 
 *Learn: SQL window functions, golden testing. PRs: #7, #10, #12, #22, #23.*
 
@@ -177,7 +183,7 @@ and CI is green.
 **Done when:** the golden test matches to within rounding. If it doesn't, stop
 and resolve the difference before anything else.
 
-### 4. Slice: rides · done
+### Milestone 4: Rides · done
 
 *Learn: REST APIs, incremental pulls, timezones. PRs: #10.*
 
@@ -190,7 +196,9 @@ and resolve the difference before anything else.
 
 **Done when:** a new ride appears after `just fetch && just build`.
 
-### 5. Slice: climbs (OAuth2) · done
+### Milestone 5: Climbs · done
+
+*Slice: climbs (OAuth2).*
 
 *Learn: OAuth2 authorization-code flow, refresh tokens, rate limits. PRs: #6.*
 
@@ -213,7 +221,9 @@ and resolve the difference before anything else.
 **Done when:** an expired token refreshes without manual steps, and the
 golden tests pass.
 
-### 6. Slice: recovery and history · done
+### Milestone 6: Recovery · done
+
+*Slice: recovery and history.*
 
 *Learn: messy bulk exports, one-off backfills, Parquet. PRs: #4, #12, #18.*
 
@@ -227,7 +237,7 @@ golden tests pass.
 
 **Done when:** the old loaders in `_targets.R` are gone.
 
-### 7. Scenarios · done
+### Milestone 7: Scenarios · done
 
 *Learn: modelling inside an app, `targets` for analysis, `shinytest2`. PRs:
 #8, #15, #16, #17.*
@@ -245,7 +255,7 @@ and `mf_refresh.py` and the old Claude dashboards are no longer needed. Met:
 the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 (trend weight, e1RM) is in the app with golden tests.
 
-### 8. Remote access · done
+### Milestone 8: Remote access · done
 
 *Learn: private networking, services and timers, containers. PRs: #33,
 #37 (Tailscale is set up outside the repo).*
@@ -264,7 +274,9 @@ the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 **Done when:** whenever WSL runs, the app opens on your phone over Tailscale
 only, without being started by hand, and the weekly update runs by itself.
 
-### 9. Finishing touches · done
+### Milestone 9: Polish · done
+
+*Finishing touches.*
 
 *Learn: design systems, configurable apps. PRs: #15, #19, #24, #26, #27,
 #31, #34, #35.*
@@ -289,7 +301,7 @@ only, without being started by hand, and the weekly update runs by itself.
 phone at once, and what the inventory marks as yours to change is set in
 config, not code.
 
-### 10. Analytics · done
+### Milestone 10: Analytics · done
 
 *Learn: lagged correlation, detrending, homogenising across devices. PRs:
 #11, #13, #14.*
@@ -308,10 +320,10 @@ each other, with device eras kept apart.
 ## v1.1: Lose the noise
 
 v1.0 built every view; v1.1 makes the numbers in them trustworthy and the
-plan's numbers deliberate. In this order; milestone 14's small items ride
-along whenever they fit.
+plan's numbers deliberate. In this order; the small items of Milestone 14:
+Readability ride along whenever they fit.
 
-### 11. Clean inputs · done
+### Milestone 11: Clean inputs · done
 
 *Learn: data validation, anomaly detection. PRs: #41, #42, #43, #44, #45, #46, #47, #48, #49, #50.*
 
@@ -328,7 +340,9 @@ along whenever they fit.
 **Done when:** every variable a page shows has its anomaly check, and a
 flagged value says why on the page that shows it.
 
-### 12. Comparable across devices · done
+### Milestone 12: Cross-device · done
+
+*Comparable across devices.*
 
 *Learn: measurement error, calibration. PRs: #52, #53, #54.*
 
@@ -348,7 +362,9 @@ flagged value says why on the page that shows it.
 homogenised with its interval, or marked as not comparable, with the
 reason.
 
-### 13. The plan's numbers · next
+### Milestone 13: Backtest · next
+
+*The plan's numbers: the forecasts' track record first, then the goals review.*
 
 *Learn: goal setting, forecast validation, sensitivity of projections.*
 
@@ -364,7 +380,9 @@ reason.
 `config/goals.yml` is one you chose on purpose, and the views that judge it
 agree.
 
-### 14. Reading the numbers · done
+### Milestone 14: Readability · done
+
+*Reading the numbers.*
 
 *Learn: presenting uncertainty. PRs: #40, #55, #56.*
 
