@@ -81,3 +81,25 @@ test_that("e1RM: homogenised when a variant is converted, as measured when none 
   expect_equal(t$status[t$variable == "e1rm_squat"], "comparable as measured")
   expect_match(t$detail[t$variable == "e1rm_squat"], "1 placeholder")
 })
+
+test_that("the timeline draws each era of every series, an era beside another thin on top", {
+  source(testthat::test_path("..", "..", "R", "theme_physdev.R"))
+  source(testthat::test_path("..", "..", "R", "plot_comparability.R"))
+  tab <- tibble::tibble(variable = c("a", "b"), label = c("A", "B"), group = "Vitals",
+                        status = c("homogenised", "not comparable"))
+  spans <- tibble::tibble(variable = c("a", "a", "b", "b"), what = c("Old", "New", "Wrist", "Strap"),
+                          first = as.Date(c("2030-01-01", "2031-01-01", "2030-01-01", "2030-06-01")),
+                          last = as.Date(c("2030-12-31", "2031-12-31", "2031-12-31", "2030-09-01")))
+  p <- plot_comparability_timeline(tab, spans)
+  expect_no_error(b <- ggplot2::ggplot_build(p))
+  expect_equal(nrow(b$data[[1]]), 3)    # the full bars
+  expect_equal(nrow(b$data[[2]]), 1)    # the strap, beside the wrist
+  expect_null(plot_comparability_timeline(tab, spans[0, ]))
+})
+
+test_that("the spans behind the timeline are the eras the table lists", {
+  daily <- fake_comparability_daily()
+  sp <- comparability_spans(daily)
+  expect_setequal(unique(sp$variable), comparability_crossings(daily)$variable)
+  expect_true(all(sp$first <= sp$last))
+})
