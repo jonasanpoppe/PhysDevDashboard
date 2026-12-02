@@ -395,6 +395,19 @@ list(
       write_strength_forecast(db_path = "db/health.db")
   ),
   tar_target(strength_tables, write_strength_tables(strength_sessions, strength_goals, db_path = "db/health.db")),
+  # The forecasts' track record: strength and weight refitted from past dates
+  # and checked against what happened (R/backtest.R; settings in app.yml)
+  tar_target(backtest_config, backtest_settings(app_config)),
+  tar_target(backtest_lifts, backtest_lift_settings(strength_forecast$settings, strength_goals$targets, goals_config)),
+  tar_target(
+    forecast_backtest,
+    {
+      weight_target <- goals_config$weight_goal$target_kg %||% NA_real_
+      bt <- build_backtest(strength_sessions, backtest_lifts, weight_daily, weight_target, backtest_config)
+      write_backtest_tables(bt, backtest_series(bt, strength_goals$targets, backtest_lifts, weight_target),
+                            backtest_config, db_path = "db/health.db")
+    }
+  ),
   # Variant ratios measured from your sessions, beside those set in goals.yml
   # (R/lift_ratios.R; a proposal: just ratio-set applies one)
   tar_target(
@@ -564,7 +577,8 @@ list(
                         steps = vitals_era_steps, calibration = wrist_calibration,
                         fc = goals_config$strength_forecast, ratios = lift_ratios$ratios)
   ),
-  tar_target(comparability_tables, write_comparability_tables(comparability, db_path = "db/health.db")),
+  tar_target(comparability_tables, write_comparability_tables(comparability, comparability_spans(analytics_daily),
+                                                              db_path = "db/health.db")),
   # Data checks against your own history (R/data_flags.R): a measured value
   # far from the days around it is flagged, never dropped. The reviewed
   # flags are an optional file, read on every run.

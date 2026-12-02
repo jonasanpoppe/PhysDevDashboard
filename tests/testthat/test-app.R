@@ -264,7 +264,7 @@ test_that("the app starts and renders the Vitals plot", {
     comp <- as.character(output$`comparability-table`$html)
     for (st in c("homogenised", "comparable as measured", "not comparable")) expect_match(comp, st)
     expect_match(comp, "An invented reason")
-    expect_null(output$`comparability-wrist`)      # no wrist calibration in this database
+    expect_error(output$`comparability-wrist`, "No chest-strap rides")   # no wrist calibration in this database
   })
 })
 

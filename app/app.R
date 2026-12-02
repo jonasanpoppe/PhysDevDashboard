@@ -43,6 +43,9 @@ source(file.path(project_root, "R", "plot_data_checks.R"), local = TRUE)
 source(file.path(project_root, "R", "homogenise.R"), local = TRUE)
 source(file.path(project_root, "R", "wrist_calibration.R"), local = TRUE)   # the sensor note (Analytics)
 source(file.path(project_root, "R", "freshness.R"), local = TRUE)    # how current each source is
+source(file.path(project_root, "R", "backtest.R"), local = TRUE)     # the track record: its one-line summary
+source(file.path(project_root, "R", "plot_backtest.R"), local = TRUE)
+source(file.path(project_root, "R", "plot_comparability.R"), local = TRUE)
 source(file.path(project_root, "R", "quests.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_quests.R"), local = TRUE)
 source(file.path(project_root, "R", "relics.R"), local = TRUE)
@@ -221,12 +224,14 @@ ui <- page_navbar(
   # Engine: everything on the bike (climbs, fitness, riding), its own selector
   nav_panel(look_label("🚴", "Engine"), value = "engine", page_stamp_ui("engine"), engine_ui("engine")),
   # Analytics: any two variables side by side; the data checks, each flag in
-  # its series; which series cross a switch and whether they compare
+  # its series; which series cross a switch and whether they compare; how
+  # the forecasts would have done
   nav_panel(look_label("🔍", "Analytics"), value = "analytics",
     navset_pill(id = "analytics_page",
       nav_panel(look_label("📈", "Compare"), value = "analytics", page_stamp_ui("analytics"), analytics_ui("analytics")),
       nav_panel(look_label("⚠️", "Data checks"), value = "checks", page_stamp_ui("checks"), checks_ui("checks")),
-      nav_panel(look_label("⇄", "Comparability"), value = "comparability", comparability_ui("comparability")))),
+      nav_panel(look_label("⇄", "Comparability"), value = "comparability", comparability_ui("comparability")),
+      nav_panel(look_label("🎯", "Track record"), value = "backtest", backtest_ui("backtest")))),
   nav_spacer(),
   # Hidden, not removed, when the look is locked: the input still switches the theme
   nav_item(div(style = if (look_locked) "display: none;", input_switch("corporate", "Corporate mode", value = look_locked)))
@@ -272,6 +277,7 @@ server <- function(input, output, session) {
   analytics_server("analytics")
   checks_server("checks")
   comparability_server("comparability")
+  backtest_server("backtest")
   # How current each page's data is (app/freshness.R)
   for (page in names(page_sources)) page_stamp_server(page, output)
 }

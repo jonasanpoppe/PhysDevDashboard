@@ -1,4 +1,4 @@
-# A figure's footer (milestone 14): one sentence that stays visible (what
+# A figure's footer (Milestone 14: Readability): one sentence that stays visible (what
 # the figure shows), the rest folded under "How to read this", closed by
 # default. The same component on every page.
 #
