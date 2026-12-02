@@ -328,7 +328,7 @@ along whenever they fit.
 **Done when:** every variable a page shows has its anomaly check, and a
 flagged value says why on the page that shows it.
 
-### 12. Comparable across devices · next
+### 12. Comparable across devices · done
 
 *Learn: measurement error, calibration. PRs: #52, #53, #54.*
 
@@ -348,7 +348,7 @@ flagged value says why on the page that shows it.
 homogenised with its interval, or marked as not comparable, with the
 reason.
 
-### 13. The plan's numbers
+### 13. The plan's numbers · next
 
 *Learn: goal setting, forecast validation, sensitivity of projections.*
 
@@ -364,7 +364,7 @@ reason.
 `config/goals.yml` is one you chose on purpose, and the views that judge it
 agree.
 
-### 14. Reading the numbers
+### 14. Reading the numbers · done
 
 *Learn: presenting uncertainty. PRs: #40, #55, #56.*
 
