@@ -1,4 +1,4 @@
-# Runs the M1 gate on synthetic data for every pull request and every push
+# Runs the Milestone 1: Foundations gate on synthetic data for every pull request and every push
 # to main: just doctor && just build-fixture && just test.
 # Real data never leaves the machine: data/, config/ and private/ are
 # gitignored, so CI only has the committed fixture generator and the

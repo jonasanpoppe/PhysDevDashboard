@@ -1,4 +1,4 @@
-# How current a page's numbers are (milestone 14): the data_freshness table
+# How current a page's numbers are (Milestone 14: Readability): the data_freshness table
 # (R/freshness.R, written by the build) judged on the day the page is
 # viewed, by the one function source_freshness(). Home lists every source
 # (oath_sources(), app/modules/oath.R); every other page carries a stamp

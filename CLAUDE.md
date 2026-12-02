@@ -49,6 +49,8 @@ live in `pyproject.toml`. R uses `renv`.
 
 - Vertical slices: build only what a view needs.
 - A milestone takes as many PRs as it needs; each PR names the milestone it
-  fits and goes on that milestone's PR line in ROADMAP.md. Propose commits;
-  commit only when asked, never push unasked.
+  fits and goes on that milestone's PR line in ROADMAP.md. A milestone is
+  named by number and short name, "Milestone 13: Backtest" (the names are
+  ROADMAP.md's headings), never by number alone. Propose commits; commit
+  only when asked, never push unasked.
 - Explain non-obvious choices; the owner reviews every change.

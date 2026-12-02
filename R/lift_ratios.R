@@ -1,6 +1,6 @@
 library(dplyr)
 
-# Lift variant ratios from your own sessions (milestone 12, C). A variant's
+# Lift variant ratios from your own sessions (Milestone 12: Cross-device, C). A variant's
 # ratio is its e1RM over its parent lift's (strength_forecast.variants in
 # config/goals.yml: which lift, the ratio set there). Measured here from
 # pairs: each session of the variant with the parent's session nearest in

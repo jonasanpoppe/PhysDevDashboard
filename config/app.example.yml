@@ -47,3 +47,21 @@ freshness:
     lifting: 7       # the workout log export
     garmin: 2        # the Garmin fetch
     strava: 2        # the Strava fetch
+
+# The forecasts' track record (R/backtest.R, Analytics › Track record): the
+# strength and weight forecasts refitted from past dates (an origin every
+# step_weeks) and checked horizons_weeks ahead. An outcome counts when a
+# measurement lies within tolerance_days of the horizon date (strength) or
+# weight_tolerance_days (the trend weight, daily). A forecast/horizon pair
+# with fewer than min_checks outcomes says so; one that doesn't beat the
+# naive forecast, or whose band holds the outcome less often than its
+# nominal share minus coverage_slack, fails its check (shown, not fixed).
+backtest:
+  horizons_weeks: [4, 8, 12, 26]   # about 8 weeks is a block
+  step_weeks: 1          # an origin every week: a running estimate (overlapping checks)
+  tolerance_days: 14
+  weight_tolerance_days: 3
+  rate_weeks: 8          # the recent pace's window, as trend_rate()
+  round_gap_days: 90     # a longer break between sessions starts a new round (strength)
+  min_checks: 5
+  coverage_slack: 0.15

@@ -320,8 +320,30 @@ the wrist calibration (`hr_wrist_*`), the variant ratios
 (`strength_variant_ratios`); the switches with no estimate behind them
 (MacroFactor's reset) have a fixed reason there. The build stops when a
 series crosses a switch with no rule, so the list can't go stale. Shown in
-Analytics › Comparability (`app/modules/comparability.R`), with the wrist
-against the strap below it.
+Analytics › Comparability (`app/modules/comparability.R`): a timeline of
+every series' eras coloured by status (`comparability_eras`,
+`R/plot_comparability.R`), the table with the reasons, or the wrist
+against the strap.
+
+**The forecasts' track record** (`R/backtest.R`, tables
+`forecast_backtest`, `forecast_track_record` and
+`forecast_backtest_series`): every build refits the strength forecast and
+the weight forecast from past dates, with only the data up to each, and
+checks them at each horizon against what was measured: the median error,
+the bias, how often the outcome fell inside the band (against its nominal
+share) and the skill against a naive forecast (the last value carried
+forward). Strength covers every lift category with a target, on its main
+lift (the plateau curve with that lift's ceiling, or its parent's scaled
+by the variant ratio), each round of the history fitted from its own start
+(a break of more than `round_gap_days` starts a round); weight is the
+recent pace (`trend_rate()`) in a straight line. Each check carries the
+target, for the figure; a category with no checks says why. A pair that
+doesn't beat the naive forecast, or whose band is far too narrow, is
+marked as failing; the forecast itself is not changed. Settings:
+`backtest` in `config/app.yml`. Shown in Analytics › Track record
+(`app/modules/backtest.R`, figures in `R/plot_backtest.R`): a grid of
+every forecast against every horizon, coloured by skill, or one forecast
+over time at one horizon, with its target.
 
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges

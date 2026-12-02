@@ -6534,7 +6534,7 @@
       "checksum": "2f07421c73abeb96d5a1354c60f91b90"
     },
     "app/app.R": {
-      "checksum": "49862e1f893a7d3594245d1a43dee705"
+      "checksum": "c6a81ddc8632aa52fe9e90950a53ad02"
     },
     "app/db.R": {
       "checksum": "05028eea259e20870df81c740ac2a67d"
@@ -6546,10 +6546,13 @@
       "checksum": "6cc99cfa7e84045ee68689c9bf01f41a"
     },
     "app/freshness.R": {
-      "checksum": "8d665a49fe8823cbc42516d0e34f2406"
+      "checksum": "2685184e11637ab52383b7dcb4913705"
     },
     "app/modules/analytics.R": {
       "checksum": "b02e06fedca7a74571570f9b1968209a"
+    },
+    "app/modules/backtest.R": {
+      "checksum": "d263dc82e5c36f38ad4f05c8a80313f2"
     },
     "app/modules/benchmark.R": {
       "checksum": "34522e147b13ecb56c9172c60ef19466"
@@ -6561,7 +6564,7 @@
       "checksum": "56bad775a93effff8788ec21c624260a"
     },
     "app/modules/comparability.R": {
-      "checksum": "9eedcc013e904e69f10f7f93198ab322"
+      "checksum": "55fec6b3db87e1d61f68bde9f0a9b727"
     },
     "app/modules/engine.R": {
       "checksum": "71e4ea59c924cb76806257654d6dc695"
@@ -6600,16 +6603,16 @@
       "checksum": "0940f9a2467bd0f6123ea1b50894d64e"
     },
     "app/pages.R": {
-      "checksum": "74f569b728fabb9fa5d1130276146c89"
+      "checksum": "75c2d60ce2c06f06e278711077745377"
     },
     "app/read_this.R": {
-      "checksum": "50bf782c2748c7c4d37ccbaeefed9bfa"
+      "checksum": "8bd0c60ec2023e1472d149cd6c8b1015"
     },
     "app/www/oath.css": {
       "checksum": "225d88e4bf6e78c3703ac1f5cc2e8368"
     },
     "demo/demo.db": {
-      "checksum": "6f91ff2aeaf39a5c5151cc737db158eb"
+      "checksum": "f42b610e8eb54cb038fc85ebd2570a2d"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
@@ -6619,6 +6622,9 @@
     },
     "R/assign_bikes.R": {
       "checksum": "d01e4baf1a2254a1aa587dafaa72b8e5"
+    },
+    "R/backtest.R": {
+      "checksum": "331d986e0519f48c5c4a458e35735063"
     },
     "R/bodyweight.R": {
       "checksum": "a4810776d03ba7442e8fef1c2e7ec7ba"
@@ -6636,13 +6642,13 @@
       "checksum": "48ba3b3151dc7d1291eeed4df35959ba"
     },
     "R/comparability.R": {
-      "checksum": "38b95193c4211d79b63ec60091e63370"
+      "checksum": "4f7910d9c0a5e7d009eb119418da54e6"
     },
     "R/consistency.R": {
       "checksum": "4f5289b1d3282ee65980a0eeb57d89b8"
     },
     "R/data_flags.R": {
-      "checksum": "4542f777d795476ebf82f346ee0be8dd"
+      "checksum": "b6bf8c76ed90ab607c24dfc01bbb736f"
     },
     "R/e1rm.R": {
       "checksum": "6496689187f6ad2031c0e01ff349181b"
@@ -6666,10 +6672,10 @@
       "checksum": "1ff4708bc3f1fc1453c3a90aa387fa9a"
     },
     "R/homogenise.R": {
-      "checksum": "8bab86698cb79d6e55ad6e0450157ded"
+      "checksum": "7b9196c864bcdb2817aa41a7ddb626a5"
     },
     "R/lift_ratios.R": {
-      "checksum": "91e166219ab602d4846b9b264198add3"
+      "checksum": "7ba966123fb19daa787834d8813bf043"
     },
     "R/lifting_sets.R": {
       "checksum": "0383b9e160c178857559e5ea2d962a13"
@@ -6688,6 +6694,12 @@
     },
     "R/plot_analytics.R": {
       "checksum": "04559b5aa9057abbbc2888de9ea744da"
+    },
+    "R/plot_backtest.R": {
+      "checksum": "b3715d359e3643eaa9daae8af41b6a25"
+    },
+    "R/plot_comparability.R": {
+      "checksum": "ec70c2a0c5237453530b1f99499ef7ad"
     },
     "R/plot_data_checks.R": {
       "checksum": "f80aa2e52c823507dae7e215b1daed87"
@@ -6756,7 +6768,7 @@
       "checksum": "06402a11294769d08bca8c3aaf4f0371"
     },
     "R/wrist_calibration.R": {
-      "checksum": "2f1e53fd76dbed1ed5a8ced856695af8"
+      "checksum": "057dcdc8acc6632830ee167ff2de289a"
     },
     "renv.lock": {
       "checksum": "5b92e8b1868c7602fae7658c75507994"

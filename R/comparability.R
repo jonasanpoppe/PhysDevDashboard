@@ -1,6 +1,6 @@
 library(dplyr)
 
-# Comparability (milestone 12, D): every series that crosses a device,
+# Comparability (Milestone 12: Cross-device, D): every series that crosses a device,
 # sensor, model or exercise switch, and whether its values on either side
 # can be compared. Shown in Analytics › Comparability; the build stops when a
 # series crosses a switch and no rule here covers it, so the list can't go
@@ -41,9 +41,10 @@ comparability_fixed <- tibble::tribble(
 # A number for the table: three significant digits, no trailing zeros
 comparability_num <- function(v) format(signif(v, 3), trim = TRUE, drop0trailing = TRUE)
 
-# The series that cross a switch: variable, their eras (or sources) in time
-# order with their spans. daily: analytics_daily.
-comparability_crossings <- function(daily) {
+# Each era (or source) of every series that crosses a switch, with its span:
+# variable, what, first, last, in time order. daily: analytics_daily. Also
+# the timeline on Analytics › Comparability (table comparability_eras).
+comparability_spans <- function(daily) {
   if (!"source" %in% names(daily)) daily$source <- NA_character_
   # A series with sources: its sources only (a long break without rides has none)
   m <- daily %>% filter(era != "homogenised") %>%
@@ -54,7 +55,14 @@ comparability_crossings <- function(daily) {
     summarise(.by = c(variable, what), first = min(date), last = max(date)) %>%
     mutate(n = n(), .by = variable) %>%
     filter(n > 1 | variable %in% hom) %>%
-    arrange(variable, first) %>%
+    select(-n) %>%
+    arrange(variable, first)
+}
+
+# The series that cross a switch: variable, their eras (or sources) in time
+# order with their spans. daily: analytics_daily.
+comparability_crossings <- function(daily) {
+  comparability_spans(daily) %>%
     summarise(.by = variable,
               eras = paste(sprintf("%s %s – %s", source_label(what), format(first, "%b %Y"), format(last, "%b %Y")),
                            collapse = "; "),
@@ -173,10 +181,16 @@ build_comparability <- function(daily, variables, steps = NULL, calibration = NU
   out
 }
 
-write_comparability_tables <- function(comparability, db_path = "db/health.db") {
+# spans: comparability_spans() (the timeline), optional
+write_comparability_tables <- function(comparability, spans = NULL, db_path = "db/health.db") {
   con <- DBI::dbConnect(duckdb::duckdb(), db_path)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   DBI::dbWriteTable(con, "comparability", comparability, overwrite = TRUE)
+  if (!is.null(spans)) {
+    DBI::dbWriteTable(con, "comparability_eras",
+                      spans %>% filter(variable %in% comparability$variable) %>% mutate(what = source_label(what)),
+                      overwrite = TRUE)
+  }
   message(sprintf("✓ comparability: %d series across a switch (%s)", nrow(comparability),
                   paste(sprintf("%d %s", as.integer(table(factor(comparability$status, comparability_statuses))),
                                 comparability_statuses), collapse = ", ")))
