@@ -1,6 +1,6 @@
 library(dplyr)
 
-# Data checks against your own history (Milestone 11: Clean inputs): a measured daily
+# Data checks against your own history (Milestone 1.1: Clean inputs): a measured daily
 # value far from the days around it is flagged, with the reason; nothing is
 # dropped or edited. Runs on analytics_daily, which holds every daily
 # variable per device era in one shape (R/analytics.R), so one rule covers
@@ -253,7 +253,7 @@ write_data_flags <- function(flags, scored = NULL, db_path = "db/health.db") {
 }
 
 # The flags a page shows beside its own figure (the "done when" of
-# Milestone 11: Clean inputs, a flagged value says why where it is shown):
+# Milestone 1.1: Clean inputs, a flagged value says why where it is shown):
 # those of `variables` from `from` to `to`, newest first. flags: data_flags (the
 # build's reviews; a review in the app counts on the next build, as on Data
 # checks). Old databases without the table: none.

@@ -1,6 +1,6 @@
 library(dplyr)
 
-# Comparability (Milestone 12: Cross-device, D): every series that crosses a device,
+# Comparability (Milestone 1.2: Cross-device, D): every series that crosses a device,
 # sensor, model or exercise switch, and whether its values on either side
 # can be compared. Shown in Analytics › Comparability; the build stops when a
 # series crosses a switch and no rule here covers it, so the list can't go
