@@ -324,8 +324,9 @@ each other, with device eras kept apart.
 ## v1.1: Lose the noise
 
 v1.0 built every view; v1.1 makes the numbers in them trustworthy and the
-plan's numbers deliberate. In this order; the small items of Milestone 1.4:
-Readability ride along whenever they fit.
+plan's numbers deliberate. In this order (1.5 whenever you audit, 1.8
+alongside 1.6 and 1.7); the small items of Milestone 1.4: Readability ride
+along whenever they fit.
 
 ### Milestone 1.1: Clean inputs · done
 
@@ -368,22 +369,19 @@ reason.
 
 ### Milestone 1.3: Backtest · next
 
-*The plan's numbers: the forecasts' track record first, then the goals review.*
+*The forecasts' track record.*
 
-*Learn: goal setting, forecast validation, sensitivity of projections. PRs:
-#58.*
+*Learn: forecast validation, calibration. PRs: #58, #61.*
 
-- First, the forecasts' track record: the strength and weight forecasts
-  refitted from past dates and checked against what happened (error, how
-  often the outcome fell inside the band, skill against a naive forecast),
-  so the goals review knows which forecasts to trust.
-- A review of the goals, then what depends on them: the Scenarios
-  follow-ups, the Reliquary's defaults checked against the data, the year
-  plan as config (Sunday blocks, monthly km targets).
+- The forecasts' track record: the strength and weight forecasts refitted
+  from past dates and checked against what happened (error, how often the
+  outcome fell inside the band, skill against a naive forecast), so the
+  goals review knows which forecasts to trust.
+- A band that fails its check gets a band calibrated by the backtest
+  beside it, labelled as such, on every page that shows the forecast.
 
-**Done when:** every forecast shows its track record, every number in
-`config/goals.yml` is one you chose on purpose, and the views that judge it
-agree.
+**Done when:** every forecast shows its track record, and one whose band
+fails its check shows the calibrated band beside it.
 
 ### Milestone 1.4: Readability · done
 
@@ -410,6 +408,67 @@ without a wall of text.
 
 **Done when:** every figure has been audited, and the changes the audit
 asks for are in.
+
+### Milestone 1.6: Target odds
+
+*Learn: bias correction, probabilistic targets.*
+
+- The forecast corrected by its typical miss in the backtest, so its
+  middle is an honest 50%.
+- The odds of a number by a date, and the number that is 50% by a date.
+- Progress during a cut compared with outside one, so a stage set during
+  a cut expects what a cut allows.
+
+**Done when:** for any lift or the weight, the app gives the corrected
+forecast and the odds of a number by a date, from the track record.
+
+### Milestone 1.7: Staged quests
+
+*Learn: multi-stage goals, configurable gates.*
+
+- A quest can have several stages, each a number by a date, set in
+  `config/goals.yml` (one source) and each a gate on the Roadmap.
+- The quest card and the Scenarios show the stage you are on and the odds
+  of the next.
+
+**Done when:** a quest with stages shows them on its card, in the
+Scenarios and on the Roadmap, and the build checks they agree.
+
+### Milestone 1.8: Variant sessions
+
+*Learn: pooling related measurements.*
+
+- A variant's sessions, converted by its ratio, count toward its parent
+  lift's forecast fit, labelled, once the ratio is set; the measured
+  sessions stay apart.
+
+**Done when:** a lift trained mostly as a variant has a forecast fit
+from the converted sessions, with its source shown.
+
+### Milestone 1.9: Goals review
+
+*Learn: goal setting, decision records.*
+
+- A list generated from `config/goals.yml` (so nothing is missed): every
+  number, where it came from, and beside it a proposal with its odds by
+  its date (1.6) and stages (1.7). You mark each keep, change or
+  placeholder; the changes are written and logged.
+- Then what depends on them: the Scenarios follow-ups, the Reliquary's
+  defaults checked against the data, the year plan as config.
+
+**Done when:** every number in `config/goals.yml` is one you chose on
+purpose, with its odds beside it, and the views that judge it agree.
+
+### Milestone 1.10: Target check
+
+*Learn: calibrating goals.*
+
+- Over the year, how many of the targets set at 50% were hit by their
+  date: about half means they were set well; nearly all, too easy; almost
+  none, too hard. Shown beside the forecasts' track record.
+
+**Done when:** the targets' own hit rate is shown and updates with every
+build.
 
 ## Checklist for every PR
 
