@@ -226,6 +226,10 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   read a global one (`tests/testthat/test-plot-looks.R` checks). Tab and
   pill names exist in both looks (`look_label()`); the corporate switch
   sets `body.pdd-corporate` in the browser to show the plain ones.
+- A figure's footer is one sentence, what the figure shows, with the rest
+  folded under "How to read this", closed by default: `read_footer()`, or
+  `read_footer_output()` with `renderUI(read_this(...))` for one built in
+  the server (`app/read_this.R`). The same on every page.
 - Shared helpers (formatters, the session count) are in `R/common.R`; the
   colours in `R/theme_physdev.R`, which also writes the CSS colour tokens
   that `app/www/oath.css` uses.

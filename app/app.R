@@ -51,6 +51,7 @@ source(file.path(project_root, "R", "scenarios.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_scenarios.R"), local = TRUE)
 source("db.R", local = TRUE)
 source("fill_plot.R", local = TRUE)
+source("read_this.R", local = TRUE)    # every figure's footer: a sentence, the rest folded
 source("flag_notes.R", local = TRUE)   # flags explained under a figure (Vitals, Weight)
 source("pages.R", local = TRUE)    # app_pages: every page and its navbar tab
 source("freshness.R", local = TRUE)   # each page's stamp: how current its data is
@@ -103,6 +104,9 @@ app_rules <- function(mode) {
      /* A page under the pills looks as it did as a tab of its own: no frame */
      #oath_page + .tab-content .bslib-sidebar-layout, #body_page + .tab-content .bslib-sidebar-layout {
        border: none; border-radius: 0; }
+     /* A figure's footer (app/read_this.R): one sentence, the rest folded */
+     .read-this > summary { cursor: pointer; margin-top: 0.15rem; }
+     .read-this[open] > summary { margin-bottom: 0.25rem; }
      /* Phones: smaller type, and wide tables scroll inside their card
         instead of pushing the page past its margins */
      @media (max-width: 576px) {

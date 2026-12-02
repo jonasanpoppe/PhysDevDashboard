@@ -27,16 +27,12 @@ vitals_ui <- function(id) {
       # Its minimum height follows the number of panel rows (set below)
       uiOutput(ns("plot_min_height"), fill = FALSE),
       uiOutput(ns("flags"), fill = FALSE),
-      card_footer(
-        class = "small text-muted",
+      read_footer(
         "Points are nightly values; lines are 7-day means within one device.",
-        "HRV band: Garmin's own baseline in the Garmin era; in the Fitbit era a",
-        "derived band (mean ± 1 SD of ln RMSSD over the previous 60 nights).",
-        "Fitbit skin temperature is a deviation from Fitbit's 30-day baseline",
-        "(derived). Devices are never spliced: the dashed line marks the switch.",
+        "HRV band: Garmin's own baseline in the Garmin era; in the Fitbit era a derived band (mean ± 1 SD of ln RMSSD over the previous 60 nights).",
+        "Fitbit skin temperature is a deviation from Fitbit's 30-day baseline (derived). Devices are never spliced: the dashed line marks the switch.",
         "Ringed: a value the data checks flagged (filled while new, hollow once accepted as real).",
-        "Homogenised: the Fitbit era moved by the step estimated at the switch (resting HR, HRV, breathing rate;",
-        "Analytics notes each step and its interval), still coloured by device. A model output, not a measurement."
+        "Homogenised: the Fitbit era moved by the step estimated at the switch (resting HR, HRV, breathing rate; Analytics notes each step and its interval), still coloured by device. A model output, not a measurement."
       )
     )
   )

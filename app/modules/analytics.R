@@ -54,7 +54,7 @@ analytics_ui <- function(id) {
                          plotOutput(ns("matrix"), height = "900px"),
                          uiOutput(ns("top")))
       ),
-      card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
+      read_footer_output(ns("footer"))
     )
   )
 }
@@ -246,19 +246,19 @@ analytics_server <- function(id) {
                 tags$tbody(rows))))
     })
 
-    output$footer <- renderText({
-      base <- paste(
-        "Associations, not causes: a third thing (season, a training block) often drives both.",
+    output$footer <- renderUI({
+      base <- list(
         "Rho measures any steady rise or fall, whatever the fit. Straight line: Y's change per unit of X; log of X: per doubling of X (diminishing returns); quadratic: a curve that can turn; R\u00B2: how much of Y the fit explains. LOESS follows the points and is for the eye only.",
         "Neighbouring days are alike, so the intervals come from a block bootstrap and are wider than naive ones.",
         "Smoothing: levels take a 7-day mean, hours and sessions a 7-day total, e1RM and W/kg the mean of what falls in the window.",
         "Detrending (all views) removes each series' slow course and keeps its departures from it: a centred rolling mean, a LOESS curve, or the change from the step before. Steps and riding lose their weekday rhythm first (daily values only); e1RM and W/kg are never detrended. Near the ends the window is cut short, drawn lighter. The removed trend is a model, not a measurement. In the scatter and overview, detrending keeps shared seasons and blocks from making two series look related.",
         "A variable is one series, coloured by what recorded each value (device, heart-rate sensor or model run); smoothing and detrending stay within each, and different colours aren't on one scale. Model outputs are marked (model).",
         "A homogenised series is derived: the Fitbit era moved onto Garmin's scale by the step at the switch, then Garmin as measured, coloured by device. Presets use it where it exists. The intervals above do not include the uncertainty of that step.")
+      shown <- "Associations, not causes: a third thing (season, a training block) often drives both."
       if (identical(input$view, "matrix"))
-        paste("With this many pairs some look strong by chance: use the overview to find candidates, the scatter to check them.",
-              "Blank: fewer than 30 days (10 weeks) in common, or the same quantity (scale and trend weight; sleep and its stages; hours and the loads built from them).", base)
-      else base
+        do.call(read_this, c(list(shown, "With this many pairs some look strong by chance: use the overview to find candidates, the scatter to check them.",
+                                  "Blank: fewer than 30 days (10 weeks) in common, or the same quantity (scale and trend weight; sleep and its stages; hours and the loads built from them)."), base))
+      else do.call(read_this, c(list(shown), base))
     })
   })
 }

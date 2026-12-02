@@ -45,7 +45,7 @@ scenarios_ui <- function(id) {
     card(
       full_screen = TRUE,
       fill_plot(ns("plot"), min_height = 300),
-      card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
+      read_footer_output(ns("footer"))
     )
   )
 }
@@ -124,19 +124,26 @@ scenarios_server <- function(id) {
     }) %>%
       bindCache(plot_key(input, "plot"))
 
-    output$footer <- renderText({
+    output$footer <- renderUI({
       q <- quest()
       switch(q$metric,
         weight_trend_kg = {
           sw <- scenario_weight(q, data, as_of, a())
-          sprintf("Ink: MacroFactor's trend weight (a model output). Lines: the projection from today, %s; bands: p10 to p90 from the SD of weekly change over %d weeks (%s). The pause at %s kg is included. Shaded: the window.",
-                  "on the plan (planned loss × adherence) and at the recent pace (the trend's slope)",
-                  sw$sd$weeks, sw$sd$basis, sw$goal$pause_at_kg %||% "–")
+          read_this("Where the trend weight goes from today, on the plan and at the recent pace, against the window.",
+                    sprintf("Ink: MacroFactor's trend weight (a model output). Lines: the projection from today, %s; bands: p10 to p90 from the SD of weekly change over %d weeks (%s).",
+                            "on the plan (planned loss × adherence) and at the recent pace (the trend's slope)",
+                            sw$sd$weeks, sw$sd$basis),
+                    sprintf("The pause at %s kg is included. Shaded: the window.", sw$goal$pause_at_kg %||% "–"))
         },
-        e1rm_bar_kg = sprintf("Dots: session e1RM × %s (the heavy single on the bar, an estimate). Line and band: the strength forecast's plateau curve at aptitude p50, band p10 to p90%s.",
-                              formatC(as.numeric(q$single_ratio %||% 1), format = "f", digits = 3),
-                              if (!is.null(q$forecast$variant_ratio)) sprintf("; no forecast of its own: the %s curve's ceiling × %s, from this lift's e1RM now", q$forecast$lift, q$forecast$variant_ratio) else ""),
-        ride_km_ytd = "Step: km ridden this year (all ride types). Lines: the km a week set in the sidebar and the recent pace (last 8 weeks); bands: p10 to p90 from the SD of weekly km over the last year. The chip on Home follows the recent pace.")
+        e1rm_bar_kg = read_this(
+          "The heavy single on the bar so far, and where the strength forecast takes it.",
+          sprintf("Dots: session e1RM × %s (the heavy single on the bar, an estimate). Line and band: the strength forecast's plateau curve at aptitude p50, band p10 to p90%s.",
+                  formatC(as.numeric(q$single_ratio %||% 1), format = "f", digits = 3),
+                  if (!is.null(q$forecast$variant_ratio)) sprintf("; no forecast of its own: the %s curve's ceiling × %s, from this lift's e1RM now", q$forecast$lift, q$forecast$variant_ratio) else "")),
+        ride_km_ytd = read_this(
+          "Km ridden this year, and where it ends at the km a week set and at the recent pace.",
+          "Step: km ridden this year (all ride types). Lines: the km a week set in the sidebar and the recent pace (last 8 weeks); bands: p10 to p90 from the SD of weekly km over the last year.",
+          "The chip on Home follows the recent pace."))
     })
   })
 }

@@ -18,7 +18,7 @@ rides_ui <- function(id) {
     full_screen = TRUE,
     conditionalPanel("input.view != 'best'", ns = ns, plotOutput(ns("plot"), height = "380px")),
     conditionalPanel("input.view == 'best'", ns = ns, div(class = "table-responsive", uiOutput(ns("best")))),
-    card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
+    read_footer_output(ns("footer"))
   )
 }
 
@@ -59,11 +59,12 @@ rides_server <- function(id) {
               table_of("Most climbing", r %>% slice_max(elev_m, n = 5)))
     })
 
-    output$footer <- renderText({
+    output$footer <- renderUI({
       switch(input$view %||% "cumulative",
-        cumulative = "Strava rides (all ride types), moving distance. Dashed: an even pace to the year's target from config/goals.yml.",
-        monthly = "Km per calendar month, years side by side.",
-        best = "The longest rides and the rides with the most climbing in the years picked.")
+        cumulative = read_this("Km ridden through each year, moving distance of every Strava ride (all ride types).",
+                               "Dashed: an even pace to the year's target from config/goals.yml."),
+        monthly = read_this("Km per calendar month, years side by side."),
+        best = read_this("The longest rides and the rides with the most climbing in the years picked."))
     })
   })
 }

@@ -13,13 +13,11 @@ comparability_ui <- function(id) {
       uiOutput(ns("table")),
       uiOutput(ns("wrist"))
     ),
-    card_footer(
-      class = "small text-muted",
-      "A series crosses a switch when its values come from more than one device, heart-rate sensor, run of a model or",
-      "exercise. Homogenised: a step (or ratio) estimated at the switch puts both sides on one scale, as a derived",
-      "series beside the measured one, a model output with its interval. Comparable as measured: checked, and the",
-      "step's interval spans zero. Not comparable: shown as measured, coloured by era, with the reason. The build stops",
-      "when a series crosses a switch without a status here."
+    read_footer(
+      "Every series whose values come from more than one device, heart-rate sensor, run of a model or exercise, and whether its sides compare.",
+      "Homogenised: a step (or ratio) estimated at the switch puts both sides on one scale, as a derived series beside the measured one, a model output with its interval.",
+      "Comparable as measured: checked, and the step's interval spans zero. Not comparable: shown as measured, coloured by era, with the reason.",
+      "The build stops when a series crosses a switch without a status here."
     )
   )
 }
