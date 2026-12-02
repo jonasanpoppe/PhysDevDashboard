@@ -50,6 +50,7 @@ source(file.path(project_root, "R", "scenarios.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_scenarios.R"), local = TRUE)
 source("db.R", local = TRUE)
 source("fill_plot.R", local = TRUE)
+source("read_this.R", local = TRUE)    # every figure's footer: a sentence, the rest folded
 source("flag_notes.R", local = TRUE)   # flags explained under a figure (Vitals, Weight)
 source("pages.R", local = TRUE)    # app_pages: every page and its navbar tab
 physdev_font()   # register the web font once at start-up, not on the first figure
@@ -88,6 +89,9 @@ app_rules <- function(mode) {
      .tiles-compact .bslib-value-box .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
      .tiles-compact p { font-size: 0.7rem; line-height: 1.25; }
      .navbar .form-switch { margin: 0 0.5rem; }
+     /* A figure's footer (app/read_this.R): one sentence, the rest folded */
+     .read-this > summary { cursor: pointer; margin-top: 0.15rem; }
+     .read-this[open] > summary { margin-bottom: 0.25rem; }
      /* Tab and pill names in both looks (look_label) */
      body.pdd-corporate .look-oath, body:not(.pdd-corporate) .look-plain { display: none; }
      /* The pills of a tab with several pages, above the page */

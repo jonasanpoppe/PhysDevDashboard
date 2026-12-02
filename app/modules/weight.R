@@ -6,10 +6,18 @@ weight_figures <- c("Trend weight and goal pace" = "trend",
                     "Week by week against the plan" = "weeks",
                     "Intake and steps" = "intake")
 
+# Each figure's footer: the sentence shown, then the paragraphs folded
+# under "How to read this" (read_this(), app/read_this.R)
 weight_footers <- list(
-  trend = "Dots are weigh-ins (measurements); the line is MacroFactor's trend weight, a model output that MacroFactor recalculates; dashed is the goal pace, with its pause. Ringed: a weigh-in the data checks flagged (filled while new, hollow once accepted as real).",
-  weeks = "Each bar is the change in trend weight over a Monday-to-Sunday week; the black tick is the planned change for that week. Grey: before the plan. Pale: the week isn't over.",
-  intake = "Weekly averages over logged days. The day of the export is left out: it wasn't finished. Underreported days (logged at under half the typical intake of the days around them, or nothing logged; Analytics > Data checks) are left out too, unless accepted there as real: a hollow point marks a week's average with them. Steps are the wrist device's count (Fitbit, then Garmin), not MacroFactor's; a week spanning the switch has none; days the device wasn't worn (Data checks) are left out, a hollow point marks the average with them."
+  trend = list("Dots are weigh-ins (measurements); the line is MacroFactor's trend weight; dashed is the goal pace.",
+               "The trend is a model output that MacroFactor recalculates. The goal pace includes its pause.",
+               "Ringed: a weigh-in the data checks flagged (filled while new, hollow once accepted as real)."),
+  weeks = list("Each bar is the change in trend weight over a Monday-to-Sunday week; the black tick is the planned change for that week.",
+               "Grey: before the plan. Pale: the week isn't over."),
+  intake = list("Weekly averages over logged days.",
+                "The day of the export is left out: it wasn't finished.",
+                "Underreported days (logged at under half the typical intake of the days around them, or nothing logged; Analytics > Data checks) are left out too, unless accepted there as real: a hollow point marks a week's average with them.",
+                "Steps are the wrist device's count (Fitbit, then Garmin), not MacroFactor's; a week spanning the switch has none; days the device wasn't worn (Data checks) are left out, a hollow point marks the average with them.")
 )
 
 weight_ui <- function(id) {
@@ -35,7 +43,7 @@ weight_ui <- function(id) {
       full_screen = TRUE,
       fill_plot(ns("plot"), min_height = 280),
       uiOutput(ns("flags"), fill = FALSE),
-      card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
+      read_footer_output(ns("footer"))
     )
   )
 }
@@ -117,6 +125,6 @@ weight_server <- function(id) {
 
     output$flags <- renderUI(flag_notes(in_view(), labels))
 
-    output$footer <- renderText(weight_footers[[input$figure %||% "trend"]])
+    output$footer <- renderUI(do.call(read_this, weight_footers[[input$figure %||% "trend"]]))
   })
 }

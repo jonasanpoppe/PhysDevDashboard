@@ -40,7 +40,7 @@ test_that("the app starts and renders the Vitals plot", {
     for (q in c("bodyweight", "bench", "riding")) {
       session$setInputs(`scenarios-quest` = q)
       expect_gt(nchar(output$`scenarios-plot`$src), 1000)
-      expect_gt(nchar(output$`scenarios-footer`), 50)
+      expect_gt(nchar(as.character(output$`scenarios-footer`$html)), 50)
     }
     session$setInputs(`scenarios-quest` = "squat")             # no forecast for this lift in the fixture
     expect_error(output$`scenarios-plot`, "No strength forecast")
@@ -168,7 +168,7 @@ test_that("the app starts and renders the Vitals plot", {
     # Plan: weekly hours in the bands, the band limits in the footer
     session$setInputs(`engine-plan-period` = "all")
     expect_gt(nchar(output$`engine-plan-plot`$src), 1000)
-    expect_match(output$`engine-plan-footer`, "125\u2013135 bpm")
+    expect_match(as.character(output$`engine-plan-footer`$html), "125\u2013135 bpm")
 
     # Weight tab: tiles judged against the goals, then each figure in turn
     session$setInputs(`weight-figure` = "trend", `weight-period` = "plan", `weight-metric` = "protein_g")
@@ -178,7 +178,7 @@ test_that("the app starts and renders the Vitals plot", {
     for (f in c("trend", "weeks", "intake")) {
       session$setInputs(`weight-figure` = f)
       expect_gt(nchar(output$`weight-plot`$src), 1000)
-      expect_match(output$`weight-footer`, ".")
+      expect_match(as.character(output$`weight-footer`$html), ".")
     }
 
     # Strength tab: each figure, summary with the formula
@@ -226,7 +226,7 @@ test_that("the app starts and renders the Vitals plot", {
     session$setInputs(`analytics-view` = "matrix", `analytics-lag` = 3)
     expect_gt(nchar(output$`analytics-plot`$src), 1000)
     expect_match(as.character(output$`analytics-top`$html), "Strongest pairs")
-    expect_match(output$`analytics-footer`, "by chance")
+    expect_match(as.character(output$`analytics-footer`$html), "by chance")
     # Data checks, their own page: the series with the flag first, drawn in
     # context; a flag picked zooms in; how to accept one
     expect_match(as.character(output$`checks-summary`$html), "1 new, 0 reviewed")
@@ -238,7 +238,7 @@ test_that("the app starts and renders the Vitals plot", {
     expect_length(day, 1)
     session$setInputs(`checks-flag` = sub(".*(&#39;|')", "", day))
     expect_gt(nchar(output$`checks-plot`$src), 1000)
-    expect_match(output$`checks-footer`, "data_flags_reviewed.csv")
+    expect_match(as.character(output$`checks-footer`$html), "data_flags_reviewed.csv")
     # Another series below on the same dates: a checked one (its band and
     # flags) or any daily series
     for (o in c("hrv@garmin", "steps@all")) {
@@ -286,7 +286,7 @@ test_that("PDD_REVIEWS=session (the demo): a visit reviews in its own copy, the 
   withr::local_envvar(PDD_DB = fake$db, PDD_RELIC_ART = file.path(dir, "relics"), PDD_REVIEWS = "session")
   app <- shiny::shinyAppDir(testthat::test_path("..", "..", "app"))
   shiny::testServer(app, {
-    expect_match(output$`checks-footer`, "this visit only")
+    expect_match(as.character(output$`checks-footer`$html), "this visit only")
     session$setInputs(`checks-series` = "rhr@fitbit", `checks-flag` = "", `checks-show_reviewed` = FALSE)
     day <- regmatches(output$`checks-table`$html, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2}\\|rhr\\|fitbit",
                                                           output$`checks-table`$html))

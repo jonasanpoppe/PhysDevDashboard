@@ -38,7 +38,7 @@ strength_ui <- function(id) {
       card_header(textOutput(ns("summary"), inline = TRUE) %>% tagAppendAttributes(class = "small text-muted")),
       fill_plot(ns("plot"), min_height = 320),
       uiOutput(ns("below"), fill = FALSE),
-      card_footer(class = "small text-muted", uiOutput(ns("footer")))
+      read_footer_output(ns("footer"))
     )
   )
 }
@@ -170,8 +170,9 @@ strength_server <- function(id) {
       switch(figure(),
         forecast = {
           st <- fc_st()
-          tagList(
-            "A model, not a measurement. Curve: e1RM = c − (c − y0)·exp(−t/τ), with the ceiling c = aptitude × the elite line (fat-free mass per cm, Nuckols) and t the months spent training this exact lift (gaps capped by the gap rule).",
+          read_this(
+            "Where this lift's e1RM is heading: a model, not a measurement, with its band.",
+            "Curve: e1RM = c − (c − y0)·exp(−t/τ), with the ceiling c = aptitude × the elite line (fat-free mass per cm, Nuckols) and t the months spent training this exact lift (gaps capped by the gap rule).",
             if (isTRUE(fc()$fitted)) sprintf("Fitted to %d sessions since %s.", nrow(fc()$round), format(st$round_start, "%d %b %Y"))
             else sprintf("Too few sessions to fit: starts at %g kg on %s (%s) with τ = %.1f months from the first round.",
                          st$start_e1rm_kg, format(st$start_date, "%d %b %Y"), st$start_note, st$tau_start),
@@ -179,14 +180,19 @@ strength_server <- function(id) {
             "On the bar counts loads actually lifted; the attempt level is the e1RM at which a single at the threshold is likely."
           )
         },
-        lifts = tagList(common, "The thick line is the group's main lift; the dashed line its target. Lines break where sessions are more than 6 weeks apart."),
-        targets = tagList(common, sprintf("Dot: the main lift's best of the last 12 weeks (or its last session, dated). Red tick: the target for %s. Band: the ceiling at aptitude p10–p90 (see the forecast).",
-                                          format(as.Date(targets$target_date[1]), "%Y"))),
-        ratios = tagList(
+        lifts = read_this("Each lift's estimated one-rep max over time; the thick line is the group's main lift, the dashed line its target.",
+                          common, "Lines break where sessions are more than 6 weeks apart."),
+        targets = read_this(sprintf("Each main lift now against its target for %s.", format(as.Date(targets$target_date[1]), "%Y")),
+                            common,
+                            sprintf("Dot: the main lift's best of the last 12 weeks (or its last session, dated). Red tick: the target for %s. Band: the ceiling at aptitude p10–p90 (see the forecast).",
+                                    format(as.Date(targets$target_date[1]), "%Y"))),
+        ratios = read_this(
+          "Each variant against its parent lift, measured from your sessions, beside the ratio set in goals.yml.",
           sprintf("Each variant's session best against its parent lift's session nearest in time, at most %d days apart (a pair); the dot is the median of the pairs, the line its 95%% interval (bootstrap), hollow while there are fewer than %d pairs. The tick is the ratio set in goals.yml (dashed: a placeholder, not used yet); it is the one the forecast, Scenarios and Analytics use.",
                   ratios$window_days[1] %||% 14L, ratios$min_pairs[1] %||% 8L),
           "A ratio also reflects which lift was the priority then, and the rep range (variants at higher reps read a few percent low). The build never changes goals.yml: to set a ratio, run the command in the table (it logs the change with your reason), then just build."),
-        standards = tagList(common, "Divided by the MacroFactor trend weight on the day. The standards are for the back squat, bench press and deadlift: a front squat reads lower than a back squat.",
+        standards = read_this("Each lift's e1RM per kg of body weight against strength standards.",
+                            common, "Divided by the MacroFactor trend weight on the day. The standards are for the back squat, bench press and deadlift: a front squat reads lower than a back squat.",
                             "Sources: Barbell Medicine strength standards; Stronger by Science, “What is strong?”; normative powerlifting data (PubMed 39060209)."))
     })
   })
