@@ -29,7 +29,7 @@ monthly_bests <- function(sessions) {
 # first: strength_forecast_first_round rows for the lift (or NULL).
 plot_lift_forecast <- function(sessions, fl, first = NULL, target_kg = NA, threshold_kg = NA,
                                attempt_kg = NA, from = NULL, monthly = TRUE, target_label = NULL,
-                               pal = physdev) {
+                               calibrated = NULL, pal = physdev) {
   col <- forecast_colours(pal = pal)
   ex <- fl$params$exercise[1]
   round_start <- min(fl$round$date, fl$from)
@@ -56,6 +56,12 @@ plot_lift_forecast <- function(sessions, fl, first = NULL, target_kg = NA, thres
   p <- p +
     geom_ribbon(data = band, aes(date, ymin = p10, ymax = p90), fill = col$forecast, alpha = 0.2) +
     geom_line(data = mid, aes(date, e1rm), colour = col$forecast, linewidth = 1) +
+    # The band calibrated by the backtest (calibrated_curve(), R/backtest.R):
+    # where the lift will likely be, beside the aptitude band (where it
+    # could top out)
+    (if (!is.null(calibrated) && nrow(calibrated)) list(
+      geom_line(data = calibrated, aes(date, low), colour = col$forecast, linewidth = 0.6, linetype = "22"),
+      geom_line(data = calibrated, aes(date, high), colour = col$forecast, linewidth = 0.6, linetype = "22"))) +
     geom_point(data = filter(hist, date >= from), aes(date, e1rm, shape = target_rpe), colour = col$history,
                fill = pal$bg, size = if (monthly) 1.8 else 1.3) +
     geom_point(data = fl$round, aes(date, e1rm), colour = col$round, shape = 15, size = 2.2) +

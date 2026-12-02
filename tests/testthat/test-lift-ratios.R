@@ -81,3 +81,30 @@ test_that("the updater sets a ratio in goals.yml, keeps the rest as written, and
   expect_identical(readLines(goals), after)
   expect_equal(nrow(read.csv(log)), 2)
 })
+
+test_that("the updater moves a lift's checkpoint to another lift, its value unchanged, and logs it", {
+  testthat::skip_if(Sys.which("uv") == "", "no uv")
+  root <- normalizePath(testthat::test_path("..", ".."))
+  dir <- withr::local_tempdir()
+  goals <- file.path(dir, "goals.yml"); log <- file.path(dir, "goal_log.csv")
+  file.copy(file.path(root, "config", "goals.example.yml"), goals)
+  before <- readLines(goals)
+  run <- function(...) suppressWarnings(system2("uv", c("run", "--quiet", "--project", shQuote(root),
+                                                        shQuote(file.path(root, "python", "goals_update.py")),
+                                                        "--goals", shQuote(goals), "--log", shQuote(log), ...),
+                                                stdout = TRUE, stderr = TRUE))
+  run("lift", "checkpoints_kg", shQuote("Barbell Back Squat"), shQuote("Front Squat"), "--reason", shQuote("the quest moved"))
+  after <- readLines(goals)
+  changed <- which(before != after)
+  expect_length(changed, 1)
+  expect_match(after[changed], '"Front Squat": \\{date: 2030-06-30, value: 125\\}')
+  l <- read.csv(log)
+  expect_equal(l$goal, "strength.checkpoints_kg")
+  expect_equal(c(l$old, l$new), c("Barbell Back Squat", "Front Squat"))
+  # Refused: a lift not there, a lift already there, another mapping; nothing written
+  expect_equal(attr(run("lift", "checkpoints_kg", shQuote("Nope"), "X", "--reason", "x"), "status"), 1L)
+  expect_equal(attr(run("lift", "checkpoints_kg", shQuote("Front Squat"), shQuote("Front Squat"), "--reason", "x"), "status"), 1L)
+  expect_equal(attr(run("lift", "targets_kg", "Squat", "X", "--reason", "x"), "status"), 2L)
+  expect_identical(readLines(goals), after)
+  expect_equal(nrow(read.csv(log)), 1)
+})
