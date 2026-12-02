@@ -28,6 +28,8 @@ physdev <- list(
   purple      = "#4B2A6B",
   bronze      = "#7A4A22",
   gold        = "#9A7020",
+  # Stale data: a source not refreshed in time (Home's Sources, page stamps)
+  stale       = "#7A5A10",
 
   # Text on the purple panels (main quest, level path, navbar)
   on_purple        = "#F4EBD6",

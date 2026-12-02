@@ -189,8 +189,8 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   is the hub: a Today strip (level, the roadmap's current phase and next
   gate), a This week strip (`home_week`, `R/home_week.R`: the week's change
   in trend weight against its plan, the same bar as on Weight; sessions and
-  km so far against the week's goals), the quest cards and the relic shelf,
-  each linking to its full page.
+  km so far against the week's goals), the quest cards, the relic shelf,
+  each linking to its full page, and a Sources strip (below).
   A card shows its number over time against the target (`quest_history`:
   `quest_now()` week by week, so the chart ends on the card's number;
   inline SVG from `R/plot_quests.R`), or one pip per stage; its notes fold
@@ -204,11 +204,21 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   before `progress_start`, then Met or Missed once a numeric quest's
   deadline has passed (its value that day against the target), and
   Awaiting data while nothing is logged;
-  a card whose source (MacroFactor export, Strava fetch, dated by the newest
-  raw file: `landing_refreshed()`) is older than `stale_after_days` (7) on
-  the day it is viewed reads Provisional (`quest_stale()`).
+  a card whose source is stale reads Provisional (freshness, below).
   A link names a page (`link: {tab}` in `config/oath.yml`); `oath_follow()`
   opens its tab and pill through `app_pages`.
+- **Freshness** (`R/freshness.R`, `app/freshness.R`): the build writes
+  `data_freshness`, per source (MacroFactor, the lifting log, Garmin,
+  Strava) its last refresh (from the newest raw file's name) and its newest
+  day with data. `source_freshness()` judges it on the day a page is
+  viewed: stale once the refresh is older than the source's
+  `freshness: stale_after_days` (`config/app.yml`). Judged on the refresh,
+  not the last day, since a week without a ride is not stale data. One
+  function for every place that says so: Home's Sources strip, the stamp
+  above each page for the sources it reads (`page_sources`,
+  `app/pages.R`; a warning when one is stale) and a card's Provisional
+  tag. `R/consistency.R` checks the cards and the strip read the same
+  refresh.
 - Two looks, oath and corporate, per browser session: the server keeps
   each session's look in `session$userData` (`ui_mode()`), so a phone and a
   laptop open at once each keep theirs. Plot functions take the palette as

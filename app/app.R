@@ -42,6 +42,7 @@ source(file.path(project_root, "R", "data_flags.R"), local = TRUE)        # the 
 source(file.path(project_root, "R", "plot_data_checks.R"), local = TRUE)
 source(file.path(project_root, "R", "homogenise.R"), local = TRUE)
 source(file.path(project_root, "R", "wrist_calibration.R"), local = TRUE)   # the sensor note (Analytics)
+source(file.path(project_root, "R", "freshness.R"), local = TRUE)    # how current each source is
 source(file.path(project_root, "R", "quests.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_quests.R"), local = TRUE)
 source(file.path(project_root, "R", "relics.R"), local = TRUE)
@@ -52,6 +53,7 @@ source("db.R", local = TRUE)
 source("fill_plot.R", local = TRUE)
 source("flag_notes.R", local = TRUE)   # flags explained under a figure (Vitals, Weight)
 source("pages.R", local = TRUE)    # app_pages: every page and its navbar tab
+source("freshness.R", local = TRUE)   # each page's stamp: how current its data is
 physdev_font()   # register the web font once at start-up, not on the first figure
 for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) source(f, local = TRUE)
 
@@ -88,6 +90,12 @@ app_rules <- function(mode) {
      .tiles-compact .bslib-value-box .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
      .tiles-compact p { font-size: 0.7rem; line-height: 1.25; }
      .navbar .form-switch { margin: 0 0.5rem; }
+     /* How current a page's data is (app/freshness.R): a quiet line above
+        the page, its source marked when stale */
+     .page-stamp { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.25rem;
+                   padding: 0.25rem 1rem 0; font-size: 0.8rem; opacity: 0.75; }
+     .page-stamp-stale { opacity: 1; }
+     .freshness-stale { font-weight: 600; }
      /* Tab and pill names in both looks (look_label) */
      body.pdd-corporate .look-oath, body:not(.pdd-corporate) .look-plain { display: none; }
      /* The pills of a tab with several pages, above the page */
@@ -113,7 +121,8 @@ app_rules <- function(mode) {
      .navbar .nav-link { font-size: 1.5rem; }" else "
      .navbar .navbar-brand { font-size: 1.25rem; }
      .navbar .nav-link { font-size: 1.1rem; }"
-  paste(shared, look, sprintf(".card { border-color: %s; }", physdev_palettes[[mode]]$fg_subtle))
+  paste(shared, look, sprintf(".card { border-color: %s; } .freshness-stale { color: %s; }",
+                              physdev_palettes[[mode]]$fg_subtle, physdev_palettes[[mode]]$stale))
 }
 
 app_theme <- function(mode) {
@@ -198,21 +207,21 @@ ui <- page_navbar(
       nav_panel(look_label("🏺", "Reliquary", "Milestones"), value = "reliquary", reliquary_ui("reliquary")),
       nav_panel(look_label("🗺️", "Roadmap", "Timeline"), value = "roadmap", roadmap_ui("roadmap")),
       # Am I on track, under adjustable assumptions
-      nav_panel(look_label("🧭", "Scenarios"), value = "scenarios", scenarios_ui("scenarios")))),
+      nav_panel(look_label("🧭", "Scenarios"), value = "scenarios", page_stamp_ui("scenarios"), scenarios_ui("scenarios")))),
   # The body: the measurements per domain
   nav_panel(look_label("💪", "Body", "Health"), value = "body",
     navset_pill(id = "body_page",
-      nav_panel(look_label("⚖️", "Weight"), value = "weight", weight_ui("weight")),
-      nav_panel(look_label("🏋️", "Strength"), value = "strength", strength_ui("strength")),
-      nav_panel(look_label("❤️", "Vitals"), value = "vitals", vitals_ui("vitals")))),
+      nav_panel(look_label("⚖️", "Weight"), value = "weight", page_stamp_ui("weight"), weight_ui("weight")),
+      nav_panel(look_label("🏋️", "Strength"), value = "strength", page_stamp_ui("strength"), strength_ui("strength")),
+      nav_panel(look_label("❤️", "Vitals"), value = "vitals", page_stamp_ui("vitals"), vitals_ui("vitals")))),
   # Engine: everything on the bike (climbs, fitness, riding), its own selector
-  nav_panel(look_label("🚴", "Engine"), value = "engine", engine_ui("engine")),
+  nav_panel(look_label("🚴", "Engine"), value = "engine", page_stamp_ui("engine"), engine_ui("engine")),
   # Analytics: any two variables side by side; the data checks, each flag in
   # its series; which series cross a switch and whether they compare
   nav_panel(look_label("🔍", "Analytics"), value = "analytics",
     navset_pill(id = "analytics_page",
-      nav_panel(look_label("📈", "Compare"), value = "analytics", analytics_ui("analytics")),
-      nav_panel(look_label("⚠️", "Data checks"), value = "checks", checks_ui("checks")),
+      nav_panel(look_label("📈", "Compare"), value = "analytics", page_stamp_ui("analytics"), analytics_ui("analytics")),
+      nav_panel(look_label("⚠️", "Data checks"), value = "checks", page_stamp_ui("checks"), checks_ui("checks")),
       nav_panel(look_label("⇄", "Comparability"), value = "comparability", comparability_ui("comparability")))),
   nav_spacer(),
   # Hidden, not removed, when the look is locked: the input still switches the theme
@@ -259,6 +268,8 @@ server <- function(input, output, session) {
   analytics_server("analytics")
   checks_server("checks")
   comparability_server("comparability")
+  # How current each page's data is (app/freshness.R)
+  for (page in names(page_sources)) page_stamp_server(page, output)
 }
 
 shinyApp(ui, server)

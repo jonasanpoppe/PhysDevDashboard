@@ -129,6 +129,15 @@ check_views <- function(con) {
            if (length(set) && any(abs(set - used) < 1e-9)) used else set[1])
     }
   }
+  # Freshness (R/freshness.R): a card's Provisional tag and Home's Sources
+  # strip (and the page stamps) judge the same refresh of the same source
+  if (has("data_freshness") && "data_source" %in% names(qb)) {
+    fr <- get("SELECT source, refreshed_on FROM data_freshness")
+    for (i in which(!is.na(qb$data_source))) {
+      same(sprintf("%s: last refresh of %s", qb$id[i], qb$data_source[i]), "Home card", qb$refreshed_on[i],
+           "Sources (Home, page stamps)", fr$refreshed_on[fr$source == qb$data_source[i]])
+    }
+  }
   for (t in c("quest_scenarios", "relic_status", "roadmap_phases", "home_week")) {
     if (has(t)) same("as of", "Home", qb$as_of, t, get(sprintf("SELECT max(as_of) AS d FROM %s", t))$d)
   }

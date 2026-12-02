@@ -35,3 +35,15 @@ data_checks:
   not_worn:
     steps: 1000
     sleep_h: 2
+
+# Freshness (R/freshness.R): a source reads stale once its last refresh
+# (export or fetch, from the newest raw file's name) is more than this many
+# days old on the day a page is viewed. Home lists every source; each page
+# stamps the sources it reads and warns when one is stale; a quest card on
+# stale data reads Provisional. Every source needs a value.
+freshness:
+  stale_after_days:
+    macrofactor: 7   # the summary export (weight, intake)
+    lifting: 7       # the workout log export
+    garmin: 2        # the Garmin fetch
+    strava: 2        # the Strava fetch
