@@ -89,9 +89,6 @@ app_rules <- function(mode) {
      .tiles-compact .bslib-value-box .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
      .tiles-compact p { font-size: 0.7rem; line-height: 1.25; }
      .navbar .form-switch { margin: 0 0.5rem; }
-     /* A figure's footer (app/read_this.R): one sentence, the rest folded */
-     .read-this > summary { cursor: pointer; margin-top: 0.15rem; }
-     .read-this[open] > summary { margin-bottom: 0.25rem; }
      /* Tab and pill names in both looks (look_label) */
      body.pdd-corporate .look-oath, body:not(.pdd-corporate) .look-plain { display: none; }
      /* The pills of a tab with several pages, above the page */
@@ -99,6 +96,9 @@ app_rules <- function(mode) {
      /* A page under the pills looks as it did as a tab of its own: no frame */
      #oath_page + .tab-content .bslib-sidebar-layout, #body_page + .tab-content .bslib-sidebar-layout {
        border: none; border-radius: 0; }
+     /* A figure's footer (app/read_this.R): one sentence, the rest folded */
+     .read-this > summary { cursor: pointer; margin-top: 0.15rem; }
+     .read-this[open] > summary { margin-bottom: 0.25rem; }
      /* Phones: smaller type, and wide tables scroll inside their card
         instead of pushing the page past its margins */
      @media (max-width: 576px) {
