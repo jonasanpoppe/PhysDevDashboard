@@ -366,7 +366,7 @@ agree.
 
 ### 14. Reading the numbers
 
-*Learn: presenting uncertainty. PRs: #40, #55.*
+*Learn: presenting uncertainty. PRs: #40, #55, #56.*
 
 - Analytics: one fit per year in the scatter, as an option.
 - Home: how fresh each source is, at a glance.
