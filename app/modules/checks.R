@@ -36,7 +36,7 @@ checks_ui <- function(id) {
         plotOutput(ns("plot"), height = "auto"),   # a fixed height (renderPlot): the table stays in view
         uiOutput(ns("table"))
       ),
-      card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
+      read_footer_output(ns("footer"))
     )
   )
 }
@@ -213,8 +213,9 @@ checks_server <- function(id) {
         }))))
     })
 
-    output$footer <- renderText(paste(
-      if (checks_per_visit()) "Demo: try accepting a flag; your reviews last for this visit only.",
+    output$footer <- renderUI(read_this(
+      tagList(if (checks_per_visit()) "Demo: try accepting a flag; your reviews last for this visit only. ",
+              "Each checked series with its band of normal values; a value outside the band is flagged."),
       "Checked: sensor readings (scale weight, resting HR, HRV, breathing rate, SpO2, skin temperature), each device era on its own; calories eaten; steps and sleep, for days the device wasn't worn.",
       "The band: the median of the days around each day (dashed), ± the threshold in robust SDs (their spread, outliers resisted); a value outside it is flagged.",
       "No band where too few days are around. Pick a flag, or click its day, to see the weeks around it.",

@@ -91,9 +91,16 @@ write_fake_app_db <- function(dir) {
   app_cfg <- yaml::read_yaml(testthat::test_path("..", "..", "config", "app.example.yml"))
   DBI::dbWriteTable(con, "analytics_presets",
                     check_analytics_presets(analytics_presets_from_config(app_cfg), analytics_variables(ad)))
+  # Freshness (R/freshness.R): every source refreshed on the fixture's last day
+  source(testthat::test_path("..", "..", "R", "freshness.R"), local = TRUE)
+  last <- max(wd$date)
+  refreshed <- list(macrofactor = last, lifting = last, garmin = last, strava = last)
+  DBI::dbWriteTable(con, "data_freshness", freshness_table(refreshed,
+    list(macrofactor = last, lifting = last - 1, garmin = last, strava = last - 2),
+    freshness_settings(app_cfg)))
   source(testthat::test_path("..", "..", "R", "quests.R"), local = TRUE)
   qd <- list(weight = wd, strength = DBI::dbReadTable(con, "strength_sessions"), rides = rt$rides,
-             sessions = ws, climbs = ct$efforts)
+             sessions = ws, climbs = ct$efforts, refreshed = refreshed)
   DBI::dbWriteTable(con, "quest_board", quest_board(oath, as_of = max(wd$date), data = qd))
   DBI::dbWriteTable(con, "quest_history", quest_history(oath, qd, as_of = max(wd$date)))
   DBI::dbWriteTable(con, "oath_config", tibble::tibble(json = as.character(

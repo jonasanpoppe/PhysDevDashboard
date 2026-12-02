@@ -31,7 +31,6 @@
 
 year: 2030
 progress_start: 2030-01-01   # progress counts from the value on this day (before it: the baseline, every quest "Preparing")
-stale_after_days: 7          # a card whose source (MacroFactor export, Strava fetch) is older reads "Provisional"
 adherence_met: 0.80
 now_sessions: 2              # e1RM "now" = mean of the last n sessions
 hold_band_kg: 2.5

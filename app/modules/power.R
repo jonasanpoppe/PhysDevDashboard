@@ -16,9 +16,9 @@ power_ui <- function(id) {
     full_screen = TRUE,
     card_header(textOutput(ns("summary"), inline = TRUE) %>% tagAppendAttributes(class = "small text-muted")),
     fill_plot(ns("plot"), min_height = 420),
-    card_footer(
-      class = "small text-muted",
-      "One dot per clean ascent; hollow dots are under 90 s and read high (run-up momentum).",
+    read_footer(
+      "Estimated W/kg against the climb's duration, one dot per clean ascent.",
+      "Hollow dots are under 90 s and read high (run-up momentum).",
       "All watts are estimates from the climb's rise, length and surface, your trend weight and the bike's mass (±15%).",
       "Wind is ignored. Strava's own estimate runs 10–15% lower, but ratios between efforts hold.",
       "Bands: Garmin's FTP categories for men (after Allen & Coggan); they describe about an hour's effort, so only the long climbs compare directly."

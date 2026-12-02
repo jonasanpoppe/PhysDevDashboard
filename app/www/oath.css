@@ -134,6 +134,8 @@
 .oath-week-links .oath-more { margin-left: 0; }
 .oath-week-tick { color: #2F6A3A; font-weight: 700; margin-left: 0.3em; }
 .oath-shelf { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; }
+/* Sources (oath_sources): one line per source, a stale one marked */
+.oath-sources { display: flex; flex-wrap: wrap; gap: 2px 24px; flex: 1; }
 .shelf-relic { width: 44px; height: 66px; display: flex; align-items: center; justify-content: center; background-size: cover;
   background-position: center; border: 1px solid var(--oath-gold); font-family: UnifrakturMaguntia, serif; font-size: 18px;
   color: var(--oath-on-purple); }
@@ -298,7 +300,7 @@
 .oath-poster, .oath-board-col { display: contents; }
 .oath-head { order: 1; } .oath-relic-note { order: 2; } .oath-tenets-fold { order: 3; }
 .oath-today { order: 4; } .oath-week { order: 5; } .oath-main { order: 6; } .oath-board-section { order: 7; }
-.oath-shelf-strip { order: 8; } .oath-rules-section { order: 9; } .oath-footer { order: 10; }
+.oath-shelf-strip, .oath-sources-strip { order: 8; } .oath-rules-section { order: 9; } .oath-footer { order: 10; }
 
 /* Desktop (1400 px and wider): Home fits one screen. The poster on the
    left (title, Today, the main quest, relics, footer), This week, the

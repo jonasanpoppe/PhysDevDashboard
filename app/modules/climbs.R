@@ -38,15 +38,12 @@ climbs_ui <- function(id) {
       textOutput(ns("summary"), inline = TRUE) %>% tagAppendAttributes(class = "small text-muted")
     ),
     div(class = "table-responsive", uiOutput(ns("table"))),
-    card_footer(
-      class = "small text-muted",
+    read_footer(
       tagList(lapply(names(climb_status_icons), \(s) {
         i <- climb_status_icons[[s]]
         span(class = "me-3", span(class = i$class, i$icon), " ", i$label)
       })),
-      br(),
-      "Clean = no stop, or a stop only at the very top. Best = shortest moving time",
-      "of a clean ascent; W/kg is an estimate (\u00B115%, see Engine).",
+      "Clean = no stop, or a stop only at the very top. Best = shortest moving time of a clean ascent; W/kg is an estimate (\u00B115%, see Engine).",
       "History runs oldest to newest; hover an icon for its date."
     )
   )

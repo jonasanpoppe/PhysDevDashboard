@@ -441,12 +441,30 @@ list(
     {
       data <- list(weight = weight_daily, strength = strength_sessions, rides = strava_rides,
                    sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events,
-                   refreshed = landing_refreshed(macrofactor_file, strava_activity_files))
+                   refreshed = landing_refreshed(macrofactor_file, strava_activity_files,
+                                                 macrofactor_workouts_files, list.files(garmin_api_dir)))
       write_quest_tables(quest_board(oath_config, as_of = pdd_as_of(), data = data), oath_config,
                          history = quest_history(oath_config, data, as_of = pdd_as_of()),
                          db_path = "db/health.db")
     },
     cue = tar_cue(mode = "always")
+  ),
+
+  # How current each source is (R/freshness.R): its last refresh and its
+  # newest day with data, for Home's Sources strip, the page stamps and the
+  # cards' Provisional tag; the age is counted when a page is viewed
+  tar_target(
+    freshness_table_db,
+    {
+      last <- function(d) if (nrow(d)) max(as.Date(d$date)) else as.Date(NA)
+      refreshed <- landing_refreshed(macrofactor_file, strava_activity_files,
+                                     macrofactor_workouts_files, list.files(garmin_api_dir))
+      last_days <- list(
+        macrofactor = last(dplyr::filter(weight_daily, !is.na(scale_kg) | !is.na(kcal))),
+        lifting = last(lifting_sets), garmin = last(garmin_api_daily), strava = last(strava_activities))
+      write_freshness(freshness_table(refreshed, last_days, freshness_settings(app_config)),
+                      db_path = "db/health.db")
+    }
   ),
 
   # Home's weekly check (its This week strip): this week's numbers, each
@@ -506,7 +524,7 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables, home_week_table, data_flags, lift_ratios)
+           strength_forecast, riding_tables, home_week_table, data_flags, lift_ratios, freshness_table_db)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")

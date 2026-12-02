@@ -13,7 +13,7 @@ plan_ui <- function(id) {
     full_screen = TRUE,
     card_header("Time in the plan's heart-rate bands"),
     fill_plot(ns("plot"), min_height = 300),
-    card_footer(class = "small text-muted", textOutput(ns("footer"), inline = TRUE))
+    read_footer_output(ns("footer"))
   )
 }
 
@@ -28,8 +28,10 @@ plan_server <- function(id) {
       plot_plan_bands(bands, from, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
-    output$footer <- renderText(sprintf(
-      "Seconds per ride at each heart rate, summed per week. Zone 2: %s–%s bpm; sweet spot: %s–%s bpm; above the cap: over %s bpm. Judge rides on time in band, not average heart rate. The strip under the bars: the week's heart-rate sensor. A wrist sensor matches the chest strap in level but scatters, which moves some zone 2 time into zone 1 (Analytics shows by how much).",
-      limits$z2_low, limits$z2_high, limits$ss_low, limits$ss_high, limits$cap))
+    output$footer <- renderUI(read_this(
+      "Time in each heart-rate band per week, every ride's seconds summed.",
+      sprintf("Zone 2: %s–%s bpm; sweet spot: %s–%s bpm; above the cap: over %s bpm. Judge rides on time in band, not average heart rate.",
+              limits$z2_low, limits$z2_high, limits$ss_low, limits$ss_high, limits$cap),
+      "The strip under the bars: the week's heart-rate sensor. A wrist sensor matches the chest strap in level but scatters, which moves some zone 2 time into zone 1 (Analytics shows by how much)."))
   })
 }

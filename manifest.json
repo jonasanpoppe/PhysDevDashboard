@@ -6534,7 +6534,7 @@
       "checksum": "2f07421c73abeb96d5a1354c60f91b90"
     },
     "app/app.R": {
-      "checksum": "16172655960c85ba57d005e973040b59"
+      "checksum": "49862e1f893a7d3594245d1a43dee705"
     },
     "app/db.R": {
       "checksum": "05028eea259e20870df81c740ac2a67d"
@@ -6545,65 +6545,71 @@
     "app/flag_notes.R": {
       "checksum": "6cc99cfa7e84045ee68689c9bf01f41a"
     },
+    "app/freshness.R": {
+      "checksum": "8d665a49fe8823cbc42516d0e34f2406"
+    },
     "app/modules/analytics.R": {
-      "checksum": "09b08740296ad65efaa8b0ac0d4a84c6"
+      "checksum": "b02e06fedca7a74571570f9b1968209a"
     },
     "app/modules/benchmark.R": {
-      "checksum": "d0367daaec5b70cbe13f92c27f45386c"
+      "checksum": "34522e147b13ecb56c9172c60ef19466"
     },
     "app/modules/checks.R": {
-      "checksum": "50dfb28d359a1d2c2fadaff5c8e219de"
+      "checksum": "184fcb3a91e7dfe436284c6bc07c293c"
     },
     "app/modules/climbs.R": {
-      "checksum": "39e643fcd4d75d5707064499e208237f"
+      "checksum": "56bad775a93effff8788ec21c624260a"
     },
     "app/modules/comparability.R": {
-      "checksum": "a3e494d6a1cfd637b3fde84f8c272136"
+      "checksum": "9eedcc013e904e69f10f7f93198ab322"
     },
     "app/modules/engine.R": {
       "checksum": "71e4ea59c924cb76806257654d6dc695"
     },
     "app/modules/fitness.R": {
-      "checksum": "4e8865d3e525f97f562df7b8e310e9ad"
+      "checksum": "ac963ccf8fd06dc45fa1a7a9c3ff24cd"
     },
     "app/modules/oath.R": {
-      "checksum": "ffbad4611dd7214365c0fe51ad749898"
+      "checksum": "2572b3ce21cf8cafade3091b443fef75"
     },
     "app/modules/plan.R": {
-      "checksum": "cb9bd7e90dc3f409e47e3e1c17351a08"
+      "checksum": "39ab0ab8b7afc65fb2c17e56c31bb731"
     },
     "app/modules/power.R": {
-      "checksum": "59828259de79afe97e83dce9834dddea"
+      "checksum": "636e3a2f7d0bcb36377d4a7f6a2f0a33"
     },
     "app/modules/reliquary.R": {
       "checksum": "7f6c75178eebc34f9aa52c0f54799017"
     },
     "app/modules/rides.R": {
-      "checksum": "ebb9275ab76e954bb0e290c61866269b"
+      "checksum": "124a4074fc15441ba1b052ffc025b597"
     },
     "app/modules/roadmap.R": {
       "checksum": "673a5eb911ee40c2c73a496ac37eeae3"
     },
     "app/modules/scenarios.R": {
-      "checksum": "2fee2508685161f50843d7ac213dea38"
+      "checksum": "3a4983e2ef2b86f6f8aed5421cc9047e"
     },
     "app/modules/strength.R": {
-      "checksum": "49008e0c5701a5941c9ef7aeab55e4bc"
+      "checksum": "73cbb42aaea7d071fb358b3aa75f63ab"
     },
     "app/modules/vitals.R": {
-      "checksum": "4298cfb60eebea506e7f7cc6600ee13a"
+      "checksum": "4505ead028c8cb27bddf54bfd52ecc11"
     },
     "app/modules/weight.R": {
-      "checksum": "8ba2c2cafcf229a9b00cdf10878c487f"
+      "checksum": "0940f9a2467bd0f6123ea1b50894d64e"
     },
     "app/pages.R": {
-      "checksum": "ca323aa35dd32a7b13781f06a346ac14"
+      "checksum": "74f569b728fabb9fa5d1130276146c89"
+    },
+    "app/read_this.R": {
+      "checksum": "50bf782c2748c7c4d37ccbaeefed9bfa"
     },
     "app/www/oath.css": {
-      "checksum": "0693183c894fd31b850047ec9ba4248e"
+      "checksum": "225d88e4bf6e78c3703ac1f5cc2e8368"
     },
     "demo/demo.db": {
-      "checksum": "b3c216d7c274915e69189c6ac5eddf7c"
+      "checksum": "6f91ff2aeaf39a5c5151cc737db158eb"
     },
     "DESCRIPTION": {
       "checksum": "37bf6dd57e7a25c1dcdff7252ab11809"
@@ -6633,7 +6639,7 @@
       "checksum": "38b95193c4211d79b63ec60091e63370"
     },
     "R/consistency.R": {
-      "checksum": "9c4f15652ce664d834042abfc7416b2d"
+      "checksum": "4f5289b1d3282ee65980a0eeb57d89b8"
     },
     "R/data_flags.R": {
       "checksum": "4542f777d795476ebf82f346ee0be8dd"
@@ -6649,6 +6655,9 @@
     },
     "R/forecast.R": {
       "checksum": "0b52cb5de86dbfbaa2356d38b67d6026"
+    },
+    "R/freshness.R": {
+      "checksum": "73311be884dfdcaa095674ed72b7048b"
     },
     "R/geo.R": {
       "checksum": "048737a40f47310d979ae244ef497336"
@@ -6714,7 +6723,7 @@
       "checksum": "4c6f23422be4a18e72c0bf9bb33b77c3"
     },
     "R/quests.R": {
-      "checksum": "ff07ad0ca81c8d4144e40fed38f92e75"
+      "checksum": "15bbe5a71df6486ffe8720bdfe2e47a0"
     },
     "R/relics.R": {
       "checksum": "1f6b4c50989f37083ec36fba271bad3a"
@@ -6741,7 +6750,7 @@
       "checksum": "3480aa63b2a8e497123fc0fdcb294c85"
     },
     "R/theme_physdev.R": {
-      "checksum": "53686908200df8ba2f09026a30bcaa75"
+      "checksum": "0b89f16e6cc7b9d3f31568648ef42b1b"
     },
     "R/weight_plan.R": {
       "checksum": "06402a11294769d08bca8c3aaf4f0371"

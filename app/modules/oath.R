@@ -55,19 +55,21 @@ oath_card_picture <- function(q, hist, w, year) {
   div(class = "oath-card-picture", spark, quest_spark_axis(w$from, w$to, key))
 }
 
-# Provisional: the card's source hasn't been refreshed for a while (quest_stale())
-oath_stale_tag <- function(q, cfg) {
-  if (!isTRUE(quest_stale(q$refreshed_on, Sys.Date(), cfg))) return(NULL)
+# Provisional: the card's source is stale (source_freshness(), R/freshness.R,
+# the same judgement as Home's Sources strip and each page's stamp). fresh:
+# the judged data_freshness table, or NULL (an older database: no tag).
+oath_stale_tag <- function(q, fresh) {
+  f <- if (!is.null(fresh) && !is.na(q$data_source)) fresh[fresh$source == q$data_source, ]
+  if (is.null(f) || nrow(f) != 1 || !isTRUE(f$stale)) return(NULL)
   span(class = "verdict verdict-stale",
-       title = sprintf("Last %s: %s. The numbers may be behind.",
-                       quest_source_labels[[q$data_source]], fmt_day(q$refreshed_on)),
+       title = sprintf("%s last refreshed %s. The numbers may be behind.", f$label, fmt_day(f$refreshed_on)),
        span(class = "verdict-icon", "⧗"), "Provisional")
 }
 
 # A card; with a link, clicking it opens the page with its data. The
 # headline and the picture up front; the progress line, notes and source
 # folded under Details.
-oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, cfg = list()) {
+oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, fresh = NULL) {
   accents <- physdev_palettes$oath$quest_accents   # corporate mode recolours them in oath.css
   accent <- accents[min(max(q$accent, 1L), length(accents))]
   linked <- !is.na(q$link_tab)
@@ -81,7 +83,7 @@ oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, cf
     title = if (linked) "Open the data behind this quest",
     div(class = "oath-card-top",
         div(class = "oath-card-label", if (plain) q$plain else q$label),
-        div(class = "oath-card-tags", oath_stale_tag(q, cfg),
+        div(class = "oath-card-tags", oath_stale_tag(q, fresh),
             if (!is.null(q$verdict) && !is.na(q$verdict)) verdict_chip(q$verdict))),
     div(class = "oath-card-headline", if (plain) q$plain_headline else q$headline),
     div(class = "oath-card-by", q$by),
@@ -170,6 +172,15 @@ oath_shelf <- function(relics, ns, plain) {
           oath_more(ns, "reliquary", if (plain) "Milestones \u2192" else "Reliquary \u2192")))
 }
 
+# Sources: how current each source's data is, one line each, a stale one
+# marked (source_freshness(), R/freshness.R; the pages stamp the same)
+oath_sources <- function(fresh) {
+  if (is.null(fresh) || !nrow(fresh)) return(NULL)
+  div(class = "oath-strip oath-sources-strip",
+      div(class = "oath-strip-label", "Sources"),
+      div(class = "oath-sources", lapply(seq_len(nrow(fresh)), \(i) freshness_line(fresh[i, ]))))
+}
+
 oath_server <- function(id) {
   moduleServer(id, function(input, output, session) {
     board <- query("SELECT * FROM quest_board ORDER BY ord")
@@ -184,6 +195,7 @@ oath_server <- function(id) {
     phases <- if (db_has_table("roadmap_phases")) query("SELECT * FROM roadmap_phases ORDER BY ord") else NULL
     gates <- if (db_has_table("roadmap_gates")) query("SELECT * FROM roadmap_gates ORDER BY ord") else NULL
     now <- roadmap_now(phases, gates)
+    fresh <- page_freshness()   # NULL in an older database: no strip, no tags
     week <- if (db_has_table("home_week")) query("SELECT * FROM home_week") else NULL   # an older database: no strip
     win <- quest_window(cfg, board$as_of[1])
     year <- as.integer(cfg$year %||% format(as.Date(board$as_of[1]), "%Y"))
@@ -235,9 +247,10 @@ oath_server <- function(id) {
                         sprintf("%s now: %s. %s", if (plain) main$plain[1] else main$label[1],
                                 main$headline[1], main$progress[1]),
                         if (!is.null(main$verdict) && !is.na(main$verdict[1])) verdict_chip(main$verdict[1]),
-                      oath_stale_tag(main[1, ], cfg)),
+                      oath_stale_tag(main[1, ], fresh)),
                     if (nrow(main) && !is.null(hist)) div(class = "oath-main-picture", oath_card_picture(main[1, ], hist, win, year)))),
             if (!is.null(relics) && nrow(relics)) oath_shelf(relics, session$ns, plain),
+            oath_sources(fresh),
             if (!plain) div(class = "oath-footer",
                 div(class = "oath-footer-left", copy$sworn),
                 div(class = "oath-footer-right", sub("{level}", level, copy$footer %||% "", fixed = TRUE)))
@@ -251,7 +264,7 @@ oath_server <- function(id) {
                     h2(if (plain) pc$board_title %||% "Goals" else copy$board_title %||% "The Quest Board"),
                     div(class = "oath-note", sprintf("%s \u00B7 as of %s", copy$board_note %||% "now \u2192 target",
                                                      fmt_day(board$as_of[1])))),
-                div(class = "oath-board", lapply(seq_len(nrow(side)), \(i) oath_card(side[i, ], session$ns, plain, hist, win, year, cfg))),
+                div(class = "oath-board", lapply(seq_len(nrow(side)), \(i) oath_card(side[i, ], session$ns, plain, hist, win, year, fresh))),
                 div(class = "oath-strip-foot", span(),
                     oath_more(session$ns, "scenarios", "What if? \u2192"))),
             if (!is.null(rules)) div(class = "oath-section oath-rules-section",

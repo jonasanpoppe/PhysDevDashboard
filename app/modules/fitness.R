@@ -8,7 +8,7 @@ fitness_ui <- function(id, which = c("fitness", "load")) {
     full_screen = TRUE,
     if (which == "fitness") uiOutput(ns("headline")),
     fill_plot(ns("plot"), min_height = 300),
-    card_footer(class = "small text-muted", uiOutput(ns("footer")))
+    read_footer_output(ns("footer"))
   )
 }
 
@@ -44,16 +44,18 @@ fitness_server <- function(id, which = c("fitness", "load")) {
     output$footer <- renderUI({
       if (which == "fitness") {
         hr <- coefs[coefs$term == "hr_end", ]
-        tagList(
+        read_this(
+          "Watts at the same heart rate, season by season, each with its interval: the engine's fitness.",
           sprintf("Model: estimated power ~ heart rate at the end of the climb + log(duration) + hours into the ride + season, on %d clean chest-strap ascents of 90 s or more, one bike (%s).",
                   sum(seasons$n), paste(sprintf("%d: %d", seasons$season, seasons$n), collapse = ", ")),
           sprintf("Each extra bpm at the top ≈ %+.1f W. Bands are bootstrap intervals (how well the model is pinned down); the watts themselves are estimates (±15%%).", hr$estimate))
       } else {
-        sprintf("Load check: %+.0f W per extra weekly hour of riding and running in the 6 weeks before (95%% interval %+.0f to %+.0f, %d ascents). %s",
+        read_this("Riding and running hours a week, over the 6 weeks before each day.",
+                  sprintf("Load check: %+.0f W per extra weekly hour of riding and running in the 6 weeks before (95%% interval %+.0f to %+.0f, %d ascents). %s",
                 check$w_per_weekly_hour, check$ci_low, check$ci_high, check$n,
                 if (check$ci_low > 0) "More training went with more watts."
                 else if (check$ci_high < 0) "More training went with fewer watts."
-                else "No clear effect in these ascents.")
+                else "No clear effect in these ascents."))
       }
     })
   })
