@@ -366,7 +366,8 @@ reason.
 
 *The plan's numbers: the forecasts' track record first, then the goals review.*
 
-*Learn: goal setting, forecast validation, sensitivity of projections.*
+*Learn: goal setting, forecast validation, sensitivity of projections. PRs:
+#58.*
 
 - First, the forecasts' track record: the strength and weight forecasts
   refitted from past dates and checked against what happened (error, how
