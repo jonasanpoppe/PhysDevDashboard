@@ -31,7 +31,7 @@ library(dplyr)
 # smooths or measures, and scaling Fitbit's spread would scale its real
 # variation along with it.
 #
-# Sleep (milestone 12, B): REM and awake time step at the switch, the rest
+# Sleep (Milestone 12: Cross-device, B): REM and awake time step at the switch, the rest
 # of sleep doesn't. Both move on the log scale, minutes and shares alike: a
 # device scores a part of the night differently, so its REM or awake time
 # is a multiple of the other's (Fitbit counts brief wakings Garmin doesn't,

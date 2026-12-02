@@ -1,6 +1,6 @@
 library(dplyr)
 
-# Wrist heart rate against the chest strap (milestone 12, A). Time in the
+# Wrist heart rate against the chest strap (Milestone 12: Cross-device, A). Time in the
 # plan's bands is counted per heart-rate era (build_plan_bands(),
 # R/riding.R); a wrist sensor reads differently from a strap, so the eras
 # can't be compared as they are.
