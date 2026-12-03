@@ -130,15 +130,17 @@ scenarios_server <- function(id) {
         weight_trend_kg = {
           sw <- scenario_weight(q, data, as_of, a())
           read_this("Where the trend weight goes from today, on the plan and at the recent pace, against the window.",
-                    sprintf("Ink: MacroFactor's trend weight (a model output). Lines: the projection from today, %s; bands: p10 to p90 from the SD of weekly change over %d weeks (%s).",
+                    sprintf("Ink: MacroFactor's trend weight (a model output). Lines: the projection from today, %s; bands: p10 to p90 from the SD of weekly change over %d weeks (%s)%s.",
                             "on the plan (planned loss × adherence) and at the recent pace (the trend's slope)",
-                            sw$sd$weeks, sw$sd$basis),
+                            sw$sd$weeks, sw$sd$basis,
+                            if (isTRUE(any(sw$models$calibrated))) "; the recent pace's band is calibrated by the backtest instead: how far the trend actually fell from the pace that many weeks ahead, about 7 times in 10 (Analytics › Track record)" else ""),
                     sprintf("The pause at %s kg is included. Shaded: the window.", sw$goal$pause_at_kg %||% "–"))
         },
         e1rm_bar_kg = read_this(
           "The heavy single on the bar so far, and where the strength forecast takes it.",
-          sprintf("Dots: session e1RM × %s (the heavy single on the bar, an estimate). Line and band: the strength forecast's plateau curve at aptitude p50, band p10 to p90%s.",
+          sprintf("Dots: session e1RM × %s (the heavy single on the bar, an estimate). Line and band: the strength forecast's plateau curve at aptitude p50, %s%s.",
                   formatC(as.numeric(q$single_ratio %||% 1), format = "f", digits = 3),
+                  if (isTRUE(scenario_lift(q, data, as_of)$calibrated)) "the band calibrated by the backtest (how far the outcome actually fell from the curve that many weeks ahead, 8 times in 10; Analytics › Track record)" else "band p10 to p90",
                   if (!is.null(q$forecast$variant_ratio)) sprintf("; no forecast of its own: the %s curve's ceiling × %s, from this lift's e1RM now", q$forecast$lift, q$forecast$variant_ratio) else "")),
         ride_km_ytd = read_this(
           "Km ridden this year, and where it ends at the km a week set and at the recent pace.",

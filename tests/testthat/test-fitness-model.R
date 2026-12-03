@@ -32,6 +32,19 @@ test_that("the model recovers known effects, with intervals around them", {
   expect_equal(m$seasons$n, c(40, 40))
 })
 
+test_that("each ascent at the reference: a season's mean is its estimate; the weeks' medians", {
+  m <- fit_efficiency(simulate_efforts(), settings)
+  means <- tapply(m$efforts$watts_at_ref, m$efforts$season, mean)
+  expect_equal(as.vector(means), m$seasons$watts_ref, tolerance = 1e-8)
+  w <- fitness_weeks(m)
+  expect_equal(sum(w$n), nrow(m$efforts))
+  expect_true(all(format(w$week, "%u") == "1"))                 # Mondays
+  one <- w[1, ]
+  e <- m$efforts[m$efforts$season == one$season & as.Date(m$efforts$date) >= one$week &
+                   as.Date(m$efforts$date) < one$week + 7, ]
+  expect_equal(one$watts_at_ref, median(e$watts_at_ref))
+})
+
 test_that("seasons with too few efforts are left out", {
   e <- simulate_efforts()
   e <- rbind(e[e$season == 2030, ], head(e[e$season == 2031, ], 3))   # 2031: only 3

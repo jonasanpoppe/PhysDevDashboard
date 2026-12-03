@@ -55,6 +55,49 @@ test_that("the figure builds: pairs, intervals, the ratio set (dashed while a pl
   expect_equal(dashed[[1]]$x, 0.8)                         # the front squat placeholder
 })
 
+# lifts.csv: every other lift of a group with one main lift is measured too
+lifts <- tibble::tribble(~exercise, ~group, ~main,
+                         "Bench", "Bench", TRUE, "Pause Bench", "Bench", FALSE, "Close Grip", "Bench", FALSE,
+                         "Incline", "Bench", FALSE,
+                         "Squat", "Squat", TRUE, "Front Squat", "Squat", FALSE, "Hack Squat", "Squat", FALSE,
+                         "Row", "Pulling", FALSE, "Pulldown", "Pulling", FALSE)
+incline <- tibble::tibble(date = day(seq(1, 141, 7)), lift = "Incline",
+                          e1rm = (100 + seq(0, 20, 1)) * 0.8, top_set = "80 x 5 @ 2 RIR")
+
+test_that("lifts.csv: every lift of a group against its main lift, measured only unless in goals.yml", {
+  v <- lift_variants(fc, lifts)
+  expect_setequal(v$variant, c("Pause Bench", "Front Squat", "Close Grip", "Incline", "Hack Squat"))   # no main: no Pulling
+  expect_equal(v$parent[v$variant == "Hack Squat"], "Squat")
+  expect_equal(v$lift[v$variant == "Incline"], "bench")              # the forecast's key for its main lift
+  expect_equal(v$group[v$variant == "Incline"], "Bench")
+  expect_false(v$in_model[v$variant == "Incline"]); expect_true(v$in_model[v$variant == "Pause Bench"])
+  r <- measure_lift_ratios(dplyr::bind_rows(sessions, incline), fc, boot = 100, lifts = lifts)$ratios
+  inc <- r[r$variant == "Incline", ]
+  expect_equal(inc$measured, 0.8); expect_true(is.na(inc$configured))
+  expect_equal(inc$status, "not in goals.yml")
+  hack <- r[r$variant == "Hack Squat", ]
+  expect_equal(hack$n_pairs, 0L); expect_equal(hack$status, "too few pairs")
+  expect_equal(unique(r$group), c("Bench", "Squat"))
+  # One group's figure: the parent on the axis, no tick for a variant only measured
+  source(testthat::test_path("..", "..", "R", "theme_physdev.R"))
+  source(testthat::test_path("..", "..", "R", "plot_strength.R"))
+  m <- measure_lift_ratios(dplyr::bind_rows(sessions, incline), fc, boot = 100, lifts = lifts)
+  bench <- m$ratios[m$ratios$group == "Bench", ]
+  g <- plot_strength_ratios(bench, m$pairs)
+  expect_equal(g$labels$x, "Ratio: variant e1RM ÷ Bench e1RM")
+  b <- ggplot2::ggplot_build(g)
+  expect_equal(b$layout$panel_params[[1]]$y$get_labels(), bench$variant)
+  ticks <- purrr::keep(b$data, \(l) "xend" %in% names(l) && all(l$x == l$xend))
+  expect_setequal(unlist(purrr::map(ticks, "x")), c(0.95, 0.9))      # the ratios set; none for Incline
+  # The table: a command only for a variant in goals.yml
+  library(shiny)
+  source(testthat::test_path("..", "..", "app", "modules", "ratios.R"))
+  html <- as.character(ratio_table(bench))
+  expect_match(html, "– \\(not in goals.yml\\)")
+  expect_match(html, 'just ratio-add (&quot;|")Incline(&quot;|") bench 0.80')
+  expect_match(html, 'just ratio-set &quot;Pause Bench&quot;|just ratio-set "Pause Bench"')
+})
+
 test_that("the updater sets a ratio in goals.yml, keeps the rest as written, and logs it", {
   testthat::skip_if(Sys.which("uv") == "", "no uv")
   root <- normalizePath(testthat::test_path("..", ".."))
@@ -80,4 +123,43 @@ test_that("the updater sets a ratio in goals.yml, keeps the rest as written, and
   run("ratio", shQuote("Front Squat"), "0.7", "--reason", shQuote(" "))
   expect_identical(readLines(goals), after)
   expect_equal(nrow(read.csv(log)), 2)
+  # --lift adds a variant not there yet: one new line after the last, logged
+  run("ratio", shQuote("Hack Squat"), "1.05", "--lift", "squat", "--reason", shQuote("measured, 8 pairs"))
+  added <- readLines(goals)
+  expect_equal(length(added), length(after) + 1)
+  expect_identical(added[-(which(grepl('"Hack Squat"', added)))], after)
+  expect_match(added[grepl('"Hack Squat"', added)], '^\\s+"Hack Squat":\\s+\\{lift: squat, ratio: 1.05\\}$')
+  expect_equal(yaml::read_yaml(goals)$strength_forecast$variants$`Hack Squat`, list(lift = "squat", ratio = 1.05))
+  expect_equal(tail(read.csv(log)$goal, 2), c("strength_forecast.variants.Hack Squat.lift", "strength_forecast.variants.Hack Squat.ratio"))
+  # Refused: already there, or an unknown lift
+  expect_equal(attr(run("ratio", shQuote("Hack Squat"), "1", "--lift", "squat", "--reason", "x"), "status"), 1L)
+  expect_equal(attr(run("ratio", shQuote("Belt Squat"), "1", "--lift", "legs", "--reason", "x"), "status"), 1L)
+  expect_identical(readLines(goals), added)
+})
+
+test_that("the updater moves a lift's checkpoint to another lift, its value unchanged, and logs it", {
+  testthat::skip_if(Sys.which("uv") == "", "no uv")
+  root <- normalizePath(testthat::test_path("..", ".."))
+  dir <- withr::local_tempdir()
+  goals <- file.path(dir, "goals.yml"); log <- file.path(dir, "goal_log.csv")
+  file.copy(file.path(root, "config", "goals.example.yml"), goals)
+  before <- readLines(goals)
+  run <- function(...) suppressWarnings(system2("uv", c("run", "--quiet", "--project", shQuote(root),
+                                                        shQuote(file.path(root, "python", "goals_update.py")),
+                                                        "--goals", shQuote(goals), "--log", shQuote(log), ...),
+                                                stdout = TRUE, stderr = TRUE))
+  run("lift", "checkpoints_kg", shQuote("Barbell Back Squat"), shQuote("Front Squat"), "--reason", shQuote("the quest moved"))
+  after <- readLines(goals)
+  changed <- which(before != after)
+  expect_length(changed, 1)
+  expect_match(after[changed], '"Front Squat": \\{date: 2030-06-30, value: 125\\}')
+  l <- read.csv(log)
+  expect_equal(l$goal, "strength.checkpoints_kg")
+  expect_equal(c(l$old, l$new), c("Barbell Back Squat", "Front Squat"))
+  # Refused: a lift not there, a lift already there, another mapping; nothing written
+  expect_equal(attr(run("lift", "checkpoints_kg", shQuote("Nope"), "X", "--reason", "x"), "status"), 1L)
+  expect_equal(attr(run("lift", "checkpoints_kg", shQuote("Front Squat"), shQuote("Front Squat"), "--reason", "x"), "status"), 1L)
+  expect_equal(attr(run("lift", "targets_kg", "Squat", "X", "--reason", "x"), "status"), 2L)
+  expect_identical(readLines(goals), after)
+  expect_equal(nrow(read.csv(log)), 1)
 })

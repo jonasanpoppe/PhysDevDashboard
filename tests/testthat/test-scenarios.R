@@ -238,3 +238,28 @@ test_that("status: met or missed on the deadline, awaiting data, preparing first
   # Every status has a label
   expect_true(all(c("preparing", "awaiting", "met", "missed") %in% names(scenario_verdict_labels)))
 })
+
+test_that("with a calibration, the recent pace's range and the lift's band come from the backtest, and the chip says how far the pace has skill", {
+  source(testthat::test_path("..", "..", "R", "backtest.R"))
+  cal <- tibble::tibble(forecast = "weight", series = "trend weight", measure = "trend weight",
+                        horizon_weeks = c(4, 26), n = 10L, low_offset = c(-1, -6), high_offset = c(1, 6), nominal = 0.68)
+  tr <- tibble::tibble(forecast = "weight", series = "trend weight", horizon_weeks = c(4, 8, 26),
+                       status = c("band too narrow", "passes", "no skill"), skill = c(0.4, 0.2, -0.5))
+  expect_equal(weight_skill_weeks(tr), 8)
+  goal <- list(target_kg = 80, rate_kg_per_week = 0.5, pause_weeks = 0)
+  e <- calibrated_weight_eta(as.Date("2030-01-01"), 90, 0.5, goal, cal)
+  eta <- as.Date("2030-01-01") + 140                          # 10 kg at 0.5 a week: 20 weeks
+  expect_true(e$fast < eta && e$slow > eta)
+  # A deadline beyond the skilful horizon: the summary says so
+  w <- tibble::tibble(date = as.Date("2030-01-01") + 0:120, trend_kg = 95 - 0.07 * (0:120))
+  weekly <- tibble::tibble(week = as.Date("2030-01-07") + 7 * 0:16, trend_change = -0.5, in_plan = TRUE, complete = TRUE)
+  q <- list(target = 85, deadline = "2030-12-31")
+  a <- list(recent_weeks = 4, rate_kg_week = 0.5, adherence = 0.8, z = 1.28, sd_weeks = 8, min_weeks = 4,
+            sd_fallback_weeks = 12)
+  sw <- scenario_weight(q, list(weight = w, weekly = weekly, goal = goal, calibration = cal, track_record = tr),
+                        as.Date("2030-05-01"), a)
+  expect_true(sw$models$calibrated[sw$models$model == "recent"])
+  expect_false(sw$models$calibrated[sw$models$model == "plan"])
+  expect_match(sw$summary, "calibrated by the backtest")
+  expect_match(sw$summary, "beyond 8 weeks ahead")
+})

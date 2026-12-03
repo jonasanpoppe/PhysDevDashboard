@@ -219,13 +219,13 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   `app/pages.R`; a warning when one is stale) and a card's Provisional
   tag. `R/consistency.R` checks the cards and the strip read the same
   refresh.
-- Two looks, oath and corporate, per browser session: the server keeps
-  each session's look in `session$userData` (`ui_mode()`), so a phone and a
-  laptop open at once each keep theirs. Plot functions take the palette as
-  `pal` (`ui_palette()` in the app, the oath look by default) and never
-  read a global one (`tests/testthat/test-plot-looks.R` checks). Tab and
-  pill names exist in both looks (`look_label()`); the corporate switch
-  sets `body.pdd-corporate` in the browser to show the plain ones.
+- Two looks, one per app process, set at start: the oath look, or with
+  `PDD_LOOK=corporate` (the demo) the corporate one; no switch
+  (`ui_mode()`). Plot functions take the palette as `pal` (`ui_palette()`
+  in the app, the oath look by default) and never read a global one
+  (`tests/testthat/test-plot-looks.R` checks). Tab and pill names exist in
+  both looks (`look_label()`); the corporate look sets `body.pdd-corporate`
+  in the browser to show the plain ones.
 - A figure's footer is one sentence, what the figure shows, with the rest
   folded under "How to read this", closed by default: `read_footer()`, or
   `read_footer_output()` with `renderUI(read_this(...))` for one built in
@@ -271,7 +271,7 @@ from the `demo` branch.
 - The build is frozen on one day (`PDD_AS_OF`, read by `pdd_as_of()` in
   `R/common.R`), so the plan's year stays in progress.
 - `app.R` at the root starts `app/` on `demo/demo.db`, locked to the
-  corporate look (`PDD_LOOK`, no switch) and without relic art. `just app-demo` runs it locally.
+  corporate look (`PDD_LOOK`) and without relic art. `just app-demo` runs it locally.
 - `manifest.json` (`just demo-manifest`) gives Connect Cloud the R version
   and packages from `renv.lock`; rerun it when the lockfile changes.
 
@@ -303,12 +303,17 @@ Personal settings live in `config/` (gitignored), each with an invented
   (date, goal, old, new, reason). Written by `python/goals_update.py`,
   which edits the one line in goals.yml (comments and alignment kept),
   checks that nothing else changed, and logs it; never edited by hand.
-  First use: `just ratio-set` sets a lift variant's ratio, after Strength ›
-  "Variant ratios" shows it measured from your sessions (`R/lift_ratios.R`:
-  each variant session against the parent's nearest session within
+  First use: `just ratio-set` sets a lift variant's ratio (`just ratio-add`
+  adds one not there yet), after Analytics ›
+  "Variant ratios" shows it measured from your sessions (`R/lift_ratios.R`,
+  one lift group at a time: the variants in goals.yml and every other lift
+  of the group in `lifts.csv` against its main lift, those measured only
+  until added to goals.yml; each variant session against the parent's nearest session within
   `strength.ratio_window_days` in athlete.yml, the median and a bootstrap
   interval, offered from `ratio_min_pairs` pairs). The build only measures;
   the ratio used stays the one in goals.yml.
+  `just goal-lift` moves a lift's goal (a checkpoint, a single ratio) to
+  another lift, its value unchanged (when a quest moves to another lift).
 
 **Comparability** (`R/comparability.R`, table `comparability`): every
 series that crosses a device, sensor, model or exercise switch, with its
@@ -344,6 +349,16 @@ marked as failing; the forecast itself is not changed. Settings:
 (`app/modules/backtest.R`, figures in `R/plot_backtest.R`): a grid of
 every forecast against every horizon, coloured by skill, or one forecast
 over time at one horizon, with its target.
+
+**Calibrated bands** (`forecast_calibration`, `calibrated_offsets()`):
+from the same checks, how far the outcome fell from the forecast at each
+horizon (the quantiles that hold the band's nominal share), interpolated
+from zero now and never narrowing further ahead. A model output, labelled
+"calibrated by the backtest" wherever it is shown: on Strength's forecast
+beside the aptitude band (which says where a lift could top out), with the
+dates to a target from it; in the Scenarios, the lift quests' band and the
+recent pace's weight range. The weight chip also says when its deadline
+lies beyond the longest horizon at which the pace has beaten "no change".
 
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges

@@ -18,6 +18,7 @@ write_fake_app_db <- function(dir) {
   ft <- fake_fitness_tables()
   DBI::dbWriteTable(con, "fitness_seasons", ft$seasons)
   DBI::dbWriteTable(con, "fitness_coefficients", ft$coefs)
+  DBI::dbWriteTable(con, "fitness_weeks", ft$weeks)
   DBI::dbWriteTable(con, "fitness_load_check", ft$check)
   DBI::dbWriteTable(con, "strava_daily_load", ft$load)
   DBI::dbWriteTable(con, "rider_weight", ft$weight)

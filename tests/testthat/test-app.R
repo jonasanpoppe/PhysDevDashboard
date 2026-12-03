@@ -91,23 +91,6 @@ test_that("the app starts and renders the Vitals plot", {
     # The Reliquary's footer no longer carries the card prompt
     expect_no_match(rel, "Card prompt")
 
-    # Corporate mode: plain words on Home, neutral chart colours, and back
-    session$setInputs(corporate = TRUE)
-    home <- as.character(output$`oath-page`$html)
-    expect_match(home, "2030 goals")
-    expect_match(home, "oath-corporate")
-    expect_match(home, "no catch-up after a missed week")   # the rules, not their plain title twice
-    expect_no_match(home, "The Wandering Squire")
-    expect_no_match(home, sprintf("level %d<", level))
-    rel <- as.character(output$`reliquary-page`$html)
-    expect_match(rel, "Milestones")
-    expect_no_match(rel, "the Chalice")
-    expect_match(home, "Example Hill without stopping")
-    session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE, `vitals-range` = "all")
-    expect_gt(nchar(output$`vitals-plot`$src), 1000)
-    session$setInputs(corporate = FALSE)
-    expect_match(as.character(output$`oath-page`$html), "The Wandering Squire")
-
     session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE)
     for (range in c("90", "365", "all")) {
       session$setInputs(`vitals-range` = range)
@@ -152,7 +135,7 @@ test_that("the app starts and renders the Vitals plot", {
     expect_gt(nchar(output$`engine-fitness-plot`$src), 1000)
     expect_match(as.character(output$`engine-fitness-headline`$html), "340 W in 2031 against 360 W in 2030")
     expect_match(as.character(output$`engine-fitness-headline`$html), "includes zero")
-    expect_match(as.character(output$`engine-fitness-footer`$html), "bootstrap intervals")
+    expect_match(as.character(output$`engine-fitness-footer`$html), "moved to 150 bpm")
     # Training load, with the load check
     expect_gt(nchar(output$`engine-load-plot`$src), 1000)
     expect_match(as.character(output$`engine-load-footer`$html), "No clear effect")
@@ -187,6 +170,8 @@ test_that("the app starts and renders the Vitals plot", {
       expect_gt(nchar(output$`strength-plot`$src), 1000)
     }
     expect_match(output$`strength-summary`, "3 session bests \u00B7 Wathen formula")
+    # Analytics › Variant ratios: a database without the ratio tables says so
+    expect_error(output$`ratios-plot`, "No variants")
     expect_match(as.character(output$`strength-footer`$html), "back squat")
     # Forecast: chart, both tables, the start value named in the footer
     session$setInputs(`strength-figure` = "forecast", `strength-fc_lift` = "bench", `strength-fc_aptitude` = 0.8,
@@ -297,7 +282,7 @@ test_that("PDD_REVIEWS=session (the demo): a visit reviews in its own copy, the 
   expect_false(file.exists(file.path(dir, "session")))
 })
 
-test_that("PDD_LOOK=corporate (the demo) starts every session corporate, the switch untouched", {
+test_that("PDD_LOOK=corporate (the demo): plain words on the oath pages, neutral chart colours", {
   dir <- withr::local_tempdir()
   fake <- write_fake_app_db(dir)
   dir.create(file.path(dir, "relics"))
@@ -305,8 +290,17 @@ test_that("PDD_LOOK=corporate (the demo) starts every session corporate, the swi
   app <- shiny::shinyAppDir(testthat::test_path("..", "..", "app"))
   shiny::testServer(app, {
     home <- as.character(output$`oath-page`$html)
+    expect_match(home, "2030 goals")
     expect_match(home, "oath-corporate")
+    expect_match(home, "no catch-up after a missed week")   # the rules, not their plain title twice
+    expect_match(home, "Example Hill without stopping")
     expect_no_match(home, "The Wandering Squire")
+    expect_no_match(home, "level \\d+<")
+    rel <- as.character(output$`reliquary-page`$html)
+    expect_match(rel, "Milestones")
+    expect_no_match(rel, "the Chalice")
+    session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE, `vitals-range` = "all")
+    expect_gt(nchar(output$`vitals-plot`$src), 1000)
   })
   # Without it (your app): the oath look
   withr::local_envvar(PDD_LOOK = NA)

@@ -5,7 +5,7 @@
 app_pages <- list(oath = "oath", reliquary = "oath", roadmap = "oath", scenarios = "oath",
                   weight = "body", strength = "body", vitals = "body",
                   engine = "engine", analytics = "analytics", checks = "analytics",
-                  comparability = "analytics", backtest = "analytics")
+                  comparability = "analytics", ratios = "analytics", backtest = "analytics")
 
 # The sources each page's figures read (freshness_labels, R/freshness.R):
 # the page's stamp says how current they are and warns when one is stale.
@@ -15,4 +15,4 @@ page_sources <- list(scenarios = c("macrofactor", "lifting", "strava"),
                      weight = "macrofactor", strength = "lifting", vitals = "garmin",
                      engine = "strava",
                      analytics = c("macrofactor", "lifting", "garmin", "strava"),
-                     checks = c("macrofactor", "garmin"))
+                     checks = c("macrofactor", "garmin"), ratios = "lifting")

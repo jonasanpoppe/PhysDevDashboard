@@ -43,7 +43,7 @@ source(file.path(project_root, "R", "plot_data_checks.R"), local = TRUE)
 source(file.path(project_root, "R", "homogenise.R"), local = TRUE)
 source(file.path(project_root, "R", "wrist_calibration.R"), local = TRUE)   # the sensor note (Analytics)
 source(file.path(project_root, "R", "freshness.R"), local = TRUE)    # how current each source is
-source(file.path(project_root, "R", "backtest.R"), local = TRUE)     # the track record: its one-line summary
+source(file.path(project_root, "R", "backtest.R"), local = TRUE)     # the track record: its summary line, the calibrated bands
 source(file.path(project_root, "R", "plot_backtest.R"), local = TRUE)
 source(file.path(project_root, "R", "plot_comparability.R"), local = TRUE)
 source(file.path(project_root, "R", "quests.R"), local = TRUE)
@@ -61,24 +61,14 @@ source("freshness.R", local = TRUE)   # each page's stamp: how current its data 
 physdev_font()   # register the web font once at start-up, not on the first figure
 for (f in list.files("modules", pattern = "\\.R$", full.names = TRUE)) source(f, local = TRUE)
 
-# Two looks, switched in the navbar: the Oath of Glory scheme (parchment,
-# Cinzel and Cormorant Garamond, linked from Google) and corporate mode
-# (white and slate, system sans). Per browser session: the server keeps the
-# look in session$userData, which the session's modules share, so a phone and
-# a laptop open at once each keep their own. ui_mode() is the session's look
-# (reading it redraws a figure or page when the switch flips); ui_palette() is
-# its chart palette, passed to the plot functions as `pal`. Outside a session
-# (a test calling a module's code): the oath look.
-# PDD_LOOK = "corporate" (the demo) locks the corporate look: the page,
-# the charts and the words start corporate (no oath look while it loads),
-# the switch is hidden and nothing remembered in the browser applies.
-look_locked <- identical(Sys.getenv("PDD_LOOK"), "corporate")
-start_mode <- if (look_locked) "corporate" else "oath"
-ui_mode <- function(session = getDefaultReactiveDomain()) {
-  look <- if (!is.null(session)) session$userData$look
-  if (is.null(look)) start_mode else look()
-}
-ui_palette <- function(session = getDefaultReactiveDomain()) physdev_palettes[[ui_mode(session)]]
+# One look per app process, set when it starts: the Oath of Glory scheme
+# (parchment, Cinzel and Cormorant Garamond, linked from Google), or with
+# PDD_LOOK = "corporate" (the demo) the corporate look (white and slate,
+# system sans, plain words). No switch. ui_mode() is the look; ui_palette()
+# its chart palette, passed to the plot functions as `pal`.
+app_look <- if (identical(Sys.getenv("PDD_LOOK"), "corporate")) "corporate" else "oath"
+ui_mode <- function(session = NULL) app_look
+ui_palette <- function(session = NULL) physdev_palettes[[app_look]]
 
 # Sidebars: open on desktop, closed on phones so the figure comes first
 sidebar_open <- list(desktop = "open", mobile = "closed")
@@ -93,7 +83,6 @@ app_rules <- function(mode) {
      .tiles-compact .bslib-value-box .value-box-title { font-size: 0.8rem; margin-bottom: 0.15rem; }
      .tiles-compact .bslib-value-box .value-box-value { font-size: 1.25rem; line-height: 1.2; margin-bottom: 0.25rem; }
      .tiles-compact p { font-size: 0.7rem; line-height: 1.25; }
-     .navbar .form-switch { margin: 0 0.5rem; }
      /* How current a page's data is (app/freshness.R): a quiet line above
         the page, its source marked when stale */
      .page-stamp { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1.25rem;
@@ -151,20 +140,6 @@ app_theme <- function(mode) {
     app_rules(mode)
   )
 }
-app_themes <- list(oath = app_theme("oath"), corporate = app_theme("corporate"))
-
-# The switch remembers its state in this browser (localStorage; without it,
-# the app opens in the oath look; locked: see look_locked above)
-corporate_js <- paste0(sprintf("
-$(document).on('shiny:connected', function() {
-  var locked = %s, on = locked;
-  if (!locked) try { on = localStorage.getItem('pdd-corporate') === '1'; } catch (e) {}
-  if (on) $('#corporate').prop('checked', true).trigger('change');
-});", tolower(look_locked)), "
-$(document).on('change', '#corporate', function() {
-  document.body.classList.toggle('pdd-corporate', this.checked);
-  try { localStorage.setItem('pdd-corporate', this.checked ? '1' : '0'); } catch (e) {}
-});")
 
 # A dropped connection (a phone asleep, another app, wifi to mobile data
 # over a VPN) ends the session; the page would stay grey until reloaded.
@@ -186,8 +161,8 @@ $(document).on('shiny:disconnected', function() {
   });
 });"
 
-# A label in both looks: the oath word, or the corporate one (the switch sets
-# body.pdd-corporate; app_rules() shows one of the two)
+# A label in both looks: the oath word, or the corporate one (the corporate
+# look sets body.pdd-corporate; app_rules() shows one of the two)
 look_label <- function(icon, oath, plain = oath) {
   tagList(icon, " ", span(class = "look-oath", oath), span(class = "look-plain", plain))
 }
@@ -195,14 +170,13 @@ look_label <- function(icon, oath, plain = oath) {
 ui <- page_navbar(
   id = "main",
   title = "PhysDevDashboard",
-  theme = app_themes[[start_mode]],
+  theme = app_theme(app_look),
   # The --oath-* colour tokens for oath.css, from the one palette (R/theme_physdev.R)
   header = tagList(
-    tags$head(tags$script(HTML(corporate_js)), tags$script(HTML(reconnect_js)),
+    tags$head(tags$script(HTML(reconnect_js)),
               tags$style(HTML(physdev_css_vars()))),
-    # Locked: the page's class before anything is drawn (corporate_js sets it
-    # on the switch otherwise, after the connection)
-    if (look_locked) tags$script(HTML("document.body.classList.add('pdd-corporate');")),
+    # The corporate look: the page's class before anything is drawn
+    if (app_look == "corporate") tags$script(HTML("document.body.classList.add('pdd-corporate');")),
     # A spinner on a figure while it redraws, so a slow page doesn't look frozen
     useBusyIndicators()),
   # The oath: Home (the hub: poster, Today, Quest Board, relic shelf), then
@@ -224,30 +198,18 @@ ui <- page_navbar(
   # Engine: everything on the bike (climbs, fitness, riding), its own selector
   nav_panel(look_label("🚴", "Engine"), value = "engine", page_stamp_ui("engine"), engine_ui("engine")),
   # Analytics: any two variables side by side; the data checks, each flag in
-  # its series; which series cross a switch and whether they compare; how
-  # the forecasts would have done
+  # its series; which series cross a switch and whether they compare; each
+  # lift variant against its main lift; how the forecasts would have done
   nav_panel(look_label("🔍", "Analytics"), value = "analytics",
     navset_pill(id = "analytics_page",
       nav_panel(look_label("📈", "Compare"), value = "analytics", page_stamp_ui("analytics"), analytics_ui("analytics")),
       nav_panel(look_label("⚠️", "Data checks"), value = "checks", page_stamp_ui("checks"), checks_ui("checks")),
       nav_panel(look_label("⇄", "Comparability"), value = "comparability", comparability_ui("comparability")),
-      nav_panel(look_label("🎯", "Track record"), value = "backtest", backtest_ui("backtest")))),
-  nav_spacer(),
-  # Hidden, not removed, when the look is locked: the input still switches the theme
-  nav_item(div(style = if (look_locked) "display: none;", input_switch("corporate", "Corporate mode", value = look_locked)))
+      nav_panel(look_label("📐", "Variant ratios"), value = "ratios", page_stamp_ui("ratios"), ratios_ui("ratios")),
+      nav_panel(look_label("🎯", "Track record"), value = "backtest", backtest_ui("backtest"))))
 )
 
 server <- function(input, output, session) {
-  # Corporate mode, for this session only: theme, chart colours (ui_palette())
-  # and the oath pages' words (the tab and pill names switch in the browser,
-  # corporate_js)
-  session$userData$look <- reactiveVal(start_mode)   # locked: corporate from the start
-  observeEvent(input$corporate, {
-    mode <- if (isTRUE(input$corporate)) "corporate" else "oath"
-    session$setCurrentTheme(app_themes[[mode]])
-    session$userData$look(mode)
-  }, ignoreInit = TRUE)
-
   # The tab and page in the URL (?tab=body&page=weight): a reload, or a
   # bookmark, opens where you were
   restore <- parseQueryString(isolate(session$clientData$url_search))
@@ -277,6 +239,7 @@ server <- function(input, output, session) {
   analytics_server("analytics")
   checks_server("checks")
   comparability_server("comparability")
+  ratios_server("ratios")
   backtest_server("backtest")
   # How current each page's data is (app/freshness.R)
   for (page in names(page_sources)) page_stamp_server(page, output)

@@ -412,7 +412,7 @@ list(
   # (R/lift_ratios.R; a proposal: just ratio-set applies one)
   tar_target(
     lift_ratios,
-    measure_lift_ratios(strength_sessions, goals_config$strength_forecast, athlete_config$strength) %>%
+    measure_lift_ratios(strength_sessions, goals_config$strength_forecast, athlete_config$strength, lifts = lifts) %>%
       write_lift_ratio_tables(db_path = "db/health.db")
   ),
 
@@ -513,7 +513,8 @@ list(
         weight = weight_daily, strength = strength_sessions, rides = strava_rides,
         sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events,
         weekly = weight_weekly, goal = goals_config$weight_goal,
-        forecast = list(params = strength_forecast$params, curve = strength_forecast$curve)
+        forecast = list(params = strength_forecast$params, curve = strength_forecast$curve),
+        calibration = forecast_backtest$calibration, track_record = forecast_backtest$track_record
       )),
       db_path = "db/health.db"
     ),

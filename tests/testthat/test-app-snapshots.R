@@ -3,8 +3,7 @@
 #   - snapshots of each tab's rendered HTML (tests/testthat/_snaps/app-snapshots/):
 #     a change to the page shows up as a diff to review, and is accepted with
 #     testthat::snapshot_accept("app-snapshots")
-#   - what only a browser runs: a quest card's click switching tabs, the
-#     corporate switch and its memory in the browser (localStorage)
+#   - what only a browser runs: a quest card's click switching tabs
 # Values, not screenshots: screenshots differ between machines (fonts load
 # from Google, rendering differs by platform). Skips without Chrome.
 
@@ -15,14 +14,15 @@ skip_if_no_chrome <- function() {
 }
 
 # name: the snapshot files' prefix, one per test (shinytest2 numbers from 001);
-# width and height: the window (412 x 915 is a phone: sidebars start closed)
-local_app <- function(name = "app", env = parent.frame(), width = 1400, height = 1000) {
+# width and height: the window (412 x 915 is a phone: sidebars start closed);
+# look: PDD_LOOK ("corporate": the demo's look)
+local_app <- function(name = "app", env = parent.frame(), width = 1400, height = 1000, look = NA) {
   dir <- withr::local_tempdir(.local_envir = env)
   fake <- write_fake_app_db(dir)
   dir.create(file.path(dir, "relics"))   # an art folder without cards: the note asks for one
   # NOT_CRAN: AppDriver skips itself "on CRAN" otherwise (this is no package)
   withr::local_envvar(PDD_DB = fake$db, PDD_RELIC_ART = file.path(dir, "relics"), NOT_CRAN = "true",
-                      .local_envir = env)
+                      PDD_LOOK = look, .local_envir = env)
   app <- shinytest2::AppDriver$new(
     testthat::test_path("..", "..", "app"), name = name, variant = NULL,
     load_timeout = 60 * 1000, timeout = 20 * 1000, height = height, width = width
@@ -51,10 +51,11 @@ test_that("snapshots: Home, Reliquary and Roadmap, in both looks", {
     tab_html(app, tab, paste0(tab, "-page"))
     app$expect_values(output = paste0(tab, "-page"), screenshot_args = FALSE)
   }
-  app$set_inputs(corporate = TRUE)
+  # The demo's look (PDD_LOOK = "corporate")
+  demo <- local_app("demo", look = "corporate")
   for (tab in c("oath", "reliquary", "roadmap")) {
-    expect_match(tab_html(app, tab, paste0(tab, "-page"), corporate = TRUE), "oath-corporate")
-    app$expect_values(output = paste0(tab, "-page"), screenshot_args = FALSE)
+    expect_match(tab_html(demo, tab, paste0(tab, "-page"), corporate = TRUE), "oath-corporate")
+    demo$expect_values(output = paste0(tab, "-page"), screenshot_args = FALSE)
   }
 })
 
@@ -74,48 +75,6 @@ test_that("a quest card's click opens its tab and pill; the hub links open their
     app$wait_for_value(input = "oath_page", ignore = list("oath", NULL))
     expect_equal(app$get_value(input = "oath_page"), page)
   }
-})
-
-test_that("the corporate switch restyles the page and is remembered in the browser", {
-  skip_if_no_chrome()
-  app <- local_app()
-  tab_html(app, "oath", "oath-page")
-  expect_false(isTRUE(app$get_value(input = "corporate")))
-  # Flip the switch as a click would (the change handler stores it)
-  app$run_js("$('#corporate').prop('checked', true).trigger('change');")
-  app$wait_for_value(input = "corporate", ignore = list(FALSE, NULL))
-  app$wait_for_idle()
-  expect_match(as.character(app$get_value(output = "oath-page")$html), "oath-corporate")
-  expect_equal(app$get_js("localStorage.getItem('pdd-corporate')"), "1")
-  # (A reload would end shinytest2's session, so the read-back on connect
-  # isn't driven here; it is the same key.)
-  app$run_js("$('#corporate').prop('checked', false).trigger('change');")
-  app$wait_for_value(input = "corporate", ignore = list(TRUE, NULL))
-  expect_equal(app$get_js("localStorage.getItem('pdd-corporate')"), "0")
-})
-
-test_that("two browsers keep their own look: a switch in one leaves the other as it was", {
-  skip_if_no_chrome()
-  a <- local_app("looks")
-  # A second browser on the same app process: a phone and a laptop at once
-  b <- shinytest2::AppDriver$new(a$get_url(), load_timeout = 60 * 1000, timeout = 20 * 1000)
-  withr::defer(b$stop())
-  tab_html(a, "oath", "oath-page")
-  # b on Body › Weight, its figure drawn in the oath look
-  b$set_inputs(main = "body", wait_ = FALSE)
-  b$wait_for_js("$('#weight-plot img').length > 0", timeout = 20 * 1000)
-  b$wait_for_idle()
-  figure <- b$get_js("$('#weight-plot img').attr('src')")
-  # a turns corporate
-  a$set_inputs(corporate = TRUE)
-  expect_match(tab_html(a, "oath", "oath-page", corporate = TRUE), "oath-corporate")
-  # b: the figure not redrawn, Home's words still the oath's
-  b$wait_for_idle()
-  expect_identical(b$get_js("$('#weight-plot img').attr('src')"), figure)
-  b$set_inputs(main = "oath", wait_ = FALSE)
-  b$wait_for_js("$('#oath-page > .oath').length > 0", timeout = 20 * 1000)
-  b$wait_for_idle()
-  expect_false(b$get_js("$('#oath-page > .oath').hasClass('oath-corporate')"))
 })
 
 test_that("Scenarios: the verdict table, and a slider that moves it", {

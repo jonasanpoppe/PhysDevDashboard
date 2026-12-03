@@ -27,7 +27,7 @@ results never enter it; a pre-push hook checks every push for them.
 - **Analytics:** any two daily variables over time and against each other,
   with a lag, smoothing and detrending.
 
-A plain "corporate" look sits beside the themed one, chosen per browser.
+The public demo shows a plain "corporate" look instead of the themed one.
 
 ## How it is built
 

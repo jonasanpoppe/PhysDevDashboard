@@ -1,8 +1,11 @@
 library(dplyr)
 
-# Lift variant ratios from your own sessions (Milestone 12: Cross-device, C). A variant's
-# ratio is its e1RM over its parent lift's (strength_forecast.variants in
-# config/goals.yml: which lift, the ratio set there). Measured here from
+# Lift variant ratios from your own sessions (Milestone 1.2: Cross-device, C). A variant's
+# ratio is its e1RM over its parent lift's. The variants: those in
+# strength_forecast.variants (config/goals.yml: which lift, the ratio set
+# there; in_model, the ones the forecast and Analytics use), and every other
+# lift of a group in config/lifts.csv against the group's main lift,
+# measured only (no ratio set, until you add it to goals.yml). Measured from
 # pairs: each session of the variant with the parent's session nearest in
 # time, at most `window_days` apart; the pair's ratio is variant e1RM /
 # parent e1RM (each the session's best, strength_sessions).
@@ -26,16 +29,42 @@ library(dplyr)
 
 lift_ratio_defaults <- list(ratio_window_days = 14, ratio_min_pairs = 8)
 
-lift_ratio_pairs <- function(sessions, fc, window_days = 14) {
+# Every variant with its parent: goals.yml's first (in_model), then each
+# other lift of a lifts.csv group with one main lift. lift: the forecast's
+# key for the parent (bench, squat, ...), else the group's name; group: the
+# lifts.csv group (the page shows one group at a time).
+lift_variants <- function(fc, lifts = NULL) {
   refs <- unlist(fc$exercises %||% list())
   v <- fc$variants %||% list()
+  group_of <- function(ex) if (is.null(lifts)) NA_character_ else lifts$group[match(ex, lifts$exercise)]
+  configured <- tibble(variant = names(v) %||% character(),
+                       lift = unname(vapply(v, \(x) x$lift %||% NA_character_, "")),
+                       configured = unname(vapply(v, \(x) as.numeric(x$ratio %||% NA), 0)),
+                       placeholder = unname(vapply(v, \(x) isTRUE(x$placeholder), TRUE))) %>%
+    mutate(parent = unname(refs[lift]), in_model = TRUE)
+  listed <- if (is.null(lifts)) NULL else {
+    mains <- lifts %>% filter(main %in% TRUE) %>% filter(n() == 1, .by = group) %>%
+      select(group, parent = exercise)
+    lifts %>%
+      filter(!main %in% TRUE, !exercise %in% configured$variant) %>%
+      inner_join(mains, by = "group") %>%
+      transmute(variant = exercise,
+                lift = unname(vapply(parent, \(x) names(refs)[match(x, refs)] %||% NA_character_, "")),
+                lift = coalesce(lift, group),
+                configured = NA_real_, placeholder = FALSE, parent, in_model = FALSE)
+  }
+  bind_rows(configured, listed) %>%
+    filter(!is.na(parent)) %>%
+    mutate(group = unname(coalesce(group_of(variant), group_of(parent), lift)))
+}
+
+lift_ratio_pairs <- function(sessions, fc, window_days = 14, lifts = NULL) {
+  v <- lift_variants(fc, lifts)
   empty <- tibble(variant = character(), lift = character(), parent = character(), date = as.Date(character()),
                   parent_date = as.Date(character()), gap_days = numeric(), e1rm = numeric(),
                   parent_e1rm = numeric(), ratio = numeric(), top_set = character(), parent_top_set = character())
   s <- sessions %>% mutate(date = as.Date(date)) %>% filter(is.finite(e1rm), e1rm > 0)
-  out <- purrr::imap(v, function(x, name) {
-    parent <- unname(refs[x$lift])
-    if (length(parent) == 0 || is.na(parent)) return(NULL)
+  out <- purrr::pmap(list(v$variant, v$lift, v$parent), function(name, key, parent) {
     a <- s %>% filter(lift == name) %>% select(date, e1rm, top_set)
     p <- s %>% filter(lift == parent) %>% select(parent_date = date, parent_e1rm = e1rm, parent_top_set = top_set)
     if (nrow(a) == 0 || nrow(p) == 0) return(NULL)
@@ -45,19 +74,18 @@ lift_ratio_pairs <- function(sessions, fc, window_days = 14) {
       filter(gap_days <= window_days) %>%
       arrange(date, gap_days, parent_date) %>%
       distinct(date, .keep_all = TRUE) %>%                 # the nearest parent session (earlier on a tie)
-      transmute(variant = name, lift = x$lift, parent, date, parent_date, gap_days, e1rm, parent_e1rm,
+      transmute(variant = name, lift = key, parent, date, parent_date, gap_days, e1rm, parent_e1rm,
                 ratio = e1rm / parent_e1rm, top_set, parent_top_set)
   })
   bind_rows(empty, purrr::list_rbind(purrr::compact(out))) %>% arrange(variant, date)
 }
 
-measure_lift_ratios <- function(sessions, fc, settings = list(), boot = 2000, seed = 1) {
+# lifts: config/lifts.csv (exercise, group, main); without it, only the
+# variants in goals.yml
+measure_lift_ratios <- function(sessions, fc, settings = list(), boot = 2000, seed = 1, lifts = NULL) {
   s <- utils::modifyList(lift_ratio_defaults, settings[intersect(names(settings), names(lift_ratio_defaults))])
-  pairs <- lift_ratio_pairs(sessions, fc, s$ratio_window_days)
-  v <- fc$variants %||% list()
-  configured <- tibble(variant = names(v), lift = unname(vapply(v, \(x) x$lift %||% NA_character_, "")),
-                       configured = unname(vapply(v, \(x) as.numeric(x$ratio %||% NA), 0)),
-                       placeholder = unname(vapply(v, \(x) isTRUE(x$placeholder), TRUE)))
+  pairs <- lift_ratio_pairs(sessions, fc, s$ratio_window_days, lifts)
+  configured <- lift_variants(fc, lifts)
   summ <- if (nrow(pairs) == 0) {
     tibble(variant = character(), n_pairs = integer(), measured = numeric(), first_pair = as.Date(character()),
            last_pair = as.Date(character()), recent_n = integer(), recent = numeric())
@@ -77,10 +105,11 @@ measure_lift_ratios <- function(sessions, fc, settings = list(), boot = 2000, se
     left_join(ci, by = "variant") %>%
     mutate(n_pairs = coalesce(n_pairs, 0L), enough = n_pairs >= s$ratio_min_pairs,
            status = case_when(!enough ~ "too few pairs",
+                              !in_model ~ "not in goals.yml",
                               configured >= low & configured <= high ~ "set ratio within the interval",
                               TRUE ~ "set ratio outside the interval"),
            window_days = s$ratio_window_days, min_pairs = s$ratio_min_pairs) %>%
-    arrange(lift, variant)
+    arrange(group, desc(in_model), variant)
   list(ratios = ratios, pairs = pairs)
 }
 
