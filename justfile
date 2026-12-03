@@ -189,10 +189,15 @@ service-remove:
     loginctl disable-linger "$USER"
 
 # Set a lift variant's ratio in config/goals.yml and log it with a reason
-# (config/goal_log.csv); Strength > Variant ratios shows the measured ones.
+# (config/goal_log.csv); Analytics > Variant ratios shows the measured ones.
 # Example: just ratio-set "Pause Barbell Bench Press" 0.88 "measured, 25 pairs"
 ratio-set variant ratio reason:
     uv run python/goals_update.py ratio "{{ variant }}" {{ ratio }} --reason "{{ reason }}"
+
+# Add a lift variant to goals.yml (strength_forecast.variants) with its ratio, logged
+# Example: just ratio-add "Hack Squat" squat 1.05 "measured, 8 pairs"
+ratio-add variant lift ratio reason:
+    uv run python/goals_update.py ratio "{{ variant }}" {{ ratio }} --lift {{ lift }} --reason "{{ reason }}"
 
 # Move a lift's goal to another lift (strength.checkpoints_kg or single_ratio),
 # logged in config/goal_log.csv with the reason

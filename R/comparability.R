@@ -130,7 +130,8 @@ comparability_e1rm <- function(variables, fc, ratios) {
   refs <- unlist(fc$exercises %||% list())
   purrr::map(variables, function(v) {
     key <- names(refs)[e1rm_variable(unname(refs)) == v]
-    r <- if (is.null(ratios) || !length(key)) NULL else ratios[ratios$lift == key[1], ]
+    # The variants with a ratio set (those only measured convert nothing)
+    r <- if (is.null(ratios) || !length(key)) NULL else ratios[ratios$lift == key[1] & !is.na(ratios$configured), ]
     used <- if (is.null(r)) 0 else sum(!r$placeholder & !is.na(r$configured))
     check <- if (is.null(r) || !nrow(r)) "" else {
       n <- function(st) sum(r$status == st & !r$placeholder)
@@ -144,7 +145,7 @@ comparability_e1rm <- function(variables, fc, ratios) {
            status = if (used > 0) "homogenised" else "comparable as measured",
            detail = if (used > 0) sprintf("%d variant(s) converted onto the lift by the ratio set in goals.yml.%s", used, check)
                     else sprintf("Only the lift itself: no variant converted.%s", check),
-           evidence = "Strength › Variant ratios: measured and set")
+           evidence = "Analytics › Variant ratios: measured and set")
   }) %>%
     purrr::list_rbind()
 }

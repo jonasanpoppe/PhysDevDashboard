@@ -124,7 +124,7 @@ check_views <- function(con) {
     m <- regmatches(sc$summary, regexec("the (\\w+) curve × ([0-9.]+)", sc$summary))
     for (i in which(lengths(m) == 3)) {
       lift <- m[[i]][2]; used <- as.numeric(m[[i]][3])
-      set <- vr$configured[vr$lift == lift]
+      set <- vr$configured[vr$lift == lift & !is.na(vr$configured)]
       same(sprintf("variant ratio (%s)", sc$id[i]), "Scenarios", used, "Strength, variant ratios",
            if (length(set) && any(abs(set - used) < 1e-9)) used else set[1])
     }

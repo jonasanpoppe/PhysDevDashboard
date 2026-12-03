@@ -115,13 +115,18 @@ plot_strength_standards <- function(now, standards, pal = physdev) {
 }
 
 # ratios, pairs: measure_lift_ratios() (strength_variant_ratios,
-# strength_ratio_pairs). Per variant: its pairs (faint dots), their median
-# with its interval (ink; hollow while there are too few pairs to offer it),
-# and the ratio set in goals.yml (tick; dashed while a placeholder).
+# strength_ratio_pairs), usually one lift group's. Per variant: its pairs
+# (faint dots), their median with its interval (ink; hollow while there are
+# too few pairs to offer it), and the ratio set in goals.yml (tick; dashed
+# while a placeholder; none for a variant only measured).
 plot_strength_ratios <- function(ratios, pairs, pal = physdev) {
-  r <- ratios %>% mutate(label = sprintf("%s (%s)", variant, lift))
+  # One parent: named on the axis; several: beside each variant
+  one_parent <- length(unique(ratios$parent)) == 1
+  r <- ratios %>% mutate(label = if (one_parent) variant else sprintf("%s (%s)", variant, lift))
   rows <- r$label
   y <- function(v) match(r$label[match(v, r$variant)], rows)
+  pairs <- filter(pairs, variant %in% r$variant)
+  set <- filter(r, !is.na(configured))
   p <- pairs %>% mutate(y = y(variant))
   m <- r %>% filter(n_pairs > 0) %>% mutate(y = y(variant))
   note <- r %>% mutate(y = y(variant),
@@ -131,10 +136,10 @@ plot_strength_ratios <- function(ratios, pairs, pal = physdev) {
   ggplot() +
     geom_point(data = p, aes(x = ratio, y = y), colour = pal$accent_light, alpha = 0.6, size = 1.6,
                position = position_jitter(height = 0.12, width = 0, seed = 1)) +
-    geom_segment(data = filter(r, !placeholder) %>% mutate(y = y(variant)),
+    geom_segment(data = filter(set, !placeholder) %>% mutate(y = y(variant)),
                  aes(x = configured, xend = configured, y = y - 0.32, yend = y + 0.32),
                  colour = pal$accent, linewidth = 1.1) +
-    geom_segment(data = filter(r, placeholder) %>% mutate(y = y(variant)),
+    geom_segment(data = filter(set, placeholder) %>% mutate(y = y(variant)),
                  aes(x = configured, xend = configured, y = y - 0.32, yend = y + 0.32),
                  colour = pal$accent, linewidth = 0.8, linetype = "22") +
     geom_segment(data = filter(m, !is.na(low)), aes(x = low, xend = high, y = y, yend = y),
@@ -145,6 +150,7 @@ plot_strength_ratios <- function(ratios, pairs, pal = physdev) {
     geom_text(data = note, aes(x = xr[2], y = y + 0.4, label = text), hjust = 1, size = 2.9, colour = pal$fg_muted) +
     scale_y_continuous(breaks = seq_along(rows), labels = rows, expand = expansion(add = 0.6)) +
     scale_x_continuous(expand = expansion(mult = 0.04)) +
-    labs(x = "Ratio: variant e1RM ÷ parent lift e1RM", y = NULL) +
+    labs(x = if (one_parent) sprintf("Ratio: variant e1RM ÷ %s e1RM", ratios$parent[1])
+             else "Ratio: variant e1RM ÷ parent lift e1RM", y = NULL) +
     theme_physdev(grid = "x", pal = pal)
 }

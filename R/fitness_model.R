@@ -13,6 +13,10 @@ library(dplyr)
 #   rate, duration and time into the ride, with a bootstrap interval.
 # - The power is itself an estimate (±15%): the interval says how well the
 #   model is pinned down, not how accurate the watts are.
+# - Per ascent: its watts moved to the reference conditions with the
+#   model's slopes (heart rate, duration, time into the ride; not the
+#   season), watts_at_ref; per week their median (fitness_weeks()). A
+#   season's mean of watts_at_ref is its estimate at the reference (OLS).
 
 # hr_era_of(): R/common.R (shared with the plan bands)
 
@@ -75,10 +79,24 @@ fit_efficiency <- function(fe, settings) {
     ci_high = apply(coef_boot, 1, stats::quantile, 0.975, na.rm = TRUE)
   )
 
+  b <- coef(fit)
   list(fit = fit, seasons = seasons, coefs = coefs,
        efforts = fe %>% mutate(residual_w = unname(residuals(fit)),
+                               watts_at_ref = power_w + b[["hr_end"]] * (s$ref_hr_bpm - hr_end) +
+                                 b[["log(moving_s)"]] * (log(s$ref_duration_s) - log(moving_s)) +
+                                 b[["hrs_into_ride"]] * (s$ref_hours_into_ride - hrs_into_ride),
                                season = as.integer(as.character(season))),
        reference = s[c("ref_hr_bpm", "ref_duration_s", "ref_hours_into_ride")])
+}
+
+# Per week (from Monday) and season: the median of the ascents' watts at
+# the reference conditions, and how many ascents. A model output: the
+# adjustment uses the fitted slopes, and the watts are estimates.
+fitness_weeks <- function(model) {
+  model$efforts %>%
+    mutate(week = as.Date(date) - (as.integer(format(as.Date(date), "%u")) - 1L)) %>%   # its Monday
+    summarise(.by = c(season, week), n = n(), watts_at_ref = stats::median(watts_at_ref)) %>%
+    arrange(week)
 }
 
 # Daily riding and running hours (moving time), every calendar day from the
@@ -161,6 +179,7 @@ write_fitness_tables <- function(model, load, check, db_path = "db/health.db") {
                              ref_hours_into_ride = model$reference$ref_hours_into_ride),
                     overwrite = TRUE)
   DBI::dbWriteTable(con, "fitness_coefficients", model$coefs, overwrite = TRUE)
+  DBI::dbWriteTable(con, "fitness_weeks", fitness_weeks(model), overwrite = TRUE)
   DBI::dbWriteTable(con, "fitness_load_check", check, overwrite = TRUE)
   message("✓ fitness tables written (", nrow(model$seasons), " seasons)")
   invisible(TRUE)

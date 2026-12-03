@@ -135,7 +135,7 @@ test_that("the app starts and renders the Vitals plot", {
     expect_gt(nchar(output$`engine-fitness-plot`$src), 1000)
     expect_match(as.character(output$`engine-fitness-headline`$html), "340 W in 2031 against 360 W in 2030")
     expect_match(as.character(output$`engine-fitness-headline`$html), "includes zero")
-    expect_match(as.character(output$`engine-fitness-footer`$html), "bootstrap intervals")
+    expect_match(as.character(output$`engine-fitness-footer`$html), "moved to 150 bpm")
     # Training load, with the load check
     expect_gt(nchar(output$`engine-load-plot`$src), 1000)
     expect_match(as.character(output$`engine-load-footer`$html), "No clear effect")
@@ -170,6 +170,8 @@ test_that("the app starts and renders the Vitals plot", {
       expect_gt(nchar(output$`strength-plot`$src), 1000)
     }
     expect_match(output$`strength-summary`, "3 session bests \u00B7 Wathen formula")
+    # Analytics › Variant ratios: a database without the ratio tables says so
+    expect_error(output$`ratios-plot`, "No variants")
     expect_match(as.character(output$`strength-footer`$html), "back squat")
     # Forecast: chart, both tables, the start value named in the footer
     session$setInputs(`strength-figure` = "forecast", `strength-fc_lift` = "bench", `strength-fc_aptitude` = 0.8,

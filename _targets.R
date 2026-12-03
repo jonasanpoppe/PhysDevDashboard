@@ -412,7 +412,7 @@ list(
   # (R/lift_ratios.R; a proposal: just ratio-set applies one)
   tar_target(
     lift_ratios,
-    measure_lift_ratios(strength_sessions, goals_config$strength_forecast, athlete_config$strength) %>%
+    measure_lift_ratios(strength_sessions, goals_config$strength_forecast, athlete_config$strength, lifts = lifts) %>%
       write_lift_ratio_tables(db_path = "db/health.db")
   ),
 
