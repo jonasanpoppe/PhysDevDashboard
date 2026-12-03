@@ -84,6 +84,14 @@ strength_server <- function(id) {
                     gap_cap_days = as.numeric(input$fc_gap %||% st$gap_cap_days))
     })
     fc_threshold <- reactive(fc_thresholds[fc_thresholds$lift == fc_st()$lift, ])
+    # The band calibrated by the backtest (R/backtest.R): around the chosen
+    # curve, from its start; none until the lift has a track record
+    fc_cal_tab <- if (db_has_table("forecast_calibration")) query("SELECT * FROM forecast_calibration") else NULL
+    fc_cal <- reactive({
+      cal <- calibration_for(fc_cal_tab, fc_st()$exercise)
+      f <- fc()
+      calibrated_curve(f$curve %>% filter(band == "chosen") %>% select(date, e1rm), cal)
+    })
 
     output$summary <- renderText({
       sprintf("%d session bests · %s formula · last session %s",
@@ -105,7 +113,7 @@ strength_server <- function(id) {
                              th$threshold_kg, th$attempt_e1rm_kg,
                              from = if (identical(input$fc_period, "all")) NULL else st$round_start - 90,
                              monthly = !identical(input$fc_history, "sessions"),
-                             target_label = forecast_target_label(st), pal = pal)
+                             target_label = forecast_target_label(st), calibrated = fc_cal(), pal = pal)
         },
         targets = plot_strength_targets(now, targets, ceilings, pal = pal),
         standards = plot_strength_standards(now, strength_standards, pal = pal))
@@ -122,9 +130,17 @@ strength_server <- function(id) {
       apt <- f$params$aptitude[2]
       cells <- if (!is.na(st$target_kg)) {
         tt <- forecast_targets(f, st$target_kg)
-        tags$tr(tags$td(paste("Target", forecast_target_label(st))),
-                tags$td(when(tt$date[tt$band == "p10"])), tags$td(when(tt$date[tt$band == "chosen"])),
-                tags$td(when(tt$date[tt$band == "p90"])), tags$td(when(tt$date[tt$band == "straight line"])))
+        cc <- fc_cal()
+        cr <- calibrated_reach(cc, st$target_kg)
+        tagList(
+          tags$tr(tags$td(paste("Target", forecast_target_label(st))),
+                  tags$td(when(tt$date[tt$band == "p10"])), tags$td(when(tt$date[tt$band == "chosen"])),
+                  tags$td(when(tt$date[tt$band == "p90"])), tags$td(when(tt$date[tt$band == "straight line"]))),
+          # The dates to go by: the band calibrated by the backtest, late to early
+          if (!is.null(cc)) tags$tr(class = "fw-semibold",
+                                    tags$td("Target, band calibrated by the backtest"),
+                                    tags$td(when(cr$late)), tags$td(when(tt$date[tt$band == "chosen"])),
+                                    tags$td(when(cr$early)), tags$td("")))
       }
       attempt <- time_to_target(f$params, th$attempt_e1rm_kg, f$t_now, f$from)
       best <- function(kg, reps, date) if (is.na(kg)) "–" else sprintf("%g × %d (%s)", kg, as.integer(reps), format(as.Date(date), "%b %Y"))
@@ -167,7 +183,7 @@ strength_server <- function(id) {
             if (isTRUE(fc()$fitted)) sprintf("Fitted to %d sessions since %s.", nrow(fc()$round), format(st$round_start, "%d %b %Y"))
             else sprintf("Too few sessions to fit: starts at %g kg on %s (%s) with τ = %.1f months from the first round.",
                          st$start_e1rm_kg, format(st$start_date, "%d %b %Y"), st$start_note, st$tau_start),
-            "Green: the chosen aptitude, band p10–p90. Blue: the first round's fit (solid where fitted, dashed after; shaded to the logarithmic shape). Dates assume training goes on without further gaps; read them to within a season.",
+            "Green: the chosen aptitude, band p10–p90 (where the lift could top out). Dashed: the band calibrated by the backtest (Analytics › Track record): the curve plus how far the outcome actually fell from it that many weeks ahead, 8 times in 10; the dates to go by are in its row below. Blue: the first round's fit (solid where fitted, dashed after; shaded to the logarithmic shape). Dates assume training goes on without further gaps; read them to within a season.",
             "On the bar counts loads actually lifted; the attempt level is the e1RM at which a single at the threshold is likely."
           )
         },

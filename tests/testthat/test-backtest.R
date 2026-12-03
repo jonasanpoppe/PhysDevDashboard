@@ -133,3 +133,34 @@ test_that("the figures draw: the overview grid and one forecast over time with i
   expect_true(any(vapply(p$layers, \(l) inherits(l$geom, "GeomHline"), logical(1))))   # the target
   expect_null(plot_track_record_grid(track_record(bt[0, ])))
 })
+
+test_that("the calibration is the outcome's spread around the forecast, per horizon, from zero now", {
+  bt <- tibble::tibble(forecast = "strength", series = "Bench", horizon_weeks = rep(c(4, 8), each = 10),
+                       predicted = 100, actual = 100 + c(-5:4, 2 * (-5:4)), nominal = 0.8)
+  sr <- tibble::tibble(forecast = "strength", series = "Bench", measure = "Invented Press")
+  cal <- forecast_calibration(bt, sr)
+  expect_equal(cal$measure, c("Invented Press", "Invented Press"))
+  expect_equal(cal$low_offset, unname(c(quantile(-5:4, 0.1), quantile(2 * (-5:4), 0.1))))
+  expect_equal(cal$high_offset, unname(c(quantile(-5:4, 0.9), quantile(2 * (-5:4), 0.9))))
+  o <- calibrated_offsets(cal, c(0, 2, 4, 6, 8, 20))
+  expect_equal(o$low[1], 0)                                   # nothing to widen now
+  expect_equal(o$low[2], cal$low_offset[1] / 2)               # halfway to 4 weeks
+  expect_equal(o$low[4], mean(cal$low_offset))                # between 4 and 8
+  expect_equal(o$low[6], cal$low_offset[2])                   # held beyond the longest horizon
+  expect_null(calibration_for(cal, "Nope"))
+  # Measured narrower further ahead: held at the shorter horizon's width
+  narrow <- tibble::tibble(horizon_weeks = c(4, 8), low_offset = c(-6, -2), high_offset = c(5, 1))
+  expect_equal(calibrated_offsets(narrow, 8), list(low = -6, high = 5))
+  # Too few checks at a horizon: no calibration there
+  expect_equal(nrow(forecast_calibration(bt[1:3, ], sr)), 0)
+})
+
+test_that("a calibrated curve reaches a target early on its high edge and late on its low edge", {
+  cal <- tibble::tibble(horizon_weeks = 4, low_offset = -10, high_offset = 10)
+  curve <- tibble::tibble(date = as.Date("2030-01-01") + 7 * 0:40, e1rm = 100 + 0:40)
+  cc <- calibrated_curve(curve, cal)
+  r <- calibrated_reach(cc, 112)
+  expect_true(r$early < as.Date("2030-01-01") + 7 * 12)       # the curve itself gets there in week 12
+  expect_true(r$late > as.Date("2030-01-01") + 7 * 12)
+  expect_true(is.na(calibrated_reach(cc, 500)$late))
+})

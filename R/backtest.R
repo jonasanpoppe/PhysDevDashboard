@@ -1,6 +1,6 @@
 library(dplyr)
 
-# The forecasts' track record (Milestone 13: Backtest, step 0): each forecast
+# The forecasts' track record (Milestone 1.3: Backtest, step 0): each forecast
 # refitted from past dates (origins) with only the data up to them, its
 # prediction at each horizon checked against what happened. Per forecast and
 # horizon: the typical error, the bias, how often the outcome fell inside the
@@ -225,6 +225,70 @@ backtest_series <- function(bt, targets, lift_settings, weight_target = NA_real_
   bind_rows(strength, weight)
 }
 
+# ── Calibrated bands ───────────────────────────────────────────────────────────
+
+# How far the outcome fell from the forecast, per forecast, series (with its
+# measure: the exercise, or "trend weight") and horizon: the quantiles of
+# actual − predicted that make the band hold its nominal share (strength
+# 80%: 10th–90th; weight 68%: 16th–84th). A model output, labelled
+# "calibrated by the backtest" wherever it is shown. series: backtest_series().
+forecast_calibration <- function(bt, series = NULL, min_checks = BACKTEST_DEFAULTS$min_checks) {
+  if (is.null(bt) || !nrow(bt)) {
+    return(tibble(forecast = character(), series = character(), measure = character(), horizon_weeks = numeric(),
+                  n = integer(), low_offset = numeric(), high_offset = numeric(), nominal = numeric()))
+  }
+  out <- bt %>%
+    mutate(off = actual - predicted) %>%
+    summarise(n = n(), nominal = first(nominal),
+              low_offset = stats::quantile(off, (1 - nominal) / 2, names = FALSE),
+              high_offset = stats::quantile(off, 1 - (1 - nominal) / 2, names = FALSE),
+              .by = c(forecast, series, horizon_weeks)) %>%
+    filter(n >= min_checks)
+  measures <- if (!is.null(series)) distinct(series, forecast, series, measure) else
+    distinct(out, forecast, series) %>% mutate(measure = series)
+  out %>% left_join(measures, by = c("forecast", "series")) %>%
+    select(forecast, series, measure, horizon_weeks, n, low_offset, high_offset, nominal) %>%
+    arrange(forecast, series, horizon_weeks)
+}
+
+# The calibrated band's offsets `weeks` ahead (vectors): interpolated between
+# the horizons, from 0 at 0 weeks; beyond the longest horizon held at its
+# value (no evidence further out). The band never narrows further ahead: a
+# horizon measured narrower than a shorter one (fewer, overlapping checks)
+# keeps the shorter one's width. cal: the rows of forecast_calibration for
+# one forecast and series. NULL when there are none.
+calibrated_offsets <- function(cal, weeks) {
+  if (is.null(cal) || !nrow(cal)) return(NULL)
+  cal <- arrange(cal, horizon_weeks)
+  h <- c(0, cal$horizon_weeks)
+  at <- function(v) stats::approx(h, v, xout = pmax(weeks, 0), rule = 2)$y
+  list(low = at(cummin(c(0, cal$low_offset))), high = at(cummax(c(0, cal$high_offset))))
+}
+
+# The calibration for an exercise (strength) or the weight
+calibration_for <- function(calibration, measure) {
+  if (is.null(calibration) || !nrow(calibration)) return(NULL)
+  out <- calibration[calibration$measure == measure, ]
+  if (nrow(out)) out else NULL
+}
+
+# A forecast curve's calibrated band: curve (date, e1rm) from its first date
+# on, plus the offsets that far ahead. NULL without a calibration.
+calibrated_curve <- function(curve, cal) {
+  if (is.null(cal) || is.null(curve) || !nrow(curve)) return(NULL)
+  curve <- arrange(curve, date)
+  o <- calibrated_offsets(cal, as.numeric(as.Date(curve$date) - min(as.Date(curve$date))) / 7)
+  tibble(date = as.Date(curve$date), mid = curve$e1rm, low = curve$e1rm + o$low, high = curve$e1rm + o$high)
+}
+
+# When the calibrated band's edges reach `target`: early (the high edge) and
+# late (the low edge); NA when not within the curve
+calibrated_reach <- function(cc, target) {
+  first <- function(v) { i <- which(v >= target - 1e-9); if (length(i)) cc$date[i[1]] else as.Date(NA) }
+  if (is.null(cc) || is.na(target)) return(list(early = as.Date(NA), late = as.Date(NA)))
+  list(early = first(cc$high), late = first(cc$low))
+}
+
 write_backtest_tables <- function(bt, series = NULL, s = BACKTEST_DEFAULTS, db_path = "db/health.db") {
   tr <- track_record(bt, s)
   con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), db_path)
@@ -232,8 +296,10 @@ write_backtest_tables <- function(bt, series = NULL, s = BACKTEST_DEFAULTS, db_p
   DBI::dbWriteTable(con, "forecast_backtest", bt, overwrite = TRUE)
   DBI::dbWriteTable(con, "forecast_track_record", tr, overwrite = TRUE)
   if (!is.null(series)) DBI::dbWriteTable(con, "forecast_backtest_series", series, overwrite = TRUE)
+  cal <- forecast_calibration(bt, series, s$min_checks)
+  DBI::dbWriteTable(con, "forecast_calibration", cal, overwrite = TRUE)
   failed <- tr %>% filter(status %in% c("no skill", "band too narrow"))
   message("✓ forecast_backtest written (", nrow(bt), " checks)",
           if (nrow(failed)) paste0("; ", nrow(failed), " forecast/horizon pairs fail their check (Analytics › Track record)"))
-  invisible(list(backtest = bt, track_record = tr))
+  invisible(list(backtest = bt, track_record = tr, calibration = cal))
 }

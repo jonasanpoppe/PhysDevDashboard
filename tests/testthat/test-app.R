@@ -91,23 +91,6 @@ test_that("the app starts and renders the Vitals plot", {
     # The Reliquary's footer no longer carries the card prompt
     expect_no_match(rel, "Card prompt")
 
-    # Corporate mode: plain words on Home, neutral chart colours, and back
-    session$setInputs(corporate = TRUE)
-    home <- as.character(output$`oath-page`$html)
-    expect_match(home, "2030 goals")
-    expect_match(home, "oath-corporate")
-    expect_match(home, "no catch-up after a missed week")   # the rules, not their plain title twice
-    expect_no_match(home, "The Wandering Squire")
-    expect_no_match(home, sprintf("level %d<", level))
-    rel <- as.character(output$`reliquary-page`$html)
-    expect_match(rel, "Milestones")
-    expect_no_match(rel, "the Chalice")
-    expect_match(home, "Example Hill without stopping")
-    session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE, `vitals-range` = "all")
-    expect_gt(nchar(output$`vitals-plot`$src), 1000)
-    session$setInputs(corporate = FALSE)
-    expect_match(as.character(output$`oath-page`$html), "The Wandering Squire")
-
     session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE)
     for (range in c("90", "365", "all")) {
       session$setInputs(`vitals-range` = range)
@@ -299,7 +282,7 @@ test_that("PDD_REVIEWS=session (the demo): a visit reviews in its own copy, the 
   expect_false(file.exists(file.path(dir, "session")))
 })
 
-test_that("PDD_LOOK=corporate (the demo) starts every session corporate, the switch untouched", {
+test_that("PDD_LOOK=corporate (the demo): plain words on the oath pages, neutral chart colours", {
   dir <- withr::local_tempdir()
   fake <- write_fake_app_db(dir)
   dir.create(file.path(dir, "relics"))
@@ -307,8 +290,17 @@ test_that("PDD_LOOK=corporate (the demo) starts every session corporate, the swi
   app <- shiny::shinyAppDir(testthat::test_path("..", "..", "app"))
   shiny::testServer(app, {
     home <- as.character(output$`oath-page`$html)
+    expect_match(home, "2030 goals")
     expect_match(home, "oath-corporate")
+    expect_match(home, "no catch-up after a missed week")   # the rules, not their plain title twice
+    expect_match(home, "Example Hill without stopping")
     expect_no_match(home, "The Wandering Squire")
+    expect_no_match(home, "level \\d+<")
+    rel <- as.character(output$`reliquary-page`$html)
+    expect_match(rel, "Milestones")
+    expect_no_match(rel, "the Chalice")
+    session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE, `vitals-range` = "all")
+    expect_gt(nchar(output$`vitals-plot`$src), 1000)
   })
   # Without it (your app): the oath look
   withr::local_envvar(PDD_LOOK = NA)

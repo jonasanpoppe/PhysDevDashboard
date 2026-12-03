@@ -5,7 +5,7 @@ with the best tool for each layer rather than the most familiar one.
 
 Earlier Claude dashboards (a weight and strength tracker; strength and cycling
 projections) were the design reference for which views matter. The Shiny app
-has replaced them (Milestone 7: Scenarios).
+has replaced them (Milestone 1.0.7: Scenarios).
 
 ## Principles
 
@@ -26,7 +26,7 @@ has replaced them (Milestone 7: Scenarios).
    `config/*.csv`: goals, zones, bikes, climbs, overrides) is gitignored; each
    file has a committed `*.example.*` twin with invented values.
 6. **Keep the old tracker running** until the app covers each of its views.
-   Met in Milestone 7: Scenarios; the old dashboards and `mf_refresh.py`
+   Met in Milestone 1.0.7: Scenarios; the old dashboards and `mf_refresh.py`
    are retired.
 
 ## Architecture
@@ -97,10 +97,14 @@ histograms (in R, incremental). The analysis stays in `targets`.
 ## Milestones
 
 A milestone takes as many branches and PRs as it needs. Each heading carries
-the milestone's number, its short name (say "Milestone 13: Backtest", never
+the milestone's number, its short name (say "Milestone 1.3: Backtest", never
 the number alone) and its state, and the line under it lists the PRs that
-built it, so every PR can be traced to the milestone it fits. Each PR has a short note on
-what you learned.
+built it, so every PR can be traced to the milestone it fits. Each PR has a
+short note on what you learned.
+
+A milestone's number says which release it belongs to: the release, then
+its place in it. v1.0's are 1.0.1 to 1.0.10; from v1.1 on, the release's
+major number and a count (v1.1's 1.1 to 1.5, v2.0's 2.1 onwards).
 
 **v1.0** is every milestone done by its own "done when", the app dependable
 on a phone, and the release: a README for the public repo (what it is, the
@@ -109,7 +113,7 @@ updated. Every milestone was done on 30 Nov 2026; the tag `v1.0` marks
 the release. The
 always-on machine and new features come after, in v1.x.
 
-### Milestone 1: Foundations · done
+### Milestone 1.0.1: Foundations · done
 
 *Learn: Linux filesystem and permissions, `uv`, `just`, `restic`. PRs: #3.*
 
@@ -133,7 +137,7 @@ always-on machine and new features come after, in v1.x.
 **Done when:** a fresh clone runs `just doctor && just build-fixture && just test`
 green without any real data.
 
-### Milestone 2: Weigh-in · done
+### Milestone 1.0.2: Weigh-in · done
 
 *Slice: weight vs. plan.*
 
@@ -154,7 +158,7 @@ green without any real data.
 **Done when:** dropping a new export and running `just build` updates the view,
 and CI is green.
 
-### Milestone 3: Strength gate · done
+### Milestone 1.0.3: Strength gate · done
 
 *Slice: strength, golden-tested against the reference.*
 
@@ -183,7 +187,7 @@ and CI is green.
 **Done when:** the golden test matches to within rounding. If it doesn't, stop
 and resolve the difference before anything else.
 
-### Milestone 4: Rides · done
+### Milestone 1.0.4: Rides · done
 
 *Learn: REST APIs, incremental pulls, timezones. PRs: #10.*
 
@@ -196,7 +200,7 @@ and resolve the difference before anything else.
 
 **Done when:** a new ride appears after `just fetch && just build`.
 
-### Milestone 5: Climbs · done
+### Milestone 1.0.5: Climbs · done
 
 *Slice: climbs (OAuth2).*
 
@@ -221,7 +225,7 @@ and resolve the difference before anything else.
 **Done when:** an expired token refreshes without manual steps, and the
 golden tests pass.
 
-### Milestone 6: Recovery · done
+### Milestone 1.0.6: Recovery · done
 
 *Slice: recovery and history.*
 
@@ -237,7 +241,7 @@ golden tests pass.
 
 **Done when:** the old loaders in `_targets.R` are gone.
 
-### Milestone 7: Scenarios · done
+### Milestone 1.0.7: Scenarios · done
 
 *Learn: modelling inside an app, `targets` for analysis, `shinytest2`. PRs:
 #8, #15, #16, #17.*
@@ -255,7 +259,7 @@ and `mf_refresh.py` and the old Claude dashboards are no longer needed. Met:
 the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 (trend weight, e1RM) is in the app with golden tests.
 
-### Milestone 8: Remote access · done
+### Milestone 1.0.8: Remote access · done
 
 *Learn: private networking, services and timers, containers. PRs: #33,
 #37 (Tailscale is set up outside the repo).*
@@ -274,7 +278,7 @@ the Scenarios tab and the verdicts on Home's cards; what `mf_refresh.py` did
 **Done when:** whenever WSL runs, the app opens on your phone over Tailscale
 only, without being started by hand, and the weekly update runs by itself.
 
-### Milestone 9: Polish · done
+### Milestone 1.0.9: Polish · done
 
 *Finishing touches.*
 
@@ -301,7 +305,7 @@ only, without being started by hand, and the weekly update runs by itself.
 phone at once, and what the inventory marks as yours to change is set in
 config, not code.
 
-### Milestone 10: Analytics · done
+### Milestone 1.0.10: Analytics · done
 
 *Learn: lagged correlation, detrending, homogenising across devices. PRs:
 #11, #13, #14.*
@@ -320,10 +324,11 @@ each other, with device eras kept apart.
 ## v1.1: Lose the noise
 
 v1.0 built every view; v1.1 makes the numbers in them trustworthy and the
-plan's numbers deliberate. In this order; the small items of Milestone 14:
-Readability ride along whenever they fit.
+plan's numbers deliberate. In this order (1.5 whenever you audit, 1.8
+alongside 1.6 and 1.7); the small items of Milestone 1.4: Readability ride
+along whenever they fit.
 
-### Milestone 11: Clean inputs · done
+### Milestone 1.1: Clean inputs · done
 
 *Learn: data validation, anomaly detection. PRs: #41, #42, #43, #44, #45, #46, #47, #48, #49, #50.*
 
@@ -340,7 +345,7 @@ Readability ride along whenever they fit.
 **Done when:** every variable a page shows has its anomaly check, and a
 flagged value says why on the page that shows it.
 
-### Milestone 12: Cross-device · done
+### Milestone 1.2: Cross-device · done
 
 *Comparable across devices.*
 
@@ -362,26 +367,23 @@ flagged value says why on the page that shows it.
 homogenised with its interval, or marked as not comparable, with the
 reason.
 
-### Milestone 13: Backtest · next
+### Milestone 1.3: Backtest · next
 
-*The plan's numbers: the forecasts' track record first, then the goals review.*
+*The forecasts' track record.*
 
-*Learn: goal setting, forecast validation, sensitivity of projections. PRs:
-#58.*
+*Learn: forecast validation, calibration. PRs: #58, #61.*
 
-- First, the forecasts' track record: the strength and weight forecasts
-  refitted from past dates and checked against what happened (error, how
-  often the outcome fell inside the band, skill against a naive forecast),
-  so the goals review knows which forecasts to trust.
-- A review of the goals, then what depends on them: the Scenarios
-  follow-ups, the Reliquary's defaults checked against the data, the year
-  plan as config (Sunday blocks, monthly km targets).
+- The forecasts' track record: the strength and weight forecasts refitted
+  from past dates and checked against what happened (error, how often the
+  outcome fell inside the band, skill against a naive forecast), so the
+  goals review knows which forecasts to trust.
+- A band that fails its check gets a band calibrated by the backtest
+  beside it, labelled as such, on every page that shows the forecast.
 
-**Done when:** every forecast shows its track record, every number in
-`config/goals.yml` is one you chose on purpose, and the views that judge it
-agree.
+**Done when:** every forecast shows its track record, and one whose band
+fails its check shows the calibrated band beside it.
 
-### Milestone 14: Readability · done
+### Milestone 1.4: Readability · done
 
 *Reading the numbers.*
 
@@ -393,6 +395,80 @@ agree.
 
 **Done when:** a page says how current its numbers are and how to read them
 without a wall of text.
+
+### Milestone 1.5: Graph audit
+
+*Learn: reviewing figures, visual design.*
+
+- An inventory of every figure in the app: its page, what it shows, the
+  data behind it, its footer.
+- You audit each one: keep, change, move to another page, or drop. The
+  changes follow page by page, one PR each; figures in your own style
+  (a follow-up from #11) belong here.
+
+**Done when:** every figure has been audited, and the changes the audit
+asks for are in.
+
+### Milestone 1.6: Target odds
+
+*Learn: bias correction, probabilistic targets.*
+
+- The forecast corrected by its typical miss in the backtest, so its
+  middle is an honest 50%.
+- The odds of a number by a date, and the number that is 50% by a date.
+- Progress during a cut compared with outside one, so a stage set during
+  a cut expects what a cut allows.
+
+**Done when:** for any lift or the weight, the app gives the corrected
+forecast and the odds of a number by a date, from the track record.
+
+### Milestone 1.7: Staged quests
+
+*Learn: multi-stage goals, configurable gates.*
+
+- A quest can have several stages, each a number by a date, set in
+  `config/goals.yml` (one source) and each a gate on the Roadmap.
+- The quest card and the Scenarios show the stage you are on and the odds
+  of the next.
+
+**Done when:** a quest with stages shows them on its card, in the
+Scenarios and on the Roadmap, and the build checks they agree.
+
+### Milestone 1.8: Variant sessions
+
+*Learn: pooling related measurements.*
+
+- A variant's sessions, converted by its ratio, count toward its parent
+  lift's forecast fit, labelled, once the ratio is set; the measured
+  sessions stay apart.
+
+**Done when:** a lift trained mostly as a variant has a forecast fit
+from the converted sessions, with its source shown.
+
+### Milestone 1.9: Goals review
+
+*Learn: goal setting, decision records.*
+
+- A list generated from `config/goals.yml` (so nothing is missed): every
+  number, where it came from, and beside it a proposal with its odds by
+  its date (1.6) and stages (1.7). You mark each keep, change or
+  placeholder; the changes are written and logged.
+- Then what depends on them: the Scenarios follow-ups, the Reliquary's
+  defaults checked against the data, the year plan as config.
+
+**Done when:** every number in `config/goals.yml` is one you chose on
+purpose, with its odds beside it, and the views that judge it agree.
+
+### Milestone 1.10: Target check
+
+*Learn: calibrating goals.*
+
+- Over the year, how many of the targets set at 50% were hit by their
+  date: about half means they were set well; nearly all, too easy; almost
+  none, too hard. Shown beside the forecasts' track record.
+
+**Done when:** the targets' own hit rate is shown and updates with every
+build.
 
 ## Checklist for every PR
 

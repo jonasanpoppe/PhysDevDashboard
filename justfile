@@ -199,6 +199,12 @@ ratio-set variant ratio reason:
 ratio-add variant lift ratio reason:
     uv run python/goals_update.py ratio "{{ variant }}" {{ ratio }} --lift {{ lift }} --reason "{{ reason }}"
 
+# Move a lift's goal to another lift (strength.checkpoints_kg or single_ratio),
+# logged in config/goal_log.csv with the reason
+# Example: just goal-lift checkpoints_kg "Front Squat" "Barbell Back Squat" "the quest moved"
+goal-lift mapping old new reason:
+    uv run python/goals_update.py lift {{ mapping }} "{{ old }}" "{{ new }}" --reason "{{ reason }}"
+
 # Run the R tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'

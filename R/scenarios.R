@@ -71,6 +71,35 @@ weight_eta <- function(as_of, now_kg, rate, goal) {
   pace_eta(as_of, now_kg, utils::modifyList(goal, list(rate_kg_per_week = rate)))
 }
 
+# The recent pace's band calibrated by the backtest (R/backtest.R): the pace
+# path (without stopping at the target) plus the outcome offsets measured
+# `weeks` ahead. dates: from `from` on; cal: forecast_calibration's rows for
+# the trend weight.
+calibrated_weight_path <- function(dates, from, now_kg, rate, goal, cal) {
+  free <- utils::modifyList(goal, list(rate_kg_per_week = rate, target_kg = -Inf))
+  mid <- pace_curve(dates, from, now_kg, free)
+  o <- calibrated_offsets(cal, as.numeric(as.Date(dates) - as.Date(from)) / 7)
+  list(mid = mid, low = mid + o$low, high = mid + o$high)
+}
+
+# The first date the calibrated band's light edge (fast) and heavy edge
+# (slow) reach the target, over the next five years; NA when never
+calibrated_weight_eta <- function(from, now_kg, rate, goal, cal) {
+  dates <- as.Date(from) + 0:(5 * 365)
+  b <- calibrated_weight_path(dates, from, now_kg, rate, goal, cal)
+  first <- function(kg) { i <- which(kg <= goal$target_kg); if (length(i)) dates[i[1]] else as.Date(NA) }
+  list(fast = first(b$low), slow = first(b$high))
+}
+
+# How far ahead the recent pace has beaten "no change" (the backtest's
+# longest horizon with skill), in weeks; NA without a track record
+weight_skill_weeks <- function(track_record) {
+  if (is.null(track_record) || !nrow(track_record)) return(NA_real_)
+  ok <- track_record$forecast == "weight" & track_record$status != "too few checks" &
+    !is.na(track_record$skill) & track_record$skill > 0
+  if (any(ok)) max(track_record$horizon_weeks[ok]) else 0
+}
+
 scenario_weight <- function(quest, data, as_of, a) {
   as_of <- as.Date(as_of)
   w <- data$weight %>% filter(as.Date(date) <= as_of, !is.na(trend_kg)) %>% arrange(date)
@@ -82,14 +111,22 @@ scenario_weight <- function(quest, data, as_of, a) {
   # The recent pace: the trend's slope over the last recent_weeks
   slope <- trend_rate(w, a$recent_weeks)   # the same as the Weight tab's rate tile
   s <- weekly_loss_sd(data$weekly, a)
+  # The recent pace is the forecast the backtest checks: its range is the
+  # calibrated one when there is a calibration (the plan's stays the SD's)
+  cal <- if (!is.null(data$calibration)) calibration_for(data$calibration, "trend weight")
   model <- function(name, label, rate) {
     mid <- weight_eta(from, now_kg, rate, goal)
     k <- if (is.na(mid)) 52 else max(1, as.numeric(mid - from) / 7 - goal$pause_weeks)
     se <- if (is.na(s$sd)) 0 else a$z * s$sd / sqrt(k)
     fast <- weight_eta(from, now_kg, rate + se, goal)
     slow <- weight_eta(from, now_kg, rate - se, goal)
+    calibrated <- name == "recent" && !is.null(cal) && !is.na(mid)
+    if (calibrated) {
+      e <- calibrated_weight_eta(from, now_kg, rate, goal, cal)
+      fast <- e$fast; slow <- e$slow
+    }
     tibble::tibble(model = name, label = label, rate = rate, rate_fast = rate + se, rate_slow = max(rate - se, 0),
-                   mid = mid, fast = fast, slow = slow,
+                   mid = mid, fast = fast, slow = slow, calibrated = calibrated,
                    verdict = date_verdict(mid, fast, quest$deadline, quest$window_start))
   }
   models <- dplyr::bind_rows(
@@ -104,13 +141,22 @@ scenario_weight <- function(quest, data, as_of, a) {
   m <- models[models$model == lead, ]
   other <- models[models$model != lead, ]
   name <- function(x) if (x == "recent") "at the recent pace" else "on the plan"
-  list(verdict = m$verdict, model = lead, now = now_kg, from = from, goal = goal, models = models, sd = s,
-       summary = sprintf("%s kg %s %s (range %s to %s); %s %s (%s); %s",
+  # Beyond the horizon where the pace has beaten "no change", say so
+  skill <- weight_skill_weeks(data$track_record)
+  beyond <- !is.na(skill) && as.numeric(as.Date(quest$deadline) - as_of) / 7 > skill
+  list(verdict = m$verdict, model = lead, now = now_kg, from = from, goal = goal, models = models, sd = s, cal = cal,
+       skill_weeks = skill,
+       summary = sprintf("%s kg %s %s (range %s to %s%s); %s %s (%s); %s%s",
                          fmt_num(quest$target), name(lead),
                          scenario_fmt_day(m$mid), scenario_fmt_day(m$fast), scenario_fmt_day(m$slow),
+                         if (isTRUE(m$calibrated)) ", calibrated by the backtest" else "",
                          name(other$model), scenario_fmt_day(other$mid), tolower(scenario_verdict_labels[[other$verdict]]),
                          if (is.null(quest$window_start)) sprintf("deadline %s", scenario_fmt_day(quest$deadline))
-                         else sprintf("window %s to %s", scenario_fmt_day(quest$window_start), scenario_fmt_day(quest$deadline))))
+                         else sprintf("window %s to %s", scenario_fmt_day(quest$window_start), scenario_fmt_day(quest$deadline)),
+                         if (beyond) sprintf("; the deadline is beyond %s: the recent pace has %s (Track record)",
+                                             if (skill > 0) sprintf("%d weeks ahead", as.integer(skill)) else "any horizon",
+                                             if (skill > 0) "beaten \"no change\" only that far" else "not beaten \"no change\" at any horizon")
+                         else ""))
 }
 
 # Projected trend per model and band, for the figure
@@ -118,7 +164,15 @@ weight_projection <- function(sw, deadline, step_days = 7) {
   if (is.null(sw$models)) return(NULL)
   to <- max(as.Date(deadline) + 60, sw$from + 7)
   dates <- seq(sw$from, to, by = step_days)
-  purrr::pmap(sw$models, function(model, label, rate, rate_fast, rate_slow, ...) {
+  purrr::pmap(sw$models, function(model, label, rate, rate_fast, rate_slow, calibrated = FALSE, ...) {
+    if (isTRUE(calibrated)) {
+      # The calibrated band around the pace path, shown down to the target
+      b <- calibrated_weight_path(dates, sw$from, sw$now, rate, sw$goal, sw$cal)
+      kg <- list(mid = pace_curve(dates, sw$from, sw$now, utils::modifyList(sw$goal, list(rate_kg_per_week = rate))),
+                 fast = pmax(b$low, sw$goal$target_kg), slow = pmax(b$high, sw$goal$target_kg))
+      return(purrr::imap(kg, \(v, band) tibble::tibble(model = model, label = label, band = band, date = dates, value = v)) %>%
+               purrr::list_rbind())
+    }
     purrr::imap(c(mid = rate, fast = rate_fast, slow = rate_slow), function(r, band) {
       kg <- if (r <= 0.01) rep(sw$now, length(dates)) else
         pace_curve(dates, sw$from, sw$now, utils::modifyList(sw$goal, list(rate_kg_per_week = r)))
@@ -151,7 +205,17 @@ lift_projection <- function(quest, data, as_of, horizon = NULL) {
                      value = plateau_curve(days / MONTH_DAYS, c * fc$variant_ratio, y0, tau) * ratio)
     }) %>% purrr::list_rbind())
   }
-  data$forecast$curve %>% filter(lift == key) %>% transmute(band, date = as.Date(date), value = e1rm * ratio)
+  proj <- data$forecast$curve %>% filter(lift == key) %>% transmute(band, date = as.Date(date), value = e1rm * ratio)
+  # The band calibrated by the backtest (R/backtest.R) where the lift has
+  # one: the middle curve plus the outcome offsets measured that far ahead
+  cal <- if (!is.null(data$calibration)) calibration_for(data$calibration, quest$exercise)
+  if (is.null(cal) || !nrow(proj)) return(proj)
+  mid <- proj %>% filter(band == "p50")
+  o <- calibrated_offsets(cal, as.numeric(mid$date - min(mid$date)) / 7)
+  out <- bind_rows(mutate(mid, band = "p10", value = value + o$low * ratio), mid,
+                   mutate(mid, band = "p90", value = value + o$high * ratio))
+  attr(out, "calibrated") <- TRUE
+  out
 }
 
 scenario_lift <- function(quest, data, as_of) {
@@ -166,10 +230,14 @@ scenario_lift <- function(quest, data, as_of) {
   }
   mid <- reach("p50"); fast <- reach("p90"); slow <- reach("p10")
   borrowed <- !is.null(quest$forecast$variant_ratio)
+  calibrated <- isTRUE(attr(proj, "calibrated"))
   list(verdict = date_verdict(mid, fast, quest$deadline), mid = mid, fast = fast, slow = slow, target = target,
        projection = proj %>% mutate(band = recode(band, p50 = "mid", p90 = "fast", p10 = "slow")),
-       summary = sprintf("%s kg on the bar %s (p90 %s, p10 %s); deadline %s%s",
-                         fmt_goal(target), scenario_fmt_day(mid), scenario_fmt_day(fast), scenario_fmt_day(slow),
+       calibrated = calibrated,
+       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s",
+                         fmt_goal(target), scenario_fmt_day(mid),
+                         if (calibrated) "band calibrated by the backtest: early" else "p90", scenario_fmt_day(fast),
+                         if (calibrated) "late" else "p10", scenario_fmt_day(slow),
                          scenario_fmt_day(quest$deadline),
                          if (borrowed) sprintf("; the %s curve × %s", quest$forecast$lift, quest$forecast$variant_ratio) else ""))
 }
@@ -345,7 +413,10 @@ scenario_data <- function(con, events = NULL) {
     weekly = get("SELECT week, trend_change, in_plan, complete FROM weight_weekly"),
     goal = as.list(get("SELECT * FROM weight_goal")),
     forecast = list(params = get("SELECT * FROM strength_forecast_params"),
-                    curve = get("SELECT lift, band, date, e1rm FROM strength_forecast_curve"))
+                    curve = get("SELECT lift, band, date, e1rm FROM strength_forecast_curve")),
+    # The backtest's calibrated bands and track record (R/backtest.R), if built
+    calibration = if (DBI::dbExistsTable(con, "forecast_calibration")) get("SELECT * FROM forecast_calibration"),
+    track_record = if (DBI::dbExistsTable(con, "forecast_track_record")) get("SELECT * FROM forecast_track_record")
   ))
 }
 
