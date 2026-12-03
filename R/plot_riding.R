@@ -5,6 +5,12 @@ library(ggplot2)
 #   plot_rides_cumulative  km so far by day of year, a line per year, the
 #                          target years' even pace dashed
 #   plot_rides_monthly     km per month, years side by side
+#   plot_rides_long        endurance over time: every ride's distance with
+#                          the longest of each month, and the average speed
+#                          of the long rides with each year's median
+#   plot_rides_efficiency  long rides at the same heart rate: the speed at
+#                          the reference against the distance and against
+#                          the climbing, a straight-line fit per year
 #   plot_benchmark         attempts on the benchmark climb: estimated W/kg
 #                          with its range, time and heart rate as labels
 #   plot_plan_bands        hours per week in the plan's heart-rate bands
@@ -55,6 +61,78 @@ plot_rides_monthly <- function(rides, years = NULL, pal = physdev) {
     labs(x = NULL, y = "Km per month") +
     theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
+}
+
+# Two panels on one date axis: above, every ride's km (faint) and the
+# longest of each month (a line); below, the average moving speed of each
+# ride of min_km or more (sized by km), with each year's median as a line
+# over its long rides, labelled in a row above. Coloured by year.
+plot_rides_long <- function(rides, years = NULL, min_km = 50, pal = physdev) {
+  colours <- engine_year_colours(sort(unique(rides$year)), pal = pal)
+  d <- rides %>% mutate(date = as.Date(date))
+  if (!is.null(years)) d <- filter(d, year %in% years)
+  d <- mutate(d, year = factor(year, levels = names(colours)))
+  dist_lab <- "Distance, km"
+  speed_lab <- sprintf("Average speed, km/h (rides of %g km or more)", min_km)
+  panels <- c(dist_lab, speed_lab)
+  monthly <- d %>%
+    mutate(m = as.Date(format(date, "%Y-%m-01"))) %>%
+    slice_max(km, n = 1, by = m, with_ties = FALSE) %>%
+    arrange(date) %>%
+    mutate(run = cumsum(c(TRUE, diff(m) > 31)), panel = dist_lab)   # a gap over a month breaks the line
+  long <- filter(d, km >= min_km) %>% mutate(panel = speed_lab)
+  yearly <- long %>%
+    summarise(.by = year, from = min(date), to = max(date), kmh = stats::median(avg_kmh), n = n()) %>%
+    mutate(panel = speed_lab, label = sprintf("%s: %.1f km/h, %d ride%s", year, kmh, n, ifelse(n == 1, "", "s")),
+           top = max(long$avg_kmh) + 0.08 * diff(range(long$avg_kmh)))   # a row above the points
+  ggplot() +
+    geom_point(data = mutate(d, panel = dist_lab), aes(date, km, colour = year), size = 1.1, alpha = 0.3) +
+    geom_hline(data = tibble(panel = factor(dist_lab, levels = panels), y = min_km), aes(yintercept = y),
+               linetype = "22", colour = pal$fg_subtle) +
+    geom_line(data = monthly, aes(date, km, group = run), colour = pal$fg_muted, linewidth = 0.5) +
+    geom_point(data = monthly, aes(date, km, colour = year), size = 2) +
+    geom_segment(data = yearly, aes(x = from, xend = to, y = kmh, yend = kmh, colour = year), linewidth = 0.9) +
+    geom_text(data = yearly, aes(x = from, y = top, label = label, colour = year), hjust = 0, vjust = 0,
+              size = 2.9) +
+    geom_point(data = long, aes(date, avg_kmh, colour = year, size = km), alpha = 0.75) +
+    facet_wrap(~ factor(panel, levels = panels), ncol = 1, scales = "free_y") +
+    scale_colour_manual(values = colours, guide = "none", drop = TRUE) +
+    scale_size_area(max_size = 4, name = "Km", breaks = function(l) pretty(l, 3)) +
+    scale_x_date(date_labels = "%b %Y") +
+    labs(x = NULL, y = NULL) +
+    theme_physdev(grid = "y", pal = pal) +
+    theme(legend.position = "top", legend.justification = "left",
+          strip.text = element_text(hjust = 0))
+}
+
+# lr: strava_long_rides (long_ride_efficiency()). Two panels, one y: the
+# speed at the reference heart rate against the distance and
+# against the climbing; a dot per ride (coloured by year), a straight line
+# per year with its band. Higher at the same x: more speed per heartbeat;
+# a steeper line: holds up better on longer or hillier rides.
+plot_rides_efficiency <- function(lr, years = NULL, pal = physdev) {
+  colours <- engine_year_colours(sort(unique(lr$year)), pal = pal)
+  d <- lr
+  if (!is.null(years)) d <- filter(d, year %in% years)
+  dist_lab <- "Distance, km"
+  climb_lab <- "Climbing, m per km"
+  long <- bind_rows(
+    d %>% mutate(panel = dist_lab, x = km),
+    d %>% mutate(panel = climb_lab, x = m_per_km)
+  ) %>%
+    mutate(panel = factor(panel, levels = c(dist_lab, climb_lab)), year = factor(year, levels = names(colours)))
+  # A line only where a year has enough rides to draw one
+  fitted <- long %>% filter(n() >= 5, .by = c(year, panel))
+  ggplot(long, aes(x, kmh_at_ref, colour = year, fill = year)) +
+    geom_smooth(data = fitted, method = "lm", formula = y ~ x, linewidth = 0.8, alpha = 0.12) +
+    geom_point(size = 1.9, alpha = 0.8) +
+    facet_wrap(~ panel, nrow = 1, scales = "free_x", strip.position = "bottom") +
+    scale_colour_manual(values = colours, name = NULL, drop = TRUE) +
+    scale_fill_manual(values = colours, name = NULL, drop = TRUE) +
+    labs(x = NULL, y = sprintf("Average speed at %g bpm, km/h", d$ref_hr[1])) +
+    theme_physdev(grid = "y", pal = pal) +
+    theme(legend.position = "top", legend.justification = "left", strip.placement = "outside",
+          strip.text = element_text(hjust = 0.5))
 }
 
 plot_benchmark <- function(attempts, pal = physdev) {
