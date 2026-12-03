@@ -219,13 +219,13 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   `app/pages.R`; a warning when one is stale) and a card's Provisional
   tag. `R/consistency.R` checks the cards and the strip read the same
   refresh.
-- Two looks, oath and corporate, per browser session: the server keeps
-  each session's look in `session$userData` (`ui_mode()`), so a phone and a
-  laptop open at once each keep theirs. Plot functions take the palette as
-  `pal` (`ui_palette()` in the app, the oath look by default) and never
-  read a global one (`tests/testthat/test-plot-looks.R` checks). Tab and
-  pill names exist in both looks (`look_label()`); the corporate switch
-  sets `body.pdd-corporate` in the browser to show the plain ones.
+- Two looks, one per app process, set at start: the oath look, or with
+  `PDD_LOOK=corporate` (the demo) the corporate one; no switch
+  (`ui_mode()`). Plot functions take the palette as `pal` (`ui_palette()`
+  in the app, the oath look by default) and never read a global one
+  (`tests/testthat/test-plot-looks.R` checks). Tab and pill names exist in
+  both looks (`look_label()`); the corporate look sets `body.pdd-corporate`
+  in the browser to show the plain ones.
 - A figure's footer is one sentence, what the figure shows, with the rest
   folded under "How to read this", closed by default: `read_footer()`, or
   `read_footer_output()` with `renderUI(read_this(...))` for one built in
@@ -271,7 +271,7 @@ from the `demo` branch.
 - The build is frozen on one day (`PDD_AS_OF`, read by `pdd_as_of()` in
   `R/common.R`), so the plan's year stays in progress.
 - `app.R` at the root starts `app/` on `demo/demo.db`, locked to the
-  corporate look (`PDD_LOOK`, no switch) and without relic art. `just app-demo` runs it locally.
+  corporate look (`PDD_LOOK`) and without relic art. `just app-demo` runs it locally.
 - `manifest.json` (`just demo-manifest`) gives Connect Cloud the R version
   and packages from `renv.lock`; rerun it when the lockfile changes.
 

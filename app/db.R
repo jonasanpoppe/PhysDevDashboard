@@ -40,7 +40,7 @@ query <- function(sql, params = NULL) {
 
 # Cache key for a module's figure (bindCache): which figure (the module's
 # namespace and the output's name: the app-wide cache is shared), everything
-# the module's inputs hold, the session's look and the database's version.
+# the module's inputs hold, the app's look and the database's version.
 # Over-inclusive on purpose: an input the figure doesn't use only costs a
 # cache miss, never a stale figure.
 plot_key <- function(input, output_id, session = getDefaultReactiveDomain()) {
