@@ -14,8 +14,15 @@ Subcommands:
       it clears `placeholder: true` (the ratio is now chosen), unless
       --keep-placeholder.
 
+  lift MAPPING OLD NEW --reason TEXT
+      Move a lift's goal to another lift: the entry OLD in strength.MAPPING
+      (checkpoints_kg or single_ratio, keyed by exercise) becomes NEW, its
+      value unchanged, e.g. when a quest moves from one lift to another.
+
 Usage: uv run python/goals_update.py ratio "Pause Barbell Bench Press" 0.88 --reason "measured, 25 pairs"
        (or: just ratio-set "Pause Barbell Bench Press" 0.88 "measured, 25 pairs")
+       uv run python/goals_update.py lift checkpoints_kg "Front Squat" "Barbell Back Squat" --reason "..."
+       (or: just goal-lift checkpoints_kg "Front Squat" "Barbell Back Squat" "...")
 """
 
 from __future__ import annotations
@@ -108,6 +115,45 @@ def set_ratio(text: str, variant: str, value: float, keep_placeholder: bool = Fa
     return new_text, changes
 
 
+LIFT_MAPPINGS = ("checkpoints_kg", "single_ratio")
+
+
+def move_lift(text: str, mapping: str, old: str, new: str) -> tuple[str, list[tuple[str, object, object]]]:
+    """Rename the key `old` to `new` in strength.<mapping> (a one-line flow
+    mapping), its value unchanged. The new text and the change made."""
+    if mapping not in LIFT_MAPPINGS:
+        raise UpdateError(f"mapping {mapping!r}: expected one of {', '.join(LIFT_MAPPINGS)}")
+    before = yaml.safe_load(text)
+    m = (before.get("strength") or {}).get(mapping)
+    if not isinstance(m, dict) or old not in m:
+        raise UpdateError(f"{old!r} not in strength.{mapping}")
+    if new in m:
+        raise UpdateError(f"{new!r} already in strength.{mapping}")
+    lines = text.splitlines(keepends=True)
+    in_strength, hits = False, []
+    for i, line in enumerate(lines):
+        if line.strip() and not line.startswith((" ", "#")):
+            in_strength = line.startswith("strength:")
+            continue
+        if in_strength and re.match(rf"\s+{mapping}\s*:", line):
+            hits.append(i)
+    if len(hits) != 1:
+        raise UpdateError(f"strength.{mapping}: found {len(hits)} lines (one flow-style line expected)")
+    i = hits[0]
+    body, sep, comment = lines[i].partition("#")
+    pattern = rf"(?<=[{{,\s])(\"{re.escape(old)}\"|'{re.escape(old)}'|{re.escape(old)})(?=\s*:)"
+    new_body, n = re.subn(pattern, f'"{new}"', body)
+    if n != 1:
+        raise UpdateError(f"strength.{mapping}: {old!r} not found once on its line")
+    lines[i] = new_body + sep + comment if sep else new_body
+    new_text = "".join(lines)
+    expected = copy.deepcopy(before)
+    expected["strength"][mapping] = {(new if k == old else k): v for k, v in m.items()}
+    if yaml.safe_load(new_text) != expected:
+        raise UpdateError("the edit changed more than the key: nothing written")
+    return new_text, [(f"strength.{mapping}", old, new)]
+
+
 def append_log(log: Path, changes, reason: str, today: dt.date) -> None:
     new = not log.exists() or log.stat().st_size == 0
     with log.open("a", newline="", encoding="utf-8") as f:
@@ -129,6 +175,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("value", type=float)
     r.add_argument("--reason", required=True)
     r.add_argument("--keep-placeholder", action="store_true")
+    lf = sub.add_parser("lift", help="move a lift's goal to another lift")
+    lf.add_argument("mapping", choices=LIFT_MAPPINGS)
+    lf.add_argument("old")
+    lf.add_argument("new")
+    lf.add_argument("--reason", required=True)
     a = p.parse_args(argv)
 
     if not a.reason.strip():
@@ -137,7 +188,10 @@ def main(argv: list[str] | None = None) -> int:
     goals = Path(a.goals)
     try:
         text = goals.read_text(encoding="utf-8")
-        new_text, changes = set_ratio(text, a.variant, a.value, a.keep_placeholder)
+        if a.cmd == "ratio":
+            new_text, changes = set_ratio(text, a.variant, a.value, a.keep_placeholder)
+        else:
+            new_text, changes = move_lift(text, a.mapping, a.old, a.new)
     except (UpdateError, OSError) as e:
         print(f"goals_update: {e}", file=sys.stderr)
         return 1

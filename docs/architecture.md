@@ -309,6 +309,8 @@ Personal settings live in `config/` (gitignored), each with an invented
   `strength.ratio_window_days` in athlete.yml, the median and a bootstrap
   interval, offered from `ratio_min_pairs` pairs). The build only measures;
   the ratio used stays the one in goals.yml.
+  `just goal-lift` moves a lift's goal (a checkpoint, a single ratio) to
+  another lift, its value unchanged (when a quest moves to another lift).
 
 **Comparability** (`R/comparability.R`, table `comparability`): every
 series that crosses a device, sensor, model or exercise switch, with its
@@ -344,6 +346,16 @@ marked as failing; the forecast itself is not changed. Settings:
 (`app/modules/backtest.R`, figures in `R/plot_backtest.R`): a grid of
 every forecast against every horizon, coloured by skill, or one forecast
 over time at one horizon, with its target.
+
+**Calibrated bands** (`forecast_calibration`, `calibrated_offsets()`):
+from the same checks, how far the outcome fell from the forecast at each
+horizon (the quantiles that hold the band's nominal share), interpolated
+from zero now and never narrowing further ahead. A model output, labelled
+"calibrated by the backtest" wherever it is shown: on Strength's forecast
+beside the aptitude band (which says where a lift could top out), with the
+dates to a target from it; in the Scenarios, the lift quests' band and the
+recent pace's weight range. The weight chip also says when its deadline
+lies beyond the longest horizon at which the pace has beaten "no change".
 
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges
