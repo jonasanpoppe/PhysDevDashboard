@@ -387,11 +387,14 @@ fails its check shows the calibrated band beside it.
 
 *Reading the numbers.*
 
-*Learn: presenting uncertainty. PRs: #40, #55, #56.*
+*Learn: presenting uncertainty. PRs: #40, #55, #56, #62, #63.*
 
 - Analytics: one fit per year in the scatter, as an option.
 - Home: how fresh each source is, at a glance.
 - Long footers folded into "How to read this".
+- One look for the app, the corporate look for the demo only (no switch).
+- Variant ratios in Analytics, one lift group at a time; watts at the same
+  heart rate as a box per season with a dot per week.
 
 **Done when:** a page says how current its numbers are and how to read them
 without a wall of text.

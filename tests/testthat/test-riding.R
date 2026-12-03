@@ -51,6 +51,54 @@ test_that("riding charts build, with the target pace for target years shown", {
   expect_s3_class(ggplot2::ggplot_build(plot_plan_bands(t$bands)), "ggplot_built")
 })
 
+test_that("long rides: the longest of each month above, the long rides' speed and each year's median below", {
+  t <- fake_riding_tables()
+  t$rides$avg_kmh <- ifelse(t$rides$year == 2031, 27, 25)
+  b <- ggplot2::ggplot_build(plot_rides_long(t$rides, min_km = 50))
+  n_months <- length(unique(format(t$rides$date, "%Y-%m")))
+  expect_equal(nrow(b$data[[1]]), nrow(t$rides))                          # every ride, faint
+  expect_equal(nrow(b$data[[4]]), n_months)                               # the longest of each month
+  expect_equal(nrow(b$data[[7]]), sum(t$rides$km >= 50))                  # the long rides' speeds
+  expect_equal(sort(b$data[[5]]$y), c(25, 27))                            # each year's median
+  expect_match(b$data[[6]]$label, "^2030: 25.0 km/h, \\d+ rides$", all = FALSE)
+  # A year filter keeps its rides only
+  b2 <- ggplot2::ggplot_build(plot_rides_long(t$rides, years = 2031, min_km = 50))
+  expect_equal(nrow(b2$data[[1]]), sum(t$rides$year == 2031))
+})
+
+test_that("long rides at the same heart rate: the slope and the year recovered, one era only", {
+  source(testthat::test_path("..", "..", "R", "common.R"))
+  set.seed(2)
+  n <- 60
+  year <- rep(c(2030L, 2031L), each = n / 2)
+  km <- runif(n, 50, 110); mpk <- runif(n, 1, 8); hr <- runif(n, 120, 150)
+  acts <- tibble::tibble(activity_id = as.character(seq_len(n)), avg_hr = hr,
+                         device_name = ifelse(seq_len(n) %% 10 == 0, "Example Watch", "Example Bike Computer"))
+  rides <- tibble::tibble(activity_id = acts$activity_id, date = as.Date(paste0(year, "-05-01")) + seq_len(n),
+                          year = year, km = km, elev_m = mpk * km,
+                          avg_kmh = 5 + 0.15 * hr - 0.3 * mpk + 1 * log(km) + 0.8 * (year == 2031L) + rnorm(n, 0, 0.3))
+  rides <- dplyr::bind_rows(rides, tibble::tibble(activity_id = "short", date = as.Date("2030-06-01"), year = 2030L,
+                                                  km = 30, elev_m = 100, avg_kmh = 25))
+  acts <- dplyr::bind_rows(acts, tibble::tibble(activity_id = "short", avg_hr = 140, device_name = "Example Bike Computer"))
+  eras <- list("Example Bike Computer" = "chest_strap", "Example Watch" = "wrist")
+  lr <- long_ride_efficiency(rides, acts, eras)
+  expect_equal(nrow(lr$rides), n - n / 10)                                # wrist rides and the short one left out
+  expect_true(all(lr$rides$hr_era == "chest_strap"))
+  co <- setNames(lr$terms$estimate, lr$terms$term)
+  expect_equal(unname(co["avg_hr"]), 0.15, tolerance = 0.1)
+  expect_equal(unname(co["season2031"]), 0.8, tolerance = 0.2)
+  r1 <- lr$rides[1, ]
+  expect_equal(r1$kmh_at_ref, r1$avg_kmh + co[["avg_hr"]] * (r1$ref_hr - r1$avg_hr))
+  expect_equal(r1$ref_hr %% 5, 0)
+  # Too few rides: empty tables, no error
+  expect_equal(nrow(long_ride_efficiency(rides[1:5, ], acts, eras)$rides), 0)
+  # The figure: two panels, a line per year
+  b <- ggplot2::ggplot_build(plot_rides_efficiency(lr$rides))
+  expect_equal(nrow(b$layout$layout), 2)
+  expect_equal(length(unique(b$data[[1]]$group)), 2)
+  expect_equal(nrow(b$data[[2]]), 2 * nrow(lr$rides))                     # each ride in both panels
+})
+
 test_that("plan bands: one stack per week, a strip in the week's sensor colour", {
   t <- fake_riding_tables()
   p <- plot_plan_bands(t$bands)

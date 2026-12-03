@@ -140,12 +140,22 @@ test_that("the app starts and renders the Vitals plot", {
     expect_gt(nchar(output$`engine-load-plot`$src), 1000)
     expect_match(as.character(output$`engine-load-footer`$html), "No clear effect")
 
-    # Rides: cumulative, monthly, best rides
+    # Rides: cumulative, monthly, long rides, best rides
     session$setInputs(`engine-rides-years` = c("2030", "2031"))
     for (v in c("cumulative", "monthly")) {
       session$setInputs(`engine-rides-view` = v)
       expect_gt(nchar(output$`engine-rides-plot`$src), 1000)
     }
+    session$setInputs(`engine-rides-view` = "long")
+    expect_gt(nchar(output$`engine-rides-long_plot`$src), 1000)
+    session$setInputs(`engine-rides-view` = "efficiency")
+    expect_gt(nchar(output$`engine-rides-eff_plot`$src), 1000)
+    expect_match(as.character(output$`engine-rides-eff_headline`$html), "2031 against 2030: \\+0.8 km/h \\(95% interval")
+    expect_match(as.character(output$`engine-rides-eff_headline`$html), "includes zero")
+    expect_match(as.character(output$`engine-rides-footer`$html), "135 bpm")
+    long <- as.character(output$`engine-rides-long_table`$html)
+    expect_match(long, "Rides of 50 km\\+")
+    expect_match(as.character(output$`engine-rides-footer`$html), "Speed is not power")
     session$setInputs(`engine-rides-view` = "best")
     expect_match(as.character(output$`engine-rides-best`$html), "Longest")
     # Plan: weekly hours in the bands, the band limits in the footer

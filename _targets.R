@@ -424,6 +424,11 @@ list(
   tar_target(riding_tables,
              write_riding_tables(strava_rides, strava_plan_bands, goals_config$riding,
                                  bands = athlete_config$plan_bands, db_path = "db/health.db")),
+  # Long rides at the same heart rate (one heart-rate era, the fitness model's)
+  tar_target(long_ride_tables,
+             long_ride_efficiency(strava_rides, strava_activities, athlete_config$hr_device_eras,
+                                  era = athlete_config$fitness$hr_era %||% "chest_strap") %>%
+               write_long_ride_tables(db_path = "db/health.db")),
 
   # ── Wrist against chest strap (R/wrist_calibration.R) ────────────────────────
   # The watch's all-day heart rate, extracted from the Garmin export by

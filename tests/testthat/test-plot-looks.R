@@ -81,6 +81,8 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
     strength_standards = \(pal) plot_strength_standards(strength_now(s), strength_standards, pal = pal),
     rides_cumulative = \(pal) plot_rides_cumulative(rides_cumulative(rt$rides), rt$targets, pal = pal),
     rides_monthly = \(pal) plot_rides_monthly(rt$rides, pal = pal),
+    rides_long = \(pal) plot_rides_long(rt$rides, pal = pal),
+    rides_efficiency = \(pal) plot_rides_efficiency(rt$long, pal = pal),
     benchmark = \(pal) plot_benchmark(climbs[climbs$climb == "Example Berg", ], pal = pal),
     plan_bands = \(pal) plot_plan_bands(rt$bands, pal = pal),
     data_check = \(pal) plot_data_check(sc, fl, ylab = "RHR", pal = pal),

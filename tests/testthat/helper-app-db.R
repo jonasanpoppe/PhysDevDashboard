@@ -59,6 +59,8 @@ write_fake_app_db <- function(dir) {
   rt <- fake_riding_tables()
   DBI::dbWriteTable(con, "strava_rides", rt$rides)
   DBI::dbWriteTable(con, "strava_plan_bands", rt$bands)
+  DBI::dbWriteTable(con, "strava_long_rides", rt$long)
+  DBI::dbWriteTable(con, "strava_long_ride_terms", rt$long_terms)
   # The example's year from goals.example.yml, plus the fake rides' own year
   DBI::dbWriteTable(con, "riding_targets", dplyr::bind_rows(
     tibble::tibble(year = as.integer(names(cfgs$goals$riding$annual_km)), target_km = unlist(cfgs$goals$riding$annual_km)),
