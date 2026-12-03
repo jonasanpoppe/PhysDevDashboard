@@ -74,7 +74,7 @@ test_that("drawn in the corporate look, no figure shows the oath look's colours"
     analytics_loess = \(pal) plot_analytics_scatter(pair, "X", "Y", fit = "loess", pal = pal),
     analytics_matrix = \(pal) plot_analytics_matrix(analytics_matrix(ad, series, smooth = "daily"),
                                                     setNames(series$series_label, series$series), pal = pal),
-    fitness_seasons = \(pal) plot_fitness_seasons(fit$seasons, xlim, 150, pal = pal),
+    fitness_seasons = \(pal) plot_fitness_seasons(fit$seasons, fit$weeks, 150, pal = pal),
     fitness_load = \(pal) plot_fitness_load(fit$load, xlim, pal = pal),
     strength_lifts = \(pal) plot_strength_lifts(s, "Bench", 110, pal = pal),
     strength_targets = \(pal) plot_strength_targets(strength_now(s), g$targets, g$ceilings, pal = pal),

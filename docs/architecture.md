@@ -303,9 +303,12 @@ Personal settings live in `config/` (gitignored), each with an invented
   (date, goal, old, new, reason). Written by `python/goals_update.py`,
   which edits the one line in goals.yml (comments and alignment kept),
   checks that nothing else changed, and logs it; never edited by hand.
-  First use: `just ratio-set` sets a lift variant's ratio, after Strength ›
-  "Variant ratios" shows it measured from your sessions (`R/lift_ratios.R`:
-  each variant session against the parent's nearest session within
+  First use: `just ratio-set` sets a lift variant's ratio (`just ratio-add`
+  adds one not there yet), after Analytics ›
+  "Variant ratios" shows it measured from your sessions (`R/lift_ratios.R`,
+  one lift group at a time: the variants in goals.yml and every other lift
+  of the group in `lifts.csv` against its main lift, those measured only
+  until added to goals.yml; each variant session against the parent's nearest session within
   `strength.ratio_window_days` in athlete.yml, the median and a bootstrap
   interval, offered from `ratio_min_pairs` pairs). The build only measures;
   the ratio used stays the one in goals.yml.

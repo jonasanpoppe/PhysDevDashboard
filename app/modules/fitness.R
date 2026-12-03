@@ -19,6 +19,7 @@ fitness_server <- function(id, which = c("fitness", "load")) {
     coefs   <- query("SELECT * FROM fitness_coefficients")
     check   <- query("SELECT * FROM fitness_load_check")
     load    <- query("SELECT * FROM strava_daily_load")
+    weeks   <- if (db_has_table("fitness_weeks")) query("SELECT * FROM fitness_weeks") else NULL
     xlim <- fitness_xlim(seasons, load)
     ref <- seasons[1, c("ref_hr_bpm", "ref_duration_s", "ref_hours_into_ride")]
 
@@ -36,8 +37,10 @@ fitness_server <- function(id, which = c("fitness", "load")) {
 
     output$plot <- renderPlot({
       pal <- ui_palette()   # this session's look: redrawn when its switch flips
-      if (which == "fitness") plot_fitness_seasons(seasons, xlim, ref$ref_hr_bpm, pal = pal)
-      else plot_fitness_load(load, xlim, pal = pal)
+      if (which == "fitness") {
+        validate(need(!is.null(weeks), "No weekly values in this database yet: run just build."))
+        plot_fitness_seasons(seasons, weeks, ref$ref_hr_bpm, pal = pal)
+      } else plot_fitness_load(load, xlim, pal = pal)
     }, res = 96) %>%
       bindCache(plot_key(input, "plot"))
 
@@ -45,10 +48,12 @@ fitness_server <- function(id, which = c("fitness", "load")) {
       if (which == "fitness") {
         hr <- coefs[coefs$term == "hr_end", ]
         read_this(
-          "Watts at the same heart rate, season by season, each with its interval: the engine's fitness.",
+          "Watts at the same heart rate, season by season: a dot per week, the box over its weeks, the model's estimate beside it.",
           sprintf("Model: estimated power ~ heart rate at the end of the climb + log(duration) + hours into the ride + season, on %d clean chest-strap ascents of 90 s or more, one bike (%s).",
                   sum(seasons$n), paste(sprintf("%d: %d", seasons$season, seasons$n), collapse = ", ")),
-          sprintf("Each extra bpm at the top ≈ %+.1f W. Bands are bootstrap intervals (how well the model is pinned down); the watts themselves are estimates (±15%%).", hr$estimate))
+          sprintf("A dot: the week's median of its ascents, each moved to %s bpm, a %s-minute climb and %s h into the ride with the model's slopes (each extra bpm at the top ≈ %+.1f W); larger with more ascents. The box: the season's weeks (median, quartiles, whiskers to 1.5 × the box).",
+                  ref$ref_hr_bpm, ref$ref_duration_s / 60, ref$ref_hours_into_ride, hr$estimate),
+          "Diamond: the model's estimate at the reference, with its bootstrap interval (how well the model is pinned down). The watts themselves are estimates (±15%).")
       } else {
         read_this("Riding and running hours a week, over the 6 weeks before each day.",
                   sprintf("Load check: %+.0f W per extra weekly hour of riding and running in the 6 weeks before (95%% interval %+.0f to %+.0f, %d ascents). %s",

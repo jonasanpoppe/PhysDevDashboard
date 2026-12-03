@@ -224,13 +224,14 @@ ui <- page_navbar(
   # Engine: everything on the bike (climbs, fitness, riding), its own selector
   nav_panel(look_label("🚴", "Engine"), value = "engine", page_stamp_ui("engine"), engine_ui("engine")),
   # Analytics: any two variables side by side; the data checks, each flag in
-  # its series; which series cross a switch and whether they compare; how
-  # the forecasts would have done
+  # its series; which series cross a switch and whether they compare; each
+  # lift variant against its main lift; how the forecasts would have done
   nav_panel(look_label("🔍", "Analytics"), value = "analytics",
     navset_pill(id = "analytics_page",
       nav_panel(look_label("📈", "Compare"), value = "analytics", page_stamp_ui("analytics"), analytics_ui("analytics")),
       nav_panel(look_label("⚠️", "Data checks"), value = "checks", page_stamp_ui("checks"), checks_ui("checks")),
       nav_panel(look_label("⇄", "Comparability"), value = "comparability", comparability_ui("comparability")),
+      nav_panel(look_label("📐", "Variant ratios"), value = "ratios", page_stamp_ui("ratios"), ratios_ui("ratios")),
       nav_panel(look_label("🎯", "Track record"), value = "backtest", backtest_ui("backtest")))),
   nav_spacer(),
   # Hidden, not removed, when the look is locked: the input still switches the theme
@@ -277,6 +278,7 @@ server <- function(input, output, session) {
   analytics_server("analytics")
   checks_server("checks")
   comparability_server("comparability")
+  ratios_server("ratios")
   backtest_server("backtest")
   # How current each page's data is (app/freshness.R)
   for (page in names(page_sources)) page_stamp_server(page, output)
