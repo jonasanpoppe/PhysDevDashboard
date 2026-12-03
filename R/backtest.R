@@ -1,6 +1,6 @@
 library(dplyr)
 
-# The forecasts' track record (Milestone 13: Backtest, step 0): each forecast
+# The forecasts' track record (Milestone 1.3: Backtest, step 0): each forecast
 # refitted from past dates (origins) with only the data up to them, its
 # prediction at each horizon checked against what happened. Per forecast and
 # horizon: the typical error, the bias, how often the outcome fell inside the
