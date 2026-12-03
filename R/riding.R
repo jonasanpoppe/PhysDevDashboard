@@ -67,3 +67,53 @@ write_riding_tables <- function(rides, plan_bands, goal, bands = NULL, db_path =
   message("✓ riding tables written (", nrow(rides), " rides)")
   invisible(TRUE)
 }
+
+# Long rides at the same heart rate: is the speed per heartbeat higher, and
+# does that hold on longer and hillier rides? Rides of min_km or more with
+# an average heart rate, one heart-rate era only (era; the strap by default:
+# wrist and strap read differently, eras are never mixed). A model:
+#
+#   avg_kmh ~ avg_hr + m_per_km + log(km) + year
+#
+# Per ride, kmh_at_ref: its speed moved to the reference heart rate (the
+# median average of these rides, to 5 bpm) with the fitted slope; the
+# distance and the climbing are left as they were, so a figure can set the
+# speed against them. A model output: speed is not power (wind, stops, the
+# bike move it), and the slope is an estimate. terms: the coefficients with
+# 95% intervals (year terms against the first year).
+long_ride_efficiency <- function(rides, activities, eras, min_km = 50, era = "chest_strap") {
+  d <- rides %>%
+    inner_join(activities %>% transmute(activity_id = as.character(activity_id), avg_hr, device_name),
+               by = "activity_id") %>%
+    mutate(hr_era = hr_era_of(device_name, eras %||% list()), m_per_km = elev_m / km) %>%
+    filter(km >= min_km, hr_era == era, !is.na(avg_hr), avg_hr > 0, !is.na(avg_kmh))
+  empty <- list(rides = tibble(activity_id = character(), date = as.Date(character()), year = integer(),
+                               km = numeric(), m_per_km = numeric(), avg_hr = numeric(), avg_kmh = numeric(),
+                               kmh_at_ref = numeric(), ref_hr = numeric(), hr_era = character()),
+                terms = tibble(term = character(), estimate = numeric(), ci_low = numeric(), ci_high = numeric()))
+  if (nrow(d) < 8) return(empty)
+  years <- sort(unique(d$year))
+  d <- mutate(d, season = factor(year, levels = years))
+  formula <- if (length(years) > 1) avg_kmh ~ avg_hr + m_per_km + log(km) + season
+             else avg_kmh ~ avg_hr + m_per_km + log(km)
+  fit <- lm(formula, data = d)
+  ref <- 5 * round(stats::median(d$avg_hr) / 5)
+  ci <- suppressWarnings(stats::confint(fit))
+  list(
+    rides = d %>%
+      transmute(activity_id, date, year, km, m_per_km, avg_hr, avg_kmh,
+                kmh_at_ref = avg_kmh + coef(fit)[["avg_hr"]] * (ref - avg_hr), ref_hr = ref, hr_era) %>%
+      arrange(date),
+    terms = tibble(term = names(coef(fit)), estimate = unname(coef(fit)),
+                   ci_low = unname(ci[, 1]), ci_high = unname(ci[, 2]))
+  )
+}
+
+write_long_ride_tables <- function(lr, db_path = "db/health.db") {
+  con <- DBI::dbConnect(duckdb::duckdb(), db_path)
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbWriteTable(con, "strava_long_rides", lr$rides, overwrite = TRUE)
+  DBI::dbWriteTable(con, "strava_long_ride_terms", lr$terms, overwrite = TRUE)
+  message("✓ long rides at the same heart rate: ", nrow(lr$rides), " rides")
+  invisible(TRUE)
+}
