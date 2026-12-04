@@ -115,10 +115,10 @@ plot_rides_efficiency <- function(lr, years = NULL, pal = physdev) {
   d <- lr
   if (!is.null(years)) d <- filter(d, year %in% years)
   dist_lab <- "Distance, km"
-  climb_lab <- "Climbing, m per km"
+  climb_lab <- "Climbing, m"
   long <- bind_rows(
     d %>% mutate(panel = dist_lab, x = km),
-    d %>% mutate(panel = climb_lab, x = m_per_km)
+    d %>% mutate(panel = climb_lab, x = elev_m)
   ) %>%
     mutate(panel = factor(panel, levels = c(dist_lab, climb_lab)), year = factor(year, levels = names(colours)))
   # A line only where a year has enough rides to draw one
