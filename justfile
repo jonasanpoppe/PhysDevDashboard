@@ -101,14 +101,19 @@ doctor:
     done
     exit $fail
 
-# Fetch new data: Strava (incremental) and Garmin (last 30 days)
-fetch: fetch-strava fetch-garmin
+# Fetch new data: Strava (incremental), Garmin (last 30 days), and the
+# weather along new rides (after Strava: it reads the streams)
+fetch: fetch-strava fetch-garmin fetch-weather
 
 fetch-strava:
     uv run python/fetch_strava_api.py
 
 fetch-garmin:
     uv run python/fetch_garmin_api.py
+
+# Open-Meteo's hourly weather along each outdoor ride (rounded cells, dates)
+fetch-weather:
+    uv run python/fetch_weather.py
 
 # The watch's all-day heart rate from a Garmin export (once per new export):
 # the wrist against the chest strap (R/wrist_calibration.R)
@@ -260,7 +265,7 @@ restore-test:
 backup-check:
     restic check --read-data-subset=5%
 
-# The weekly routine (pdd-weekly.timer, Sunday evening): fetch, build, backup, a restore test every 28 days, doctor
+# The weekly routine (pdd-weekly.timer, Sunday evening): fetch (Strava, Garmin, weather), build, backup, a restore test every 28 days, doctor
 weekly:
     #!/usr/bin/env bash
     # A log per run in logs/ (gitignored). A failed step doesn't stop the
@@ -275,6 +280,7 @@ weekly:
         step() { echo "== $(date '+%F %T') $*"; "$@" || { failed+=("$*"); return 1; }; }
         step just fetch-strava
         step just fetch-garmin
+        step just fetch-weather
         local branch
         branch=$(git rev-parse --abbrev-ref HEAD)
         if [[ "$branch" != main || -n "$(git status --porcelain)" ]]; then
