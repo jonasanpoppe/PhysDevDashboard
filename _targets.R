@@ -425,10 +425,23 @@ list(
              write_riding_tables(strava_rides, strava_plan_bands, goals_config$riding,
                                  bands = athlete_config$plan_bands, db_path = "db/health.db")),
   # Long rides at the same heart rate (one heart-rate era, the fitness model's)
-  tar_target(long_ride_tables,
+  tar_target(long_rides,
              long_ride_efficiency(strava_rides, strava_activities, athlete_config$hr_device_eras,
-                                  era = athlete_config$fitness$hr_era %||% "chest_strap") %>%
-               write_long_ride_tables(db_path = "db/health.db")),
+                                  era = athlete_config$fitness$hr_era %||% "chest_strap")),
+  tar_target(long_ride_tables, write_long_ride_tables(long_rides, db_path = "db/health.db")),
+  # Their decoupling and flat speed (R/decoupling.R), from the streams and
+  # the weather along each ride (python/fetch_weather.py). The weather files
+  # are hashed on every build: a new fetch reruns it.
+  tar_target(weather_stamp,
+             tools::md5sum(list.files("data/landing/weather/open_meteo", "\\.json$", full.names = TRUE)),
+             cue = tar_cue("always")),
+  tar_target(decoupling_tables, {
+    weather_stamp; strava_stream_files
+    build_decoupling(long_rides$rides, strava_activities, read_config_csv(bikes_file),
+                     read_config_csv(bike_overrides_file), rider_weight, athlete_config$power,
+                     decoupling_settings(athlete_config$decoupling, athlete_config$fitness)) %>%
+      write_decoupling_tables(db_path = "db/health.db")
+  }),
 
   # ── Wrist against chest strap (R/wrist_calibration.R) ────────────────────────
   # The watch's all-day heart rate, extracted from the Garmin export by
