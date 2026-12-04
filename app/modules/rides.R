@@ -140,7 +140,7 @@ rides_server <- function(id) {
                     sprintf("Each ride of %g km or more with a chest-strap heart rate (wrist rides left out: the sensors read differently), its average speed moved to %s bpm with the slope fitted across them (%s km/h per bpm).",
                             long_ride_km, if (!is.null(long_hr) && nrow(long_hr)) long_hr$ref_hr[1] else "–",
                             if (nrow(hr %||% data.frame())) sprintf("%+.2f", hr$estimate) else "–"),
-                    "The lines: a straight-line fit per year (with five rides or more), with its band. The headline: the year's term in a model of speed on heart rate, climbing, log distance and year.",
+                    "Left, against the distance; right, against the total climbing of the ride. The lines: a straight-line fit per year (with five rides or more), with its band. The headline: the year's term in a model of speed on heart rate, climbing per km, log distance and year (per km: steepness is what slows a ride, and the distance is already in the model).",
                     "Speed is not power: wind, stops, the road and the bike move it; average heart rate drifts with heat and fatigue. Read it as a trend over many rides.")
         },
         best = read_this("The longest rides and the rides with the most climbing in the years picked."))

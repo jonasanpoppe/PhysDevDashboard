@@ -97,6 +97,7 @@ test_that("long rides at the same heart rate: the slope and the year recovered, 
   expect_equal(nrow(b$layout$layout), 2)
   expect_equal(length(unique(b$data[[1]]$group)), 2)
   expect_equal(nrow(b$data[[2]]), 2 * nrow(lr$rides))                     # each ride in both panels
+  expect_setequal(b$data[[2]]$x[b$data[[2]]$PANEL == 2], lr$rides$elev_m) # right: total climbing, m
 })
 
 test_that("plan bands: one stack per week, a strip in the week's sensor colour", {
