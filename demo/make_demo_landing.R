@@ -563,6 +563,36 @@ write_demo_config <- function(root, repo = ".") {
   invisible(cfg)
 }
 
+# The weather along each outdoor ride, shaped like python/fetch_weather.py's
+# files (invented): a wind of 1-8 m/s from one quarter per day, a seasonal
+# temperature, now and then rain. Its own seed: the draws after it stay as
+# they were.
+demo_weather <- function(root) {
+  strava <- file.path(root, "data/landing/strava")
+  acts <- jsonlite::read_json(list.files(strava, "_strava_activities\\.json$", full.names = TRUE)[1])
+  withr::with_seed(DEMO$seed + 7, for (a in acts) {
+    if (!identical(a$sport_type, "Ride")) next
+    st <- jsonlite::read_json(file.path(strava, "streams", paste0(a$id, ".json")), simplifyVector = TRUE)
+    ll <- st$latlng$data
+    cells <- unique(cbind(round(round(ll[, 1] / 0.1) * 0.1, 4), round(round(ll[, 2] / 0.1) * 0.1, 4)))
+    start <- as.POSIXct(a$start_date, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+    end <- start + a$elapsed_time
+    dates <- c(format(as.Date(start, tz = "UTC") - 1), format(as.Date(end, tz = "UTC")))
+    n <- 24 * (as.integer(as.Date(dates[2]) - as.Date(dates[1])) + 1)
+    doy <- as.integer(format(start, "%j"))
+    wind <- pmax(0.3, runif(1, 1, 8) + ar1(n, 0.8)); from <- (runif(1, 0, 360) + ar1(n, 10)) %% 360
+    temp <- 11 - 8 * cos(2 * pi * (doy - 15) / 365) + 4 * sin(2 * pi * ((seq_len(n) - 1) %% 24 - 9) / 24)
+    rain <- if (runif(1) < 0.15) pmax(0, ar1(n, 0.8)) else rep(0, n)
+    hourly <- list(wind_speed_10m = round(wind, 2), wind_direction_10m = round(from), wind_gusts_10m = round(wind * 1.8, 2),
+                   temperature_2m = round(temp, 1), surface_pressure = round(1013 + ar1(n, 4), 1),
+                   relative_humidity_2m = rep(75, n), precipitation = round(rain, 1))
+    wj(list(cells = lapply(seq_len(nrow(cells)), function(i) cells[i, ]), dates = dates,
+            response = lapply(seq_len(nrow(cells)), function(i) list(latitude = cells[i, 1], longitude = cells[i, 2],
+                                                                      hourly = hourly))),
+       file.path(root, "data/landing/weather/open_meteo", paste0(a$id, ".json")))
+  })
+}
+
 make_demo_landing <- function(root, repo = ".") {
   set.seed(DEMO$seed)
   write_demo_config(root, repo)
@@ -570,6 +600,7 @@ make_demo_landing <- function(root, repo = ".") {
                                 colClasses = c(segment_id = "character"))
   message("demo: Strava")
   active <- demo_strava(root, climbs_cfg)
+  demo_weather(root)
   message("demo: Fitbit and Garmin")
   days <- plant_not_worn(demo_days())
   write_fitbit(days, active, root)

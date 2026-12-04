@@ -72,6 +72,15 @@ fitness:
   bootstrap: 1000
   seed: 1
 
+# Decoupling and flat speed of the long rides (R/decoupling.R), from the
+# streams and the weather (python/fetch_weather.py). Defaults in code.
+decoupling:
+  wind_fraction: 0.3          # share of the wind at 10 m felt on the bike (Engine › Rides › Decoupling: the wind fraction)
+  # bike_ids: [roadie]        # one bike; the fitness model's bike_ids when left out
+  warmup_min: 10              # the first minutes of moving time left out
+  wet_mm: 1                   # rain from wet_hours_before the start to its end that makes the roads wet
+  wet_hours_before: 3
+
 # Strength (R/strength.R): e1RM formula ("wathen" or "epley") and the highest
 # RIR still trusted. Sets: working sets only (Standard or Failure).
 strength:
