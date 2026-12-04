@@ -77,8 +77,8 @@ write_riding_tables <- function(rides, plan_bands, goal, bands = NULL, db_path =
 #
 # Per ride, kmh_at_ref: its speed moved to the reference heart rate (the
 # median average of these rides, to 5 bpm) with the fitted slope; the
-# distance and the climbing are left as they were, so a figure can set the
-# speed against them. A model output: speed is not power (wind, stops, the
+# distance and the climbing (total, elev_m, and per km) are left as they
+# were, so a figure can set the speed against them. A model output: speed is not power (wind, stops, the
 # bike move it), and the slope is an estimate. terms: the coefficients with
 # 95% intervals (year terms against the first year).
 long_ride_efficiency <- function(rides, activities, eras, min_km = 50, era = "chest_strap") {
@@ -88,7 +88,7 @@ long_ride_efficiency <- function(rides, activities, eras, min_km = 50, era = "ch
     mutate(hr_era = hr_era_of(device_name, eras %||% list()), m_per_km = elev_m / km) %>%
     filter(km >= min_km, hr_era == era, !is.na(avg_hr), avg_hr > 0, !is.na(avg_kmh))
   empty <- list(rides = tibble(activity_id = character(), date = as.Date(character()), year = integer(),
-                               km = numeric(), m_per_km = numeric(), avg_hr = numeric(), avg_kmh = numeric(),
+                               km = numeric(), elev_m = numeric(), m_per_km = numeric(), avg_hr = numeric(), avg_kmh = numeric(),
                                kmh_at_ref = numeric(), ref_hr = numeric(), hr_era = character()),
                 terms = tibble(term = character(), estimate = numeric(), ci_low = numeric(), ci_high = numeric()))
   if (nrow(d) < 8) return(empty)
@@ -101,7 +101,7 @@ long_ride_efficiency <- function(rides, activities, eras, min_km = 50, era = "ch
   ci <- suppressWarnings(stats::confint(fit))
   list(
     rides = d %>%
-      transmute(activity_id, date, year, km, m_per_km, avg_hr, avg_kmh,
+      transmute(activity_id, date, year, km, elev_m, m_per_km, avg_hr, avg_kmh,
                 kmh_at_ref = avg_kmh + coef(fit)[["avg_hr"]] * (ref - avg_hr), ref_hr = ref, hr_era) %>%
       arrange(date),
     terms = tibble(term = names(coef(fit)), estimate = unname(coef(fit)),

@@ -108,6 +108,25 @@ beside it (ROADMAP.md, "No silent splicing").
   Elevation gain also depends on the device (barometric or GPS); the bike
   computer is the reference.
 
+## Weather (Open-Meteo, own fetcher)
+
+- **System of record for:** the weather along each outdoor ride: wind speed,
+  direction and gusts at 10 m, temperature, surface pressure, humidity and
+  precipitation, hourly. Strava has no weather; its streams say where and
+  when, this says the wind there and then. A **model output** (Open-Meteo's
+  historical archive, a reanalysis on a grid of about 10–25 km), not a
+  measurement: hedges and buildings shelter you from part of it.
+- **Landing:** `data/landing/weather/open_meteo/{activity_id}.json`: the
+  cells and dates asked for, and the response unchanged.
+- **What leaves the machine:** per ride, the grid cells the route passes
+  through, rounded to 0.1° (about 10 km), and the UTC dates of the ride from
+  the day before (rain before the start wets the roads). No ids, names or
+  routes.
+- **Dates:** UTC hours (`timezone=GMT`); join on the ride's `start_date` (UTC)
+  plus the stream's seconds.
+- **Licence:** free for non-commercial use, data under CC BY 4.0: a figure
+  that uses it credits "Weather data by Open-Meteo.com".
+
 ## Garmin Connect (API, own fetcher)
 
 - **System of record for:** sleep, HRV, resting HR, breathing rate, SpO2, skin

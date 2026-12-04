@@ -11,6 +11,11 @@ library(ggplot2)
 #   plot_rides_efficiency  long rides at the same heart rate: the speed at
 #                          the reference against the distance and against
 #                          the climbing, a straight-line fit per year
+#   plot_decoupling        aerobic decoupling per long ride, in still air
+#                          and with the wind, each season's median
+#   plot_flat_speed        flat speed at the reference heart rate per ride
+#   plot_wind_fraction     how the wind fraction is chosen
+#   plot_decoupling_checks decoupling against temperature, warming, wet roads
 #   plot_benchmark         attempts on the benchmark climb: estimated W/kg
 #                          with its range, time and heart rate as labels
 #   plot_plan_bands        hours per week in the plan's heart-rate bands
@@ -115,10 +120,10 @@ plot_rides_efficiency <- function(lr, years = NULL, pal = physdev) {
   d <- lr
   if (!is.null(years)) d <- filter(d, year %in% years)
   dist_lab <- "Distance, km"
-  climb_lab <- "Climbing, m per km"
+  climb_lab <- "Climbing, m"
   long <- bind_rows(
     d %>% mutate(panel = dist_lab, x = km),
-    d %>% mutate(panel = climb_lab, x = m_per_km)
+    d %>% mutate(panel = climb_lab, x = elev_m)
   ) %>%
     mutate(panel = factor(panel, levels = c(dist_lab, climb_lab)), year = factor(year, levels = names(colours)))
   # A line only where a year has enough rides to draw one
@@ -186,4 +191,104 @@ plot_plan_bands <- function(bands, from = NULL, pal = physdev) {
     labs(x = "Week starting", y = "Hours in band") +
     theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left")
+}
+
+# Decoupling (R/decoupling.R): each long ride used, in two panels, still air
+# and with the wind (the one the medians are of); each season's median as a
+# line over its rides, labelled with its 95% interval. Shaded: 0 to 5%.
+plot_decoupling <- function(dec, seasons, years = NULL, pal = physdev) {
+  colours <- engine_year_colours(sort(unique(dec$year)), pal = pal)
+  d <- dec %>% filter(used)
+  if (!is.null(years)) d <- filter(d, year %in% years)
+  wind_lab <- sprintf("With the wind (fraction %g)", d$wind_fraction[1])
+  long <- bind_rows(d %>% mutate(panel = "Still air", y = decoupling_still),
+                    d %>% mutate(panel = wind_lab, y = decoupling)) %>%
+    mutate(panel = factor(panel, levels = c("Still air", wind_lab)), date = as.Date(date),
+           year = factor(year, levels = names(colours)))
+  med <- long %>% filter(panel == wind_lab) %>%
+    summarise(.by = c(year, panel), x0 = min(date), x1 = max(date)) %>%
+    inner_join(seasons %>% mutate(year = factor(year, levels = names(colours))), by = "year") %>%
+    mutate(label = ifelse(is.na(decoupling_low), sprintf("%s: %.1f%%", year, decoupling),
+                          sprintf("%s: %.1f%% (%.1f to %.1f)", year, decoupling, decoupling_low, decoupling_high)))
+  lim <- stats::quantile(long$y, c(0.02, 0.98), na.rm = TRUE)
+  ggplot(long, aes(date, y, colour = year)) +
+    annotate("rect", xmin = min(long$date), xmax = max(long$date), ymin = 0, ymax = 5, fill = pal$accent_light, alpha = 0.25) +
+    geom_hline(yintercept = 0, colour = pal$fg_muted, linewidth = 0.4) +
+    geom_point(aes(size = km), alpha = 0.8) +
+    geom_segment(data = med, aes(x = x0, xend = x1, y = decoupling, yend = decoupling, colour = year),
+                 linewidth = 1.1, inherit.aes = FALSE) +
+    geom_text(data = med, aes(x = x1, y = decoupling, label = label, colour = year), hjust = 1, vjust = -0.7,
+              size = 3, inherit.aes = FALSE, show.legend = FALSE) +
+    facet_wrap(~ panel, ncol = 1) +
+    coord_cartesian(ylim = c(min(lim[1], -10), max(lim[2], 15))) +
+    scale_colour_manual(values = colours, name = NULL, drop = TRUE) +
+    scale_size_area(max_size = 3.5, name = "km") +
+    labs(x = NULL, y = "Decoupling, % (+: less power per beat in the 2nd half)") +
+    theme_physdev(grid = "y", pal = pal) +
+    theme(legend.position = "top", legend.justification = "left")
+}
+
+# Flat speed at the reference heart rate (R/decoupling.R), per long ride
+# used, with each season's median and its interval.
+plot_flat_speed <- function(dec, seasons, years = NULL, pal = physdev) {
+  colours <- engine_year_colours(sort(unique(dec$year)), pal = pal)
+  d <- dec %>% filter(used, is.finite(flat_kmh_at_ref))
+  if (!is.null(years)) d <- filter(d, year %in% years)
+  d <- d %>% mutate(date = as.Date(date), year = factor(year, levels = names(colours)))
+  med <- d %>% summarise(.by = year, x0 = min(date), x1 = max(date)) %>%
+    inner_join(seasons %>% mutate(year = factor(year, levels = names(colours))), by = "year") %>%
+    mutate(label = ifelse(is.na(flat_low), sprintf("%s: %.1f km/h", year, flat_kmh),
+                          sprintf("%s: %.1f km/h (%.1f to %.1f)", year, flat_kmh, flat_low, flat_high)))
+  ggplot(d, aes(date, flat_kmh_at_ref, colour = year)) +
+    geom_point(aes(size = km), alpha = 0.8) +
+    geom_segment(data = med, aes(x = x0, xend = x1, y = flat_kmh, yend = flat_kmh), linewidth = 1.1, inherit.aes = FALSE,
+                 colour = colours[as.character(med$year)]) +
+    geom_text(data = med, aes(x = x1, y = flat_kmh, label = label), hjust = 1, vjust = -0.7, size = 3,
+              inherit.aes = FALSE, colour = colours[as.character(med$year)]) +
+    scale_colour_manual(values = colours, name = NULL, drop = TRUE) +
+    scale_size_area(max_size = 3.5, name = "km") +
+    labs(x = NULL, y = sprintf("Km/h on the flat at %g bpm", d$ref_hr[1])) +
+    theme_physdev(grid = "y", pal = pal) +
+    theme(legend.position = "top", legend.justification = "left")
+}
+
+# How the wind fraction is chosen: per fraction, the spread of the rides'
+# decoupling and its link with the headwind difference between the halves.
+# The chosen one is marked; the right one leaves no link and the least spread.
+plot_wind_fraction <- function(fractions, dec, pal = physdev) {
+  u <- dec %>% filter(used) %>% select(activity_id, headwind10_rise_ms)
+  spread_lab <- "Spread of the rides (SD), %"; link_lab <- "Link with the headwind difference (r)"
+  d <- fractions %>% inner_join(u, by = "activity_id") %>%
+    summarise(.by = fraction, sd = stats::sd(decoupling),
+              r = if (stats::sd(headwind10_rise_ms) > 0) stats::cor(decoupling, headwind10_rise_ms) else NA_real_) %>%
+    tidyr::pivot_longer(c(sd, r), names_to = "what") %>%
+    mutate(what = factor(ifelse(what == "sd", spread_lab, link_lab), levels = c(link_lab, spread_lab)))
+  ggplot(d, aes(fraction, value)) +
+    geom_hline(data = tibble(what = factor(link_lab, levels = c(link_lab, spread_lab)), y = 0), aes(yintercept = y),
+               linetype = "22", colour = pal$fg_muted) +
+    geom_vline(xintercept = dec$wind_fraction[1], colour = pal$accent, linewidth = 0.7) +
+    geom_line(colour = pal$fg, linewidth = 0.7) + geom_point(colour = pal$fg, size = 1.8) +
+    facet_wrap(~ what, scales = "free_y") +
+    labs(x = "Share of the wind at 10 m felt at rider height", y = NULL) +
+    theme_physdev(grid = "y", pal = pal)
+}
+
+# The checks: decoupling against the ride's temperature and its warming
+# from half to half (a straight line with its band); wet rides marked.
+plot_decoupling_checks <- function(dec, pal = physdev) {
+  colours <- engine_year_colours(sort(unique(dec$year)), pal = pal)
+  u <- dec %>% filter(used) %>% mutate(year = factor(year, levels = names(colours)))
+  t_lab <- "Temperature of the ride, °C"; w_lab <- "Warming, 2nd half minus 1st, °C"
+  d <- bind_rows(u %>% mutate(panel = t_lab, x = temp_c), u %>% mutate(panel = w_lab, x = temp_rise_c)) %>%
+    mutate(panel = factor(panel, levels = c(t_lab, w_lab)))
+  ggplot(d, aes(x, decoupling)) +
+    geom_smooth(method = "lm", formula = y ~ x, colour = pal$fg_muted, fill = pal$fg_subtle, linewidth = 0.6) +
+    geom_point(aes(colour = year, shape = wet), size = 2.2, alpha = 0.85) +
+    facet_wrap(~ panel, scales = "free_x", strip.position = "bottom") +
+    scale_shape_manual(values = c(`FALSE` = 16, `TRUE` = 17), labels = c(`FALSE` = "dry", `TRUE` = "wet roads"),
+                       name = NULL, drop = FALSE) +
+    scale_colour_manual(values = colours, name = NULL, drop = TRUE) +
+    labs(x = NULL, y = "Decoupling with the wind, %") +
+    theme_physdev(grid = "y", pal = pal) +
+    theme(legend.position = "top", legend.justification = "left", strip.placement = "outside")
 }
