@@ -475,7 +475,7 @@ build.
 
 ### Milestone 1.11: Drive intake
 
-*Learn: OAuth for a personal app, unattended ingestion.*
+*Learn: OAuth for a personal app, unattended ingestion. PRs: #71.*
 
 - MacroFactor exports reach the pipeline without a hand on the PC: the
   phone exports into a Google Drive folder, `just fetch-macrofactor`
