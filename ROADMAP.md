@@ -401,7 +401,7 @@ without a wall of text.
 
 ### Milestone 1.5: Graph audit
 
-*Learn: reviewing figures, visual design. PRs: #65, #67, #68, #69, #70.*
+*Learn: reviewing figures, visual design. PRs: #65, #67, #68, #69, #70, #72.*
 
 - An inventory of every figure in the app: its page, what it shows, the
   data behind it, its footer.
