@@ -11,8 +11,8 @@ plan and the milestones; `docs/sources.md` holds the per-source details
  Strava API ─┐                                      config/*.yml, *.csv
  Garmin API ─┼─ python/ (uv) ─▶ data/landing/<source>/      │
  exports ────┘   writes files     raw files, never edited    │
- (MacroFactor,                           │                   │
-  Fitbit Takeout,                        │                   │
+ (MacroFactor,    MacroFactor's by       │                   │
+  Fitbit Takeout,  rclone, from Drive    │                   │
   Garmin export)                         ▼                   ▼
                      SQL staging, R marts and analysis, run by targets (_targets.R)
                                          │  the only writer
@@ -38,7 +38,7 @@ Three rules hold the flow together:
 
 | Layer | Tool | Role here |
 |---|---|---|
-| Fetching | Python 3.12 via `uv` (`httpx`, `garminconnect`, `fitdecode`) | `python/fetch_*.py` write JSON to `data/landing/`; `python/extract_garmin_monitoring_hr.py` reads FIT files from the Garmin export. Dependencies in `pyproject.toml`, locked in `uv.lock`; the interpreter is uv's own (`.python-version`), never an active conda environment's |
+| Fetching | Python 3.12 via `uv` (`httpx`, `garminconnect`, `fitdecode`) | `python/fetch_*.py` write JSON to `data/landing/`; `python/extract_garmin_monitoring_hr.py` reads FIT files from the Garmin export; `rclone` copies MacroFactor's exports from a Google Drive folder unchanged (`just fetch-macrofactor`, docs/sources.md). Dependencies in `pyproject.toml`, locked in `uv.lock`; the interpreter is uv's own (`.python-version`), never an active conda environment's |
 | Pipeline | R 4.6 + `targets` | `_targets.R` lists every step; only changed inputs are rebuilt |
 | R packages | `renv` | Versions locked in `renv.lock`; `renv::snapshot()` after adding a package |
 | Database | DuckDB (R package `duckdb`) | One file, `db/health.db`. R's duckdb version decides the file format; every other reader must be the same version or newer |
@@ -75,10 +75,10 @@ machine; `just service-remove` takes them out again.
   Its log: `journalctl --user -u pdd-app`. R code loads at start, so after
   a change to `R/` or `app/`: `just app-restart`. The CSS is read live, and
   the data follows a rebuild by itself (see "The app").
-- **`pdd-weekly.timer`** starts `just weekly` on Sunday evening, or as soon
-  as WSL runs again after a missed Sunday: fetch, build, backup, a restore
-  test every 28 days, doctor; a log per run in `logs/` (gitignored). It
-  builds only on `main` with nothing uncommitted (a build from a work
+- **`pdd-weekly.timer`** starts `just weekly` on Monday at 04:00, so
+  Sunday's training is in, or as soon as WSL runs again after a missed
+  Monday: fetch, build, backup, a restore test every 28 days, doctor; a
+  log per run in `logs/` (gitignored). It builds only on `main` with nothing uncommitted (a build from a work
   branch could write tables the running app doesn't know), then restarts
   the app, so the app runs the code that built the database. A failed step
   (Garmin asking for a new login, say) doesn't stop the others; `just

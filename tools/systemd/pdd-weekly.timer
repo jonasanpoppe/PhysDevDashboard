@@ -1,10 +1,11 @@
-# Sunday evening, local time. Persistent: a run missed while WSL was down
-# happens as soon as it starts again.
+# Monday early morning, local time, so Sunday's training is in.
+# Persistent: a run missed while WSL was down happens as soon as it
+# starts again.
 [Unit]
-Description=PhysDevDashboard weekly routine, Sunday evening
+Description=PhysDevDashboard weekly routine, Monday early morning
 
 [Timer]
-OnCalendar=Sun *-*-* 19:00:00
+OnCalendar=Mon *-*-* 04:00:00
 Persistent=true
 
 [Install]

@@ -34,7 +34,8 @@ beside it (ROADMAP.md, "No silent splicing").
   not used: 0 on days without a sync and a changing mix of sources; steps
   come from the device (Fitbit, then Garmin).
 - **Landing:** `data/landing/macrofactor/MacroFactor-<YYYYMMDDhhmmss>.<ext>`,
-  dropped unchanged. Four kinds share one name pattern: summary `.xlsx`
+  copied unchanged from a Google Drive folder by `just fetch-macrofactor`
+  (in `just fetch` and the weekly run; below), or dropped there by hand. Four kinds share one name pattern: summary `.xlsx`
   (always the full history), quick export `.xlsx` (a food log and a workout
   log for a chosen range), food log `.csv`, workout log `.csv` (the CSVs told
   apart by header, the workbooks by their sheets). The summary comes from the
@@ -56,6 +57,33 @@ beside it (ROADMAP.md, "No silent splicing").
   (`macrofactor_expenditure_backfill`, with its export date). Two runs of a
   model, so two series: Analytics shows "before reset" and "since reset".
   `load_macrofactor_expenditure_backfill()`.
+
+### From the phone, through Google Drive
+
+MacroFactor has no API: an export is a tap in the app, saved into a Google
+Drive folder (default `MacroFactor exports`; `MACROFACTOR_DRIVE` in `.env`
+names another, as `<remote>:<folder>`). `just fetch-macrofactor` copies new
+files from it with [rclone](https://rclone.org): only the export names
+(`MacroFactor-*.csv`, `MacroFactor-*.xlsx`), at least 5 minutes old (not
+still uploading), and never over a file already in landing. rclone writes
+to landing as restic writes the backups: a tool, not a second fetcher.
+
+Set up once:
+
+1. A Google Cloud project of your own, with the Google Drive API enabled,
+   and Google Auth Platform in **Personal mode** (one user, you: no app
+   verification, and logins don't expire after 7 days as in Testing).
+   Personal mode is chosen when the app is first configured; an existing
+   app can't switch to it. rclone's shared Google client is being retired,
+   so a client of your own is needed.
+2. An OAuth client of type **Desktop app**; its ID and secret go to rclone:
+   `rclone config create pdd-drive drive scope=drive.readonly client_id=<id> client_secret=<secret>`
+   (type it in a terminal, so the secret stays out of logs), then sign in.
+   Read-only: the fetch can't change Drive.
+3. `just doctor` checks rclone, the remote and that its config file is
+   readable by you only. The login lives in rclone's config
+   (`~/.config/rclone/`), outside the repo and the backup: signing in again
+   restores it.
 
 ## Lifting history (one-off backfills)
 
