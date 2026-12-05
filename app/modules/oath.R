@@ -149,7 +149,7 @@ oath_week <- function(hw, ns) {
           span(tags$b("Ridden: "), of(fmt_num(w$km), w$km_pace, " km", fmt_num), tick(w$km >= w$km_pace))),
       div(class = "oath-week-links",
           oath_more(ns, "weight", "Weight \u2192", "{figure: 'weeks'}"),
-          oath_more(ns, "engine", "Rides \u2192", "{view: 'rides'}")))
+          oath_more(ns, "engine", "Rides \u2192", "{group: 'riding', view_riding: 'rides'}")))
 }
 
 # The relic shelf: a small tile per relic (its art once unlocked), the hint

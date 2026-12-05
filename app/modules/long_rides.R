@@ -1,5 +1,5 @@
 # Long rides (Engine › Long rides), one view each, chosen in the Engine
-# dropdown: distance and speed over time; speed at the same heart rate
+# pill's dropdown: distance and speed over time; speed at the same heart rate
 # against distance and climbing; aerobic decoupling, wind-corrected; flat
 # speed at the same heart rate; how the wind fraction is chosen; and the
 # checks against heat and wet roads. One module instance per view (`view`),

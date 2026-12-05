@@ -62,7 +62,7 @@ test_that("the app starts and renders the Vitals plot", {
     expect_equal(lengths(regmatches(home, gregexpr("oath-card oath-link", home))), 5)  # the Ledger has no tab
     expect_match(home, "of the way from")
     # A click on a card opens its tab with the view set
-    session$setInputs(`oath-goto` = list(tab = "engine", inputs = list(view = "rides")))
+    session$setInputs(`oath-goto` = list(tab = "engine", inputs = list(group = "riding", view_riding = "rides")))
     # Every quest links to a page the app has
     con <- DBI::dbConnect(duckdb::duckdb(), db, read_only = TRUE)
     links <- DBI::dbGetQuery(con, "SELECT link_tab FROM quest_board WHERE link_tab IS NOT NULL")$link_tab
@@ -87,7 +87,7 @@ test_that("the app starts and renders the Vitals plot", {
     expect_match(home, "<b>Lifting: </b>\\s*0 of 3\\s*</span>")
     expect_match(home, "<b>Ridden: </b>\\s*50 of 38 km\\s*<span class=\"oath-week-tick\">")
     expect_match(home, "tab: (&#39;|')weight(&#39;|'), inputs: \\{figure: (&#39;|')weeks")
-    expect_match(home, "tab: (&#39;|')engine(&#39;|'), inputs: \\{view: (&#39;|')rides")
+    expect_match(home, "tab: (&#39;|')engine(&#39;|'), inputs: \\{group: (&#39;|')riding(&#39;|'), view_riding: (&#39;|')rides")
     # The Reliquary's footer no longer carries the card prompt
     expect_no_match(rel, "Card prompt")
 
@@ -103,7 +103,7 @@ test_that("the app starts and renders the Vitals plot", {
     expect_error(output$`vitals-plot`, "at least one metric")
 
     # Engine: one view at a time. Climb record: the table and its filters
-    session$setInputs(`engine-view` = "climbs",
+    session$setInputs(`engine-view_climbs` = "climbs",
                       `engine-climbs-surface` = c("cobbles", "part_cobbles", "asphalt", "unknown"),
                       `engine-climbs-bikes` = c("hybrid", "roadie"), `engine-climbs-scope` = FALSE)
     html <- as.character(output$`engine-climbs-table`$html)
@@ -117,10 +117,10 @@ test_that("the app starts and renders the Vitals plot", {
 
     # Power by duration before its year filter is drawn (a phone: the sidebar
     # starts closed): every year, not a blank figure
-    session$setInputs(`engine-view` = "power", `engine-power-range` = TRUE, `engine-power-short` = TRUE)
+    session$setInputs(`engine-view_climbs` = "power", `engine-power-range` = TRUE, `engine-power-short` = TRUE)
     expect_gt(nchar(output$`engine-power-plot`$src), 1000)
     # Clean ascents only, filters by year and short efforts
-    session$setInputs(`engine-view` = "power", `engine-power-years` = "2024",
+    session$setInputs(`engine-view_climbs` = "power", `engine-power-years` = "2024",
                       `engine-power-range` = TRUE, `engine-power-short` = TRUE)
     expect_gt(nchar(output$`engine-power-plot`$src), 1000)
     expect_equal(output$`engine-power-summary`, "3 ascents \u00B7 2 climbs")
@@ -149,29 +149,29 @@ test_that("the app starts and renders the Vitals plot", {
     session$setInputs(`engine-rides-view` = "best")
     expect_match(as.character(output$`engine-rides-best`$html), "Longest")
 
-    # Long rides: their own group in the Engine dropdown, one module per view (ids long_<view>)
-    session$setInputs(`engine-view` = "long_long", `engine-long_long-years` = c("2030", "2031"))
+    # Long rides: their own pill in Engine, one module per view (ids long_<view>)
+    session$setInputs(`engine-view_long` = "long_long", `engine-long_long-years` = c("2030", "2031"))
     expect_gt(nchar(output$`engine-long_long-long_plot`$src), 1000)
     long <- as.character(output$`engine-long_long-long_table`$html)
     expect_match(long, "Rides of 50 km\\+")
     expect_match(as.character(output$`engine-long_long-footer`$html), "Speed is not power")
-    session$setInputs(`engine-view` = "long_efficiency", `engine-long_efficiency-years` = c("2030", "2031"))
+    session$setInputs(`engine-view_long` = "long_efficiency", `engine-long_efficiency-years` = c("2030", "2031"))
     expect_gt(nchar(output$`engine-long_efficiency-eff_plot`$src), 1000)
     expect_match(as.character(output$`engine-long_efficiency-eff_headline`$html), "2031 against 2030: \\+0.8 km/h \\(95% interval")
     expect_match(as.character(output$`engine-long_efficiency-eff_headline`$html), "includes zero")
     expect_match(as.character(output$`engine-long_efficiency-footer`$html), "135 bpm")
     # Decoupling: the figure, the rides left out, the flat speed, the wind fraction, the checks
-    session$setInputs(`engine-view` = "long_decoupling", `engine-long_decoupling-years` = c("2030", "2031"))
+    session$setInputs(`engine-view_long` = "long_decoupling", `engine-long_decoupling-years` = c("2030", "2031"))
     expect_gt(nchar(output$`engine-long_decoupling-dec_plot`$src), 1000)
     expect_match(as.character(output$`engine-long_decoupling-dec_left_out`$html), "1, another bike")
     expect_match(as.character(output$`engine-long_decoupling-footer`$html), "Open-Meteo.com")
-    session$setInputs(`engine-view` = "long_flat", `engine-long_flat-years` = c("2030", "2031"))
+    session$setInputs(`engine-view_long` = "long_flat", `engine-long_flat-years` = c("2030", "2031"))
     expect_gt(nchar(output$`engine-long_flat-flat_plot`$src), 1000)
     expect_match(as.character(output$`engine-long_flat-footer`$html), "135 bpm")
-    session$setInputs(`engine-view` = "long_wind")
+    session$setInputs(`engine-view_long` = "long_wind")
     expect_gt(nchar(output$`engine-long_wind-wind_plot`$src), 1000)
     expect_null(output$`engine-long_wind-year_filter`$html)   # every ride: no years to pick
-    session$setInputs(`engine-view` = "long_checks")
+    session$setInputs(`engine-view_long` = "long_checks")
     expect_gt(nchar(output$`engine-long_checks-checks_plot`$src), 1000)
     expect_match(as.character(output$`engine-long_checks-checks_headline`$html), "no clear effect yet")
     # Plan: weekly hours in the bands, the band limits in the footer
