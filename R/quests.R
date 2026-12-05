@@ -285,8 +285,8 @@ quest_link_defaults <- list(
   weight_trend_kg       = list(tab = "weight", inputs = list(figure = "trend")),
   bjj_sessions_per_week = list(tab = "weight", inputs = list(figure = "weeks")),
   e1rm_bar_kg           = list(tab = "strength", inputs = list(figure = "lifts")),
-  ride_km_ytd           = list(tab = "engine", inputs = list(view = "rides")),
-  climb_clean           = list(tab = "engine", inputs = list(view = "climbs"))
+  ride_km_ytd           = list(tab = "engine", inputs = list(group = "riding", view_riding = "rides")),
+  climb_clean           = list(tab = "engine", inputs = list(group = "climbs", view_climbs = "climbs"))
 )
 quest_link <- function(quest) {
   if (identical(quest$link, "none")) return(list(tab = NA_character_, inputs = "{}"))

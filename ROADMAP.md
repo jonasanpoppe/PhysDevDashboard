@@ -401,7 +401,7 @@ without a wall of text.
 
 ### Milestone 1.5: Graph audit
 
-*Learn: reviewing figures, visual design. PRs: #65, #67, #68, #69, #70.*
+*Learn: reviewing figures, visual design. PRs: #65, #67, #68, #69, #70, #72.*
 
 - An inventory of every figure in the app: its page, what it shows, the
   data behind it, its footer.
@@ -472,6 +472,21 @@ purpose, with its odds beside it, and the views that judge it agree.
 
 **Done when:** the targets' own hit rate is shown and updates with every
 build.
+
+### Milestone 1.11: Drive intake
+
+*Learn: OAuth for a personal app, unattended ingestion. PRs: #71.*
+
+- MacroFactor exports reach the pipeline without a hand on the PC: the
+  phone exports into a Google Drive folder, `just fetch-macrofactor`
+  copies new files unchanged into landing (rclone, read-only, its own
+  Google client), in `just fetch` and the weekly run.
+- The weekly run moves to Monday early morning, so a Sunday's training
+  and export are in it.
+
+**Done when:** an export made on the phone is in the dashboard after the
+next weekly run with no step on the PC, and a broken login shows as a
+failed step in the weekly log and in `just doctor`.
 
 ## Checklist for every PR
 
