@@ -39,6 +39,7 @@ doctor:
     for t in R Rscript uv; do
         command -v "$t" >/dev/null && ok "$t" || bad "$t not found"
     done
+    command -v rclone >/dev/null && ok "rclone" || warn "rclone not found (needed for just fetch-macrofactor)"
     # Only needed for backups
     command -v restic >/dev/null && ok "restic" || warn "restic not found (needed for just backup)"
     r_duckdb=$(Rscript -e 'cat(as.character(packageVersion("duckdb")))' 2>/dev/null | tail -n1) \
@@ -70,6 +71,14 @@ doctor:
         || warn "no Strava tokens: uv run python/fetch_strava_api.py auth"
     [[ -f ~/.garminconnect/garmin_tokens.json ]] && ok "Garmin tokens" \
         || warn "no Garmin tokens: the first fetch will ask for a login"
+    mf_remote="${MACROFACTOR_DRIVE:-pdd-drive:MacroFactor exports}"; mf_remote="${mf_remote%%:*}:"
+    if command -v rclone >/dev/null && rclone listremotes | grep -qx "$mf_remote"; then
+        ok "rclone remote $mf_remote (MacroFactor exports)"
+        rc=$(rclone config file | tail -n 1)
+        [[ "$(stat -c %a "$rc")" == 600 ]] || bad "$rc should be chmod 600"
+    else
+        warn "no rclone remote $mf_remote: rclone config create ${mf_remote%:} drive scope=drive.readonly"
+    fi
     # Tokens grant account access: readable by this user only
     for d in ~/.strava ~/.garminconnect; do
         [[ -d "$d" && "$(stat -c %a "$d")" != 700 ]] && bad "$d should be chmod 700"
@@ -102,8 +111,9 @@ doctor:
     exit $fail
 
 # Fetch new data: Strava (incremental), Garmin (last 30 days), and the
-# weather along new rides (after Strava: it reads the streams)
-fetch: fetch-strava fetch-garmin fetch-weather
+# weather along new rides (after Strava: it reads the streams), and new
+# MacroFactor exports from Google Drive
+fetch: fetch-strava fetch-garmin fetch-weather fetch-macrofactor
 
 fetch-strava:
     uv run python/fetch_strava_api.py
@@ -114,6 +124,27 @@ fetch-garmin:
 # Open-Meteo's hourly weather along each outdoor ride (rounded cells, dates)
 fetch-weather:
     uv run python/fetch_weather.py
+
+# New MacroFactor exports from a Google Drive folder, copied unchanged into
+# data/landing/macrofactor/ with rclone (an rclone remote, read-only; set up
+# once: docs/sources.md, "MacroFactor"). Only files named as MacroFactor names
+# its exports, at least 5 minutes old (not still uploading); a file already in
+# landing is never overwritten. The folder: MACROFACTOR_DRIVE in .env.
+fetch-macrofactor:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src="${MACROFACTOR_DRIVE:-pdd-drive:MacroFactor exports}"
+    remote="${src%%:*}:"
+    if ! rclone listremotes | grep -qx "$remote"; then
+        echo "no rclone remote ${remote%:}: rclone config create ${remote%:} drive scope=drive.readonly (docs/sources.md)" >&2
+        exit 1
+    fi
+    rc=0
+    out=$(rclone copy "$src" data/landing/macrofactor \
+        --ignore-existing --min-age 5m --max-depth 1 \
+        --include "MacroFactor-*.csv" --include "MacroFactor-*.xlsx" -v 2>&1) || rc=$?
+    grep -E 'Copied|ERROR|CRITICAL|NOTICE' <<<"$out" || echo "no new MacroFactor exports in $src"
+    exit $rc
 
 # The watch's all-day heart rate from a Garmin export (once per new export):
 # the wrist against the chest strap (R/wrist_calibration.R)
@@ -265,7 +296,7 @@ restore-test:
 backup-check:
     restic check --read-data-subset=5%
 
-# The weekly routine (pdd-weekly.timer, Sunday evening): fetch (Strava, Garmin, weather), build, backup, a restore test every 28 days, doctor
+# The weekly routine (pdd-weekly.timer, Monday 04:00): fetch (Strava, Garmin, weather, MacroFactor), build, backup, a restore test every 28 days, doctor
 weekly:
     #!/usr/bin/env bash
     # A log per run in logs/ (gitignored). A failed step doesn't stop the
@@ -281,6 +312,7 @@ weekly:
         step just fetch-strava
         step just fetch-garmin
         step just fetch-weather
+        step just fetch-macrofactor
         local branch
         branch=$(git rev-parse --abbrev-ref HEAD)
         if [[ "$branch" != main || -n "$(git status --porcelain)" ]]; then
