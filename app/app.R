@@ -195,7 +195,8 @@ ui <- page_navbar(
       nav_panel(look_label("⚖️", "Weight"), value = "weight", page_stamp_ui("weight"), weight_ui("weight")),
       nav_panel(look_label("🏋️", "Strength"), value = "strength", page_stamp_ui("strength"), strength_ui("strength")),
       nav_panel(look_label("❤️", "Vitals"), value = "vitals", page_stamp_ui("vitals"), vitals_ui("vitals")))),
-  # Engine: everything on the bike (climbs, fitness, riding), its own selector
+  # Engine: everything on the bike, a pill per group (climbs, fitness, riding,
+  # long rides), each with its own dropdown
   nav_panel(look_label("🚴", "Engine"), value = "engine", page_stamp_ui("engine"), engine_ui("engine")),
   # Analytics: any two variables side by side; the data checks, each flag in
   # its series; which series cross a switch and whether they compare; each
