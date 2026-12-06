@@ -76,3 +76,9 @@ test_that("flagged nights are ringed in their own panel: filled while new, hollo
   # resp isn't shown: its flag isn't drawn; no flags, no rings
   expect_false(any(vapply(ggplot2::ggplot_build(plot_vitals(fake_vitals()))$data, \(l) any(l$shape %in% 21), TRUE)))
 })
+
+test_that("panels go one per row when asked (phones), two by default", {
+  cols <- function(p) max(ggplot2::ggplot_build(p)$layout$layout$COL)
+  expect_equal(cols(plot_vitals(fake_vitals())), 2)
+  expect_equal(cols(plot_vitals(fake_vitals(), ncol = 1)), 1)
+})

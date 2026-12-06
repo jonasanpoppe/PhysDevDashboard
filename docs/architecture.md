@@ -185,7 +185,8 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   and page live in the URL (`?tab=body&page=weight`), so the reload opens
   where you were. Busy indicators mark a figure while it redraws.
   On phones (< 576 px) a figure has one frame, the card's, with small
-  padding (`app_rules()`). The app is installable: `app/www/manifest.json`
+  padding (`app_rules()`); Vitals draws one panel a row when its figure is
+  under 500 px wide. The app is installable: `app/www/manifest.json`
   and its icons, written from the palette by `tools/make_app_manifest.R`.
 - **Four navbar tabs by kind:** Oath (pills: Quest Board, Reliquary,
   Roadmap, Scenarios), Body (pills: Weight, Strength, Vitals), Engine (its

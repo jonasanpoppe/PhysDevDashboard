@@ -57,6 +57,14 @@ vitals_server <- function(id) {
       homogenise_flags_view(f, era_steps, vitals_check_variable, setNames(as.list(vitals_panels$scale), vitals_panels$metric))
     })
 
+    # Panels per row: one on a phone (the figure under 500 px wide; two
+    # panels there cut their titles and squeeze the axes), else two. Its
+    # width is 0 while the page is hidden: then two, redrawn when shown.
+    panel_cols <- reactive({
+      w <- session$clientData[[paste0("output_", session$ns("plot"), "_width")]]
+      if (!is.null(w) && w > 0 && w < 500) 1L else 2L
+    })
+
     metrics <- reactive({
       validate(need(length(input$metrics) > 0, "Pick at least one metric."))
       input$metrics
@@ -67,17 +75,19 @@ vitals_server <- function(id) {
       moved <- isTRUE(input$homogenised)
       plot_vitals(if (moved) vitals_moved else vitals_measured, from = from_day(), switch_date = switch_date,
                   metrics = metrics(), show_points = isTRUE(input$points), flags = in_view(),
-                  homogenised = moved, pal = pal)
+                  homogenised = moved, pal = pal, ncol = panel_cols())
     }, res = 96) %>%
-      bindCache(plot_key(input, "plot"))
+      bindCache(plot_key(input, "plot"), panel_cols())
 
     output$flags <- renderUI(flag_notes(in_view(), labels))
 
-    # Fills the card, but never below ~200 px per row of two panels plus
-    # room for the legend; past that the card scrolls.
+    # Fills the card, but never below ~200 px per row of panels (180 on a
+    # phone, one panel a row) plus room for the legend; past that the card
+    # scrolls.
     output$plot_min_height <- renderUI({
-      rows <- ceiling(max(length(input$metrics), 1) / 2)
-      tags$style(sprintf("#%s { min-height: %dpx !important; }", session$ns("plot"), 60 + 200 * rows))
+      cols <- panel_cols()
+      rows <- ceiling(max(length(input$metrics), 1) / cols)
+      tags$style(sprintf("#%s { min-height: %dpx !important; }", session$ns("plot"), 60 + (if (cols == 1) 180 else 200) * rows))
     })
   })
 }
