@@ -189,7 +189,10 @@ ui <- page_navbar(
               # in the navbar's colour
               tags$link(rel = "manifest", href = "manifest.json"),
               tags$link(rel = "icon", type = "image/png", href = "icon-192.png"),
-              tags$meta(name = "theme-color", content = physdev_palettes[[app_look]]$purple)),
+              tags$meta(name = "theme-color", content = physdev_palettes[[app_look]]$purple),
+              # Chrome on Android offers "Install app" only with a service worker
+              # (app/www/sw.js: passes page loads through, stores nothing)
+              tags$script(HTML("if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');"))),
     # The corporate look: the page's class before anything is drawn
     if (app_look == "corporate") tags$script(HTML("document.body.classList.add('pdd-corporate');")),
     # A spinner on a figure while it redraws, so a slow page doesn't look frozen

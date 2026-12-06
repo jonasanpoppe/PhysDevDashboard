@@ -188,6 +188,8 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   padding (`app_rules()`); Vitals draws one panel a row when its figure is
   under 500 px wide. The app is installable: `app/www/manifest.json`
   and its icons, written from the palette by `tools/make_app_manifest.R`.
+  A service worker (`app/www/sw.js`) is there only so Chrome on Android
+  offers "Install app": it passes page loads through and stores nothing.
 - **Four navbar tabs by kind:** Oath (pills: Quest Board, Reliquary,
   Roadmap, Scenarios), Body (pills: Weight, Strength, Vitals), Engine (its
   own view selector in the sidebar) and Analytics. Home, the Quest Board,

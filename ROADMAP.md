@@ -495,7 +495,7 @@ Its other milestones are still being planned; each comes here once agreed.
 ### Milestone 2.4: Phone
 
 *Learn: measuring a web app as a phone sees it, bslib's layout on small
-screens, installable web apps. PRs: #73, #74.*
+screens, installable web apps. PRs: #73, #74, #75.*
 
 - Pill switches measured as a phone (headless Chrome, the phone's width,
   pixel density and a slower CPU) and on the phone itself, before and
