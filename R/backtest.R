@@ -35,7 +35,12 @@ library(dplyr)
 
 BACKTEST_DEFAULTS <- list(horizons_weeks = c(4, 8, 12, 26), step_weeks = 1, tolerance_days = 14,
                           weight_tolerance_days = 3, rate_weeks = 8, min_checks = 5,
-                          coverage_slack = 0.15, round_gap_days = 90)
+                          coverage_slack = 0.15, round_gap_days = 90, cut_rate_kg_per_week = -0.15)
+
+# The shares at which the misses are kept (forecast_miss_quantiles()): the
+# odds of a number by a date read between them, so they run from 5% to 95%
+# and say no more than that at the ends.
+ODDS_PROBS <- seq(0.05, 0.95, by = 0.05)
 
 backtest_settings <- function(app_config) {
   s <- utils::modifyList(BACKTEST_DEFAULTS, app_config$backtest %||% list())
@@ -165,12 +170,30 @@ BACKTEST_COLUMNS <- tibble(forecast = character(), series = character(), origin 
                            low = numeric(), high = numeric(), naive = numeric(), actual = numeric(),
                            nominal = numeric(), target = numeric(), round_start = as.Date(character()))
 
+# Whether each origin lay in a cut (Milestone 1.6: Target odds, step 3): the
+# trend weight's pace over the rate_weeks before it (trend_rate(), as the
+# Weight tab), a cut at cut_rate_kg_per_week or faster. "no weight" before
+# the weight data starts or in a gap of more than a week.
+backtest_phase <- function(bt, daily, s = BACKTEST_DEFAULTS) {
+  d <- daily %>% filter(!is.na(trend_kg)) %>% transmute(date = as.Date(date), trend_kg) %>% arrange(date)
+  origins <- unique(bt$origin)
+  rate <- vapply(origins, \(o) {
+    w <- d[d$date <= o, ]
+    if (!nrow(w) || max(w$date) < o - 7 || min(w$date) > o - 7 * s$rate_weeks) return(NA_real_)
+    trend_rate(w, s$rate_weeks)
+  }, numeric(1))
+  bt %>% left_join(tibble(origin = origins, origin_rate = rate), by = "origin") %>%
+    mutate(phase = case_when(is.na(origin_rate) ~ "no weight",
+                             origin_rate <= s$cut_rate_kg_per_week ~ "cut", TRUE ~ "not cut"))
+}
+
 # Every check with an outcome; the outcomes still in the future (or without a
 # measurement near the date) dropped. lift_settings: backtest_lift_settings();
 # weight_target: the weight goal's target (kg).
 build_backtest <- function(sessions, lift_settings, daily, weight_target = NA_real_, s = BACKTEST_DEFAULTS) {
   bind_rows(BACKTEST_COLUMNS, backtest_strength(sessions, lift_settings, s), backtest_weight(daily, weight_target, s)) %>%
     filter(!is.na(actual)) %>%
+    backtest_phase(daily, s) %>%
     mutate(error = predicted - actual, inside = actual >= low & actual <= high) %>%
     arrange(forecast, series, horizon_weeks, origin)
 }
@@ -230,25 +253,107 @@ backtest_series <- function(bt, targets, lift_settings, weight_target = NA_real_
 # How far the outcome fell from the forecast, per forecast, series (with its
 # measure: the exercise, or "trend weight") and horizon: the quantiles of
 # actual − predicted that make the band hold its nominal share (strength
-# 80%: 10th–90th; weight 68%: 16th–84th). A model output, labelled
-# "calibrated by the backtest" wherever it is shown. series: backtest_series().
+# 80%: 10th–90th; weight 68%: 16th–84th), and the median miss (Milestone
+# 1.6: Target odds): the curve plus it is the corrected forecast, the middle
+# an honest 50% needs. A model output, labelled "calibrated by the backtest"
+# wherever it is shown. series: backtest_series().
 forecast_calibration <- function(bt, series = NULL, min_checks = BACKTEST_DEFAULTS$min_checks) {
   if (is.null(bt) || !nrow(bt)) {
     return(tibble(forecast = character(), series = character(), measure = character(), horizon_weeks = numeric(),
-                  n = integer(), low_offset = numeric(), high_offset = numeric(), nominal = numeric()))
+                  n = integer(), low_offset = numeric(), median_offset = numeric(), high_offset = numeric(),
+                  nominal = numeric()))
   }
   out <- bt %>%
     mutate(off = actual - predicted) %>%
     summarise(n = n(), nominal = first(nominal),
               low_offset = stats::quantile(off, (1 - nominal) / 2, names = FALSE),
+              median_offset = stats::median(off),
               high_offset = stats::quantile(off, 1 - (1 - nominal) / 2, names = FALSE),
               .by = c(forecast, series, horizon_weeks)) %>%
     filter(n >= min_checks)
   measures <- if (!is.null(series)) distinct(series, forecast, series, measure) else
     distinct(out, forecast, series) %>% mutate(measure = series)
   out %>% left_join(measures, by = c("forecast", "series")) %>%
-    select(forecast, series, measure, horizon_weeks, n, low_offset, high_offset, nominal) %>%
+    select(forecast, series, measure, horizon_weeks, n, low_offset, median_offset, high_offset, nominal) %>%
     arrange(forecast, series, horizon_weeks)
+}
+
+# The misses as quantiles (actual − predicted at each share in probs), per
+# forecast, series, horizon and phase: "all" (what the odds use) and, where
+# there are min_checks, "cut" and "not cut" (backtest_phase()), to compare.
+# The odds of a number by a date and its inverse read from these.
+forecast_miss_quantiles <- function(bt, series = NULL, min_checks = BACKTEST_DEFAULTS$min_checks,
+                                    probs = ODDS_PROBS) {
+  empty <- tibble(forecast = character(), series = character(), measure = character(), phase = character(),
+                  horizon_weeks = numeric(), n = integer(), p = numeric(), offset = numeric())
+  if (is.null(bt) || !nrow(bt)) return(empty)
+  bt <- mutate(bt, off = actual - predicted)
+  phased <- if ("phase" %in% names(bt)) filter(bt, phase %in% c("cut", "not cut"))
+  out <- bind_rows(mutate(bt, phase = "all"), phased) %>%
+    summarise(n = n(), p = list(probs), offset = list(stats::quantile(off, probs, names = FALSE)),
+              .by = c(forecast, series, phase, horizon_weeks)) %>%
+    filter(n >= min_checks) %>%
+    tidyr::unnest(c(p, offset))
+  measures <- if (!is.null(series)) distinct(series, forecast, series, measure) else
+    distinct(out, forecast, series) %>% mutate(measure = series)
+  bind_rows(empty, out %>% left_join(measures, by = c("forecast", "series"))) %>%
+    select(names(empty)) %>%
+    arrange(forecast, series, phase, horizon_weeks, p)
+}
+
+# The misses for one measure and phase (default "all"); NULL when none
+miss_quantiles_for <- function(mq, measure, phase = "all") {
+  if (is.null(mq) || !nrow(mq)) return(NULL)
+  out <- mq[mq$measure == measure & mq$phase == phase, ]
+  if (nrow(out)) out else NULL
+}
+
+# The miss at each share, `weeks` ahead: interpolated between the horizons
+# from 0 at 0 weeks, held beyond the longest (as calibrated_offsets()).
+# Interpolating each share alike keeps them in order. Named by share.
+miss_at <- function(mq, weeks) {
+  by_p <- split(mq, mq$p)
+  vapply(by_p, \(x) {
+    x <- arrange(x, horizon_weeks)
+    stats::approx(c(0, x$horizon_weeks), c(0, x$offset), xout = max(weeks, 0), rule = 2)$y
+  }, numeric(1))
+}
+
+# The odds of reaching `target` by `date`, and what is likely then, from a
+# forecast curve (date, value: the p50 curve) and its misses (one measure
+# and phase of forecast_miss_quantiles()). The weeks ahead count from the
+# curve's first date (as calibrated_curve()). scale: from the curve's unit to
+# the target's (the single ratio for kg on the bar). The same function for
+# Strength and the Scenarios.
+#   odds     P(outcome ≥ target), read between the kept shares: 0.05 and
+#            0.95 mean "at most" and "at least" (edge TRUE)
+#   middle   the corrected forecast that day: the curve plus the median miss
+#   number(share)  the inverse: the value reached with that probability
+target_odds <- function(curve, mq, target, date, scale = 1) {
+  none <- list(odds = NA_real_, edge = NA, middle = NA_real_, predicted = NA_real_, weeks = NA_real_,
+               number = function(share) NA_real_)
+  if (is.null(mq) || is.null(curve) || !nrow(curve) || is.na(date)) return(none)
+  curve <- arrange(curve, date)
+  date <- as.Date(date)
+  weeks <- as.numeric(date - min(as.Date(curve$date))) / 7
+  if (weeks < 0) return(none)
+  predicted <- stats::approx(as.numeric(as.Date(curve$date)), curve$value, xout = as.numeric(date), rule = 2)$y * scale
+  off <- miss_at(mq, weeks) * scale
+  probs <- as.numeric(names(off))
+  values <- predicted + off
+  number <- function(share) predicted + stats::approx(probs, off, xout = 1 - share, rule = 2)$y
+  odds <- if (is.na(target)) NA_real_ else
+    1 - stats::approx(values, probs, xout = target, rule = 2, ties = mean)$y
+  list(odds = odds, edge = !is.na(odds) && (odds <= min(probs) + 1e-9 || odds >= max(probs) - 1e-9),
+       middle = number(0.5), predicted = predicted, weeks = weeks, number = number)
+}
+
+# "34%", "at most 5%", "at least 95%"
+fmt_odds <- function(odds, edge = FALSE) {
+  if (is.na(odds)) return("–")
+  if (isTRUE(edge)) return(if (odds < 0.5) sprintf("at most %d%%", round(100 * odds)) else
+    sprintf("at least %d%%", round(100 * odds)))
+  sprintf("%d%%", round(100 * odds))
 }
 
 # The calibrated band's offsets `weeks` ahead (vectors): interpolated between
@@ -262,7 +367,8 @@ calibrated_offsets <- function(cal, weeks) {
   cal <- arrange(cal, horizon_weeks)
   h <- c(0, cal$horizon_weeks)
   at <- function(v) stats::approx(h, v, xout = pmax(weeks, 0), rule = 2)$y
-  list(low = at(cummin(c(0, cal$low_offset))), high = at(cummax(c(0, cal$high_offset))))
+  list(low = at(cummin(c(0, cal$low_offset))), high = at(cummax(c(0, cal$high_offset))),
+       mid = if ("median_offset" %in% names(cal)) at(c(0, cal$median_offset)) else 0 * weeks)
 }
 
 # The calibration for an exercise (strength) or the weight
@@ -273,12 +379,14 @@ calibration_for <- function(calibration, measure) {
 }
 
 # A forecast curve's calibrated band: curve (date, e1rm) from its first date
-# on, plus the offsets that far ahead. NULL without a calibration.
+# on, plus the offsets that far ahead, and the corrected middle (the curve
+# plus the median miss). NULL without a calibration.
 calibrated_curve <- function(curve, cal) {
   if (is.null(cal) || is.null(curve) || !nrow(curve)) return(NULL)
   curve <- arrange(curve, date)
   o <- calibrated_offsets(cal, as.numeric(as.Date(curve$date) - min(as.Date(curve$date))) / 7)
-  tibble(date = as.Date(curve$date), mid = curve$e1rm, low = curve$e1rm + o$low, high = curve$e1rm + o$high)
+  tibble(date = as.Date(curve$date), mid = curve$e1rm, low = curve$e1rm + o$low, high = curve$e1rm + o$high,
+         corrected = curve$e1rm + o$mid)
 }
 
 # When the calibrated band's edges reach `target`: early (the high edge) and
@@ -287,6 +395,33 @@ calibrated_reach <- function(cc, target) {
   first <- function(v) { i <- which(v >= target - 1e-9); if (length(i)) cc$date[i[1]] else as.Date(NA) }
   if (is.null(cc) || is.na(target)) return(list(early = as.Date(NA), late = as.Date(NA)))
   list(early = first(cc$high), late = first(cc$low))
+}
+
+# The odds of each strength target by its date, on the bar: the p50 curve of
+# the lift's forecast (strength_forecast curve) and its misses ("all"). One
+# row per forecast lift with a target. settings: strength_forecast settings;
+# targets: strength_targets (main_lift, target_kg on the bar, target_date).
+strength_target_odds <- function(settings, curve, targets, mq) {
+  empty <- tibble(lift = character(), exercise = character(), target_kg = numeric(), date = as.Date(character()),
+                  odds = numeric(), edge = logical(), middle_kg = numeric(), weeks = numeric())
+  out <- purrr::map(seq_len(nrow(settings)), \(i) {
+    st <- settings[i, ]
+    t <- targets[targets$main_lift %in% st$exercise, ]
+    if (!nrow(t) || is.na(t$target_kg[1])) return(NULL)
+    cv <- curve %>% filter(lift == st$lift, band == "p50") %>% transmute(date = as.Date(date), value = e1rm)
+    o <- target_odds(cv, miss_quantiles_for(mq, st$exercise), t$target_kg[1], t$target_date[1], scale = st$single_ratio)
+    tibble(lift = st$lift, exercise = st$exercise, target_kg = t$target_kg[1], date = as.Date(t$target_date[1]),
+           odds = o$odds, edge = o$edge, middle_kg = o$middle, weeks = o$weeks)
+  })
+  bind_rows(empty, purrr::list_rbind(purrr::compact(out)))
+}
+
+write_strength_target_odds <- function(odds, db_path = "db/health.db") {
+  con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), db_path)
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbWriteTable(con, "strength_target_odds", odds, overwrite = TRUE)
+  message("✓ strength_target_odds written (", nrow(odds), " targets)")
+  invisible(odds)
 }
 
 write_backtest_tables <- function(bt, series = NULL, s = BACKTEST_DEFAULTS, db_path = "db/health.db") {
@@ -298,8 +433,10 @@ write_backtest_tables <- function(bt, series = NULL, s = BACKTEST_DEFAULTS, db_p
   if (!is.null(series)) DBI::dbWriteTable(con, "forecast_backtest_series", series, overwrite = TRUE)
   cal <- forecast_calibration(bt, series, s$min_checks)
   DBI::dbWriteTable(con, "forecast_calibration", cal, overwrite = TRUE)
+  mq <- forecast_miss_quantiles(bt, series, s$min_checks)
+  DBI::dbWriteTable(con, "forecast_miss_quantiles", mq, overwrite = TRUE)
   failed <- tr %>% filter(status %in% c("no skill", "band too narrow"))
   message("✓ forecast_backtest written (", nrow(bt), " checks)",
           if (nrow(failed)) paste0("; ", nrow(failed), " forecast/horizon pairs fail their check (Analytics › Track record)"))
-  invisible(list(backtest = bt, track_record = tr, calibration = cal))
+  invisible(list(backtest = bt, track_record = tr, calibration = cal, miss_quantiles = mq))
 }

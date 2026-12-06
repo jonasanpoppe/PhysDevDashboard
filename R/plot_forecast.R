@@ -61,7 +61,11 @@ plot_lift_forecast <- function(sessions, fl, first = NULL, target_kg = NA, thres
     # could top out)
     (if (!is.null(calibrated) && nrow(calibrated)) list(
       geom_line(data = calibrated, aes(date, low), colour = col$forecast, linewidth = 0.6, linetype = "22"),
-      geom_line(data = calibrated, aes(date, high), colour = col$forecast, linewidth = 0.6, linetype = "22"))) +
+      geom_line(data = calibrated, aes(date, high), colour = col$forecast, linewidth = 0.6, linetype = "22"),
+      # The corrected middle: the curve plus the backtest's median miss
+      # (Milestone 1.6: Target odds), an honest 50%
+      if ("corrected" %in% names(calibrated))
+        geom_line(data = calibrated, aes(date, corrected), colour = col$forecast, linewidth = 0.8, linetype = "41"))) +
     geom_point(data = filter(hist, date >= from), aes(date, e1rm, shape = target_rpe), colour = col$history,
                fill = pal$bg, size = if (monthly) 1.8 else 1.3) +
     geom_point(data = fl$round, aes(date, e1rm), colour = col$round, shape = 15, size = 2.2) +

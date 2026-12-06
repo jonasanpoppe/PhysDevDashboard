@@ -65,3 +65,7 @@ backtest:
   round_gap_days: 90     # a longer break between sessions starts a new round (strength)
   min_checks: 5
   coverage_slack: 0.15
+  # A forecast made while the trend weight fell this fast or faster (kg a
+  # week, over rate_weeks) counts as made in a cut: its misses are compared
+  # with the others (Milestone 1.6: Target odds)
+  cut_rate_kg_per_week: -0.15

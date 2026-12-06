@@ -87,6 +87,9 @@ strength_server <- function(id) {
     # The band calibrated by the backtest (R/backtest.R): around the chosen
     # curve, from its start; none until the lift has a track record
     fc_cal_tab <- if (db_has_table("forecast_calibration")) query("SELECT * FROM forecast_calibration") else NULL
+    # The odds of the target by its date (Milestone 1.6: Target odds): the
+    # build's, from the p50 curve, the same as the Scenarios' (R/consistency.R)
+    fc_odds_tab <- if (db_has_table("strength_target_odds")) query("SELECT * FROM strength_target_odds") else NULL
     fc_cal <- reactive({
       cal <- calibration_for(fc_cal_tab, fc_st()$exercise)
       f <- fc()
@@ -142,9 +145,17 @@ strength_server <- function(id) {
                                     tags$td(when(cr$late)), tags$td(when(tt$date[tt$band == "chosen"])),
                                     tags$td(when(cr$early)), tags$td("")))
       }
+      od <- if (!is.null(fc_odds_tab)) fc_odds_tab[fc_odds_tab$lift == st$lift & !is.na(fc_odds_tab$odds), ]
+      odds_line <- if (!is.null(od) && nrow(od)) tags$p(
+        class = "small mb-2",
+        tags$strong(sprintf("Odds of %g kg on the bar by %s: %s.", od$target_kg[1], format(as.Date(od$date[1]), "%d %b %Y"),
+                            fmt_odds(od$odds[1], od$edge[1]))),
+        sprintf(" A coin flip by then: %.1f kg on the bar (the p50 curve plus the backtest's median miss %d weeks ahead; from the misses of past forecasts, so read it to within a few points).",
+                od$middle_kg[1], as.integer(round(od$weeks[1]))))
       attempt <- time_to_target(f$params, th$attempt_e1rm_kg, f$t_now, f$from)
       best <- function(kg, reps, date) if (is.na(kg)) "–" else sprintf("%g × %d (%s)", kg, as.integer(reps), format(as.Date(date), "%b %Y"))
       tagList(
+        odds_line,
         tags$table(
           class = "table table-sm small mb-2",
           tags$thead(tags$tr(tags$th(""), tags$th(sprintf("p10 (%.2f)", st$p10)), tags$th(sprintf("Chosen (%.2f)", apt)),
@@ -183,7 +194,7 @@ strength_server <- function(id) {
             if (isTRUE(fc()$fitted)) sprintf("Fitted to %d sessions since %s.", nrow(fc()$round), format(st$round_start, "%d %b %Y"))
             else sprintf("Too few sessions to fit: starts at %g kg on %s (%s) with τ = %.1f months from the first round.",
                          st$start_e1rm_kg, format(st$start_date, "%d %b %Y"), st$start_note, st$tau_start),
-            "Green: the chosen aptitude, band p10–p90 (where the lift could top out). Dashed: the band calibrated by the backtest (Analytics › Track record): the curve plus how far the outcome actually fell from it that many weeks ahead, 8 times in 10; the dates to go by are in its row below. Blue: the first round's fit (solid where fitted, dashed after; shaded to the logarithmic shape). Dates assume training goes on without further gaps; read them to within a season.",
+            "Green: the chosen aptitude, band p10–p90 (where the lift could top out). Dashed: the band calibrated by the backtest (Analytics › Track record): the curve plus how far the outcome actually fell from it that many weeks ahead, 8 times in 10; the dates to go by are in its row below. Long dashes: the corrected middle, the curve plus the median miss (a coin flip). The odds above the table read from the same misses. Blue: the first round's fit (solid where fitted, dashed after; shaded to the logarithmic shape). Dates assume training goes on without further gaps; read them to within a season.",
             "On the bar counts loads actually lifted; the attempt level is the e1RM at which a single at the threshold is likely."
           )
         },
