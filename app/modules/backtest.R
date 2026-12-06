@@ -53,6 +53,11 @@ backtest_server <- function(id) {
     tr <- if (ready) query("SELECT * FROM forecast_track_record") else NULL
     bt <- if (ready) query("SELECT * FROM forecast_backtest") %>% mutate(origin = as.Date(origin), date = as.Date(date)) else NULL
     series <- if (db_has_table("forecast_backtest_series")) query("SELECT * FROM forecast_backtest_series") else NULL
+    # The median miss split by whether the forecast was made in a cut
+    # (Milestone 1.6: Target odds, step 3)
+    by_phase <- if (db_has_table("forecast_miss_quantiles"))
+      query("SELECT forecast, series, phase, horizon_weeks, n, offset FROM forecast_miss_quantiles
+             WHERE phase IN ('cut', 'not cut') AND abs(p - 0.5) < 1e-9") else NULL
 
     # The views: the overview, then each forecast with checks
     key <- function(f, s) paste(f, s, sep = "|")
@@ -124,7 +129,7 @@ backtest_server <- function(id) {
       badge <- c("passes" = physdev$cat[[3]], "too few checks" = physdev$fg_muted,
                  "no skill" = physdev$div_low, "band too narrow" = physdev$div_low)
       signed <- function(x) sprintf("%s%.1f kg", if (x > 0) "+" else if (x < 0) "−" else "", abs(x))
-      div(class = "table-responsive", tags$table(class = "table table-sm mt-2 mb-0",
+      tab <- div(class = "table-responsive", tags$table(class = "table table-sm mt-2 mb-0",
         tags$thead(tags$tr(tags$th("Ahead"), tags$th("Track record"), tags$th(class = "text-end", "Bias"),
                            tags$th("Check"))),
         tags$tbody(lapply(seq_len(nrow(g)), \(i) tags$tr(
@@ -133,6 +138,20 @@ backtest_server <- function(id) {
           tags$td(class = "small text-end", signed(g$bias[i])),
           tags$td(span(class = "badge", style = sprintf("background: %s; color: #FFFFFF;", badge[[g$status[i]]]),
                        g$status[i])))))))
+      ph <- if (!is.null(by_phase) && sel$forecast == "strength")
+        filter(by_phase, forecast == sel$forecast, series == sel$series)
+      cell <- function(h, phase) {
+        x <- ph[ph$horizon_weeks == h & ph$phase == phase, ]
+        if (!nrow(x)) "–" else sprintf("%s (%d)", signed(x$offset[1]), as.integer(x$n[1]))
+      }
+      tagList(tab, if (!is.null(ph) && nrow(ph)) tagList(
+        tags$p(class = "small mt-3 mb-1",
+               "In a cut or not: the median miss (outcome − forecast; − means the forecast ran ahead), by whether the trend weight was falling at the cut pace or faster over the weeks before the forecast (config/app.yml, backtest: cut_rate_kg_per_week and rate_weeks). Checks in brackets; few rounds, so a hint, not a finding."),
+        tags$table(class = "table table-sm small mb-0",
+          tags$thead(tags$tr(tags$th("Ahead"), tags$th(class = "text-end", "In a cut"), tags$th(class = "text-end", "Not in a cut"))),
+          tags$tbody(lapply(sort(unique(ph$horizon_weeks)), \(h) tags$tr(
+            tags$td(sprintf("%d weeks", as.integer(h))), tags$td(class = "text-end", cell(h, "cut")),
+            tags$td(class = "text-end", cell(h, "not cut"))))))))
     })
   })
 }

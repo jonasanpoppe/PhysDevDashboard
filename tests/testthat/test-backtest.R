@@ -150,7 +150,7 @@ test_that("the calibration is the outcome's spread around the forecast, per hori
   expect_null(calibration_for(cal, "Nope"))
   # Measured narrower further ahead: held at the shorter horizon's width
   narrow <- tibble::tibble(horizon_weeks = c(4, 8), low_offset = c(-6, -2), high_offset = c(5, 1))
-  expect_equal(calibrated_offsets(narrow, 8), list(low = -6, high = 5))
+  expect_equal(calibrated_offsets(narrow, 8)[c("low", "high")], list(low = -6, high = 5))
   # Too few checks at a horizon: no calibration there
   expect_equal(nrow(forecast_calibration(bt[1:3, ], sr)), 0)
 })
@@ -163,4 +163,57 @@ test_that("a calibrated curve reaches a target early on its high edge and late o
   expect_true(r$early < as.Date("2030-01-01") + 7 * 12)       # the curve itself gets there in week 12
   expect_true(r$late > as.Date("2030-01-01") + 7 * 12)
   expect_true(is.na(calibrated_reach(cc, 500)$late))
+})
+
+test_that("the median miss corrects the middle: the curve plus how far the outcome fell from it", {
+  bt <- tibble::tibble(forecast = "strength", series = "Bench", horizon_weeks = rep(c(4, 8), each = 10),
+                       predicted = 100, actual = 100 + c(-5:4 - 3, -5:4 - 8), nominal = 0.8)
+  sr <- tibble::tibble(forecast = "strength", series = "Bench", measure = "Invented Press")
+  cal <- forecast_calibration(bt, sr)
+  expect_equal(cal$median_offset, c(-3.5, -8.5))
+  curve <- tibble::tibble(date = as.Date("2030-01-01") + 7 * 0:10, e1rm = 100)
+  cc <- calibrated_curve(curve, cal)
+  expect_equal(cc$corrected[1], 100)                          # nothing to correct now
+  expect_equal(cc$corrected[3], 100 - 3.5 / 2)                # halfway to 4 weeks
+  expect_equal(cc$corrected[9], 100 - 8.5)                    # 8 weeks ahead
+})
+
+test_that("odds of a number by a date read from the misses, and the inverse gives the number back", {
+  # Misses at 4 weeks spread evenly from -10 to +10 kg around a flat curve at 100
+  bt <- tibble::tibble(forecast = "strength", series = "Bench", horizon_weeks = 4, predicted = 100,
+                       actual = 100 + seq(-10, 10, length.out = 101), nominal = 0.8)
+  sr <- tibble::tibble(forecast = "strength", series = "Bench", measure = "Invented Press")
+  mq <- miss_quantiles_for(forecast_miss_quantiles(bt, sr), "Invented Press")
+  curve <- tibble::tibble(date = as.Date("2030-01-01") + 7 * 0:10, value = 100)
+  when <- as.Date("2030-01-01") + 28
+  expect_equal(target_odds(curve, mq, 100, when)$odds, 0.5, tolerance = 1e-9)
+  expect_equal(target_odds(curve, mq, 104, when)$odds, 0.3, tolerance = 1e-6)
+  o <- target_odds(curve, mq, 104, when)
+  expect_equal(o$number(0.3), 104, tolerance = 1e-6)          # the inverse
+  expect_equal(o$middle, 100, tolerance = 1e-9)
+  # Beyond the kept shares: an edge, said as "at most" / "at least"
+  far <- target_odds(curve, mq, 130, when)
+  expect_equal(far$odds, 0.05)
+  expect_true(far$edge)
+  expect_equal(fmt_odds(far$odds, far$edge), "at most 5%")
+  expect_equal(fmt_odds(target_odds(curve, mq, 50, when)$odds, TRUE), "at least 95%")
+  # Halfway to the first horizon the misses are half as wide
+  expect_equal(target_odds(curve, mq, 102, as.Date("2030-01-01") + 14)$odds, 0.3, tolerance = 1e-6)
+  # On the bar: the curve and the misses scale alike
+  expect_equal(target_odds(curve, mq, 104 * 0.95, when, scale = 0.95)$odds, 0.3, tolerance = 1e-6)
+  expect_true(is.na(target_odds(curve, NULL, 104, when)$odds))
+})
+
+test_that("each origin is in a cut, not, or has no weight; the misses are kept per phase", {
+  daily <- tibble::tibble(date = as.Date("2030-01-01") + 0:200,
+                          trend_kg = 100 - c(0.05 * (0:100), 5 - 0 * (101:200)))
+  bt <- tibble::tibble(forecast = "strength", series = "Bench", horizon_weeks = 4, predicted = 100,
+                       actual = 100, nominal = 0.8,
+                       origin = as.Date(c("2029-06-01", "2030-03-15", "2030-07-15")))
+  ph <- backtest_phase(bt, daily)
+  expect_equal(ph$phase, c("no weight", "cut", "not cut"))
+  bt2 <- dplyr::bind_rows(replicate(5, ph, simplify = FALSE))
+  mq <- forecast_miss_quantiles(bt2)
+  expect_setequal(unique(mq$phase), c("all", "cut", "not cut"))
+  expect_equal(nrow(miss_quantiles_for(mq, "Bench")), length(ODDS_PROBS))
 })

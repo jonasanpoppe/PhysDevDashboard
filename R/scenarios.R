@@ -231,14 +231,24 @@ scenario_lift <- function(quest, data, as_of) {
   mid <- reach("p50"); fast <- reach("p90"); slow <- reach("p10")
   borrowed <- !is.null(quest$forecast$variant_ratio)
   calibrated <- isTRUE(attr(proj, "calibrated"))
+  # The odds by the deadline from the backtest's misses (target_odds(), as
+  # Strength's table): the lift's own p50 curve, on the bar
+  odds <- if (!borrowed && !is.null(data$miss_quantiles)) {
+    cv <- data$forecast$curve %>% filter(lift == quest$forecast$lift, band == "p50") %>%
+      transmute(date = as.Date(date), value = e1rm)
+    target_odds(cv, miss_quantiles_for(data$miss_quantiles, quest$exercise), target, quest$deadline,
+                scale = as.numeric(quest$single_ratio %||% 1))
+  }
   list(verdict = date_verdict(mid, fast, quest$deadline), mid = mid, fast = fast, slow = slow, target = target,
        projection = proj %>% mutate(band = recode(band, p50 = "mid", p90 = "fast", p10 = "slow")),
-       calibrated = calibrated,
-       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s",
+       calibrated = calibrated, odds = odds$odds %||% NA_real_,
+       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s%s",
                          fmt_goal(target), scenario_fmt_day(mid),
                          if (calibrated) "band calibrated by the backtest: early" else "p90", scenario_fmt_day(fast),
                          if (calibrated) "late" else "p10", scenario_fmt_day(slow),
                          scenario_fmt_day(quest$deadline),
+                         if (!is.null(odds) && !is.na(odds$odds))
+                           sprintf(", odds by then %s (from the backtest's misses)", fmt_odds(odds$odds, odds$edge)) else "",
                          if (borrowed) sprintf("; the %s curve × %s", quest$forecast$lift, quest$forecast$variant_ratio) else ""))
 }
 
@@ -402,6 +412,7 @@ quest_scenarios <- function(cfg, data, as_of = Sys.Date(), a = scenario_defaults
     tibble::tibble(ord = i, id = q$id, label = q$label, plain = q$plain %||% q$label,
                    verdict = sc$verdict, verdict_label = unname(scenario_verdict_labels[sc$verdict]),
                    model = sc$model %||% NA_character_, summary = sc$summary,
+                   odds = sc$odds %||% NA_real_,
                    deadline = as.Date(q$deadline %||% NA), as_of = as.Date(as_of))
   }))
 }
@@ -416,6 +427,7 @@ scenario_data <- function(con, events = NULL) {
                     curve = get("SELECT lift, band, date, e1rm FROM strength_forecast_curve")),
     # The backtest's calibrated bands and track record (R/backtest.R), if built
     calibration = if (DBI::dbExistsTable(con, "forecast_calibration")) get("SELECT * FROM forecast_calibration"),
+    miss_quantiles = if (DBI::dbExistsTable(con, "forecast_miss_quantiles")) get("SELECT * FROM forecast_miss_quantiles"),
     track_record = if (DBI::dbExistsTable(con, "forecast_track_record")) get("SELECT * FROM forecast_track_record")
   ))
 }

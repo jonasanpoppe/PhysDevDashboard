@@ -408,6 +408,13 @@ list(
                             backtest_config, db_path = "db/health.db")
     }
   ),
+  # The odds of each strength target by its date, from the misses
+  # (Milestone 1.6: Target odds); Strength shows them, Scenarios compute the
+  # same (R/consistency.R)
+  tar_target(strength_odds,
+             write_strength_target_odds(strength_target_odds(strength_forecast$settings, strength_forecast$curve,
+                                                             strength_goals$targets, forecast_backtest$miss_quantiles),
+                                        db_path = "db/health.db")),
   # Variant ratios measured from your sessions, beside those set in goals.yml
   # (R/lift_ratios.R; a proposal: just ratio-set applies one)
   tar_target(
@@ -532,7 +539,8 @@ list(
         sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events,
         weekly = weight_weekly, goal = goals_config$weight_goal,
         forecast = list(params = strength_forecast$params, curve = strength_forecast$curve),
-        calibration = forecast_backtest$calibration, track_record = forecast_backtest$track_record
+        calibration = forecast_backtest$calibration, track_record = forecast_backtest$track_record,
+        miss_quantiles = forecast_backtest$miss_quantiles
       )),
       db_path = "db/health.db"
     ),

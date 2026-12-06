@@ -367,6 +367,18 @@ dates to a target from it; in the Scenarios, the lift quests' band and the
 recent pace's weight range. The weight chip also says when its deadline
 lies beyond the longest horizon at which the pace has beaten "no change".
 
+**Target odds** (`forecast_miss_quantiles`, `target_odds()`,
+`strength_target_odds`): the same misses kept at every 5% share, per
+horizon, and per phase (all checks; those made in a cut or not, from the
+trend weight's pace before the origin, `cut_rate_kg_per_week`). The
+corrected middle is the curve plus the median miss (`median_offset` in
+`forecast_calibration`, the long-dashed line on Strength). `target_odds()`
+gives the odds of a number by a date and its inverse (the number reached
+with a given probability), read between 5% and 95%; Strength's forecast
+table and the Scenarios' lift quests both call it, and `R/consistency.R`
+checks they agree. Track record shows the median miss in a cut beside the
+one outside, as a hint (few rounds).
+
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges
 each sensor reading (scale weight, resting HR, HRV, breathing rate, SpO2,
