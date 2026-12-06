@@ -104,6 +104,7 @@ config/            personal config (gitignored); *.example.* twins committed (se
 tests/testthat/    tests
 docs/              this file, sources.md
 tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it;
+                   make_app_manifest.R: the web manifest and its icons;
                    systemd/: the app as a service, the weekly routine's timer (see "Running it")
 logs/              the weekly routine's logs (gitignored)
 demo/              the public demo: synthetic data generator, demo.db (see "The demo")
@@ -183,6 +184,9 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   reloads the page when it is visible again (`reconnect_js`), and the tab
   and page live in the URL (`?tab=body&page=weight`), so the reload opens
   where you were. Busy indicators mark a figure while it redraws.
+  On phones (< 576 px) a figure has one frame, the card's, with small
+  padding (`app_rules()`). The app is installable: `app/www/manifest.json`
+  and its icons, written from the palette by `tools/make_app_manifest.R`.
 - **Four navbar tabs by kind:** Oath (pills: Quest Board, Reliquary,
   Roadmap, Scenarios), Body (pills: Weight, Strength, Vitals), Engine (its
   own view selector in the sidebar) and Analytics. Home, the Quest Board,
