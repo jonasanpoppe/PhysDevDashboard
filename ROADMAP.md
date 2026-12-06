@@ -488,6 +488,30 @@ build.
 next weekly run with no step on the PC, and a broken login shows as a
 failed step in the weekly log and in `just doctor`.
 
+## v2.0: Pivot Potentiator
+
+Its other milestones are still being planned; each comes here once agreed.
+
+### Milestone 2.4: Phone
+
+*Learn: measuring a web app as a phone sees it, bslib's layout on small
+screens, installable web apps. PRs: #73.*
+
+- Pill switches measured as a phone (headless Chrome, the phone's width,
+  pixel density and a slower CPU) and on the phone itself, before and
+  after each change.
+- On phones the figure gets the width: one frame around it, small
+  padding.
+- Installable: a web manifest and a home-screen icon, so the app opens
+  full screen.
+- Pill switches without a visible wait: a figure kept when its page is
+  shown again, figures at 2x at most, fonts served by the app, a woken
+  phone rejoining its session.
+
+**Done when:** a pill switch on the phone shows its page without a visible
+wait, a figure uses the phone's width, and both are measured before and
+after.
+
 ## Checklist for every PR
 
 - Names the milestone it fits, if any, in its description, and adds its
