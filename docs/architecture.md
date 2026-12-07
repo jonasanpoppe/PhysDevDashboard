@@ -381,6 +381,15 @@ checks they agree. The weight quest's odds (at most the target:
 in the Scenarios. Track record shows the median miss in a cut beside the
 one outside, as a hint (few rounds).
 
+**Checkpoints** (`checkpoint_list()`, `quest_checkpoints()`, table
+`quest_checkpoints`): a lift's stages on the way to its target, on the
+bar, in `goals.yml` `strength.checkpoints_kg` (one `{date, value}` or a
+list; the target stays in `targets_kg`). The quest card lists each, ticked
+when the card's own number reaches it by its date; a Roadmap gate names one
+(`checkpoint: <quest id>`, `stage: n`); the Scenarios give the next one
+(not met, not past) with its odds by its date (`next_checkpoint()`), and
+`R/consistency.R` checks its value is the card's.
+
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges
 each sensor reading (scale weight, resting HR, HRV, breathing rate, SpO2,

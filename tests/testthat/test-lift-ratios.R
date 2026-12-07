@@ -152,7 +152,7 @@ test_that("the updater moves a lift's checkpoint to another lift, its value unch
   after <- readLines(goals)
   changed <- which(before != after)
   expect_length(changed, 1)
-  expect_match(after[changed], '"Front Squat": \\{date: 2030-06-30, value: 125\\}')
+  expect_match(after[changed], '"Front Squat": \\[\\{date: 2030-03-31, value: 115\\}, \\{date: 2030-06-30, value: 125\\}\\]')
   l <- read.csv(log)
   expect_equal(l$goal, "strength.checkpoints_kg")
   expect_equal(c(l$old, l$new), c("Barbell Back Squat", "Front Squat"))

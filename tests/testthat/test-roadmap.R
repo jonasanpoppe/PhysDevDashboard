@@ -43,13 +43,19 @@ test_that("gates tick when their relic is unlocked", {
 })
 
 test_that("a gate naming a quest ticks when that quest's checkpoint is met", {
-  cps <- tibble::tibble(id = "squat", value = 125, due = as.Date("2030-06-30"), met = TRUE,
-                        met_on = as.Date("2030-06-02"))
+  cps <- tibble::tibble(id = "squat", stage = 1:2, value = c(115, 125), due = as.Date(c("2030-03-31", "2030-06-30")),
+                        met = c(FALSE, TRUE), met_on = as.Date(c(NA, "2030-06-02")))
   g <- roadmap_gates(cfg, NULL, cps)
+  expect_equal(g$date[g$label == "Squat checkpoint"], as.Date("2030-06-30"))   # the second checkpoint's date
   expect_equal(g$ticked[g$label == "Squat checkpoint"], TRUE)
   expect_equal(g$ticked_on[g$label == "Squat checkpoint"], as.Date("2030-06-02"))
-  cps$met <- FALSE; cps$met_on <- as.Date(NA)
+  # The gate names stage 2: the first checkpoint met alone doesn't tick it
+  cps$met <- c(TRUE, FALSE); cps$met_on <- as.Date(c("2030-03-20", NA))
   expect_false(roadmap_gates(cfg, NULL, cps)$ticked[4])
+  # A checkpoint table without stages (one checkpoint each) counts as stage 1
+  one <- tibble::tibble(id = "squat", value = 125, due = as.Date("2030-06-30"), met = TRUE, met_on = as.Date("2030-06-02"))
+  cfg1 <- cfg; cfg1$roadmap$gates[[4]]$stage <- NULL
+  expect_true(roadmap_gates(cfg1, NULL, one)$ticked[4])
 })
 
 test_that("now (the Home hub): current phases by lane, the next open gate", {

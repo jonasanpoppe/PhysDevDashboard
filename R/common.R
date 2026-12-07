@@ -40,3 +40,13 @@ hr_era_of <- function(device_name, eras) {
   era <- unlist(eras)[device_name]
   unname(ifelse(is.na(era), "unknown", era))
 }
+
+# A quest's checkpoints as a list of {date, value}, in date order (Milestone
+# 1.7: Staged quests; R/quests.R, R/plan_config.R): `checkpoints` (a list),
+# or a single `checkpoint` as in the earlier configs. A checkpoint is a
+# stage on the way to the target; the target stays the quest's target.
+checkpoint_list <- function(x) {
+  if (is.null(x) || !length(x)) return(list())
+  if (!is.null(names(x)) && any(c("date", "value") %in% names(x))) x <- list(x)
+  x[order(vapply(x, \(c1) as.character(c1$date %||% "9999-12-31"), ""))]
+}

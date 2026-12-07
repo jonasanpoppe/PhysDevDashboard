@@ -178,6 +178,23 @@ test_that("checkpoint: met when the card's value reaches it by its date, judged 
   expect_equal(cps$id, "s"); expect_true(cps$met)
 })
 
+test_that("several checkpoints: each judged on its own date, one row each, the card lists them", {
+  q <- list(id = "s", kind = "increasing", metric = "e1rm_bar_kg", exercise = "Barbell Back Squat",
+            single_ratio = 1, baseline = list(value = 90, date = "2029-11-01"), target = 140,
+            checkpoints = list(list(date = "2030-03-31", value = 130), list(date = "2030-01-15", value = 110)))
+  d <- fake_quest_data()                                 # e1RM 100, 110, 120 on 1 Dec, 10 Jan, 20 Jan
+  cfg <- list(quests = list(q), now_sessions = 1)
+  cps <- quest_checkpoints(cfg, d, "2030-02-01")
+  expect_equal(cps$stage, 1:2)
+  expect_equal(cps$due, as.Date(c("2030-01-15", "2030-03-31")))   # in date order, whatever the config's
+  expect_equal(cps$met, c(TRUE, FALSE))
+  ex <- quest_board(cfg, d, "2030-02-01")$extras
+  expect_match(ex, "☑ Checkpoint 15 Jan 2030: 110 kg, reached 10 Jan 2030")
+  expect_match(ex, "☐ Checkpoint 31 Mar 2030: 130 kg")
+  expect_equal(checkpoint_list(NULL), list())
+  expect_equal(length(checkpoint_list(list(date = "2030-01-01", value = 1))), 1)
+})
+
 test_that("history: the card's number week by week, ending on as_of", {
   d <- fake_quest_data()
   cfg <- list(year = 2030, progress_start = "2030-01-01", quests = list(

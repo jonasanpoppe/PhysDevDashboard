@@ -297,3 +297,27 @@ test_that("the weight's odds by the deadline: at most the target, from the misse
   expect_equal(o$odds, 0.625, tolerance = 1e-6)
   expect_equal(o$number(0.625), 92, tolerance = 1e-6)
 })
+
+test_that("lift: the next checkpoint not met nor past, with its odds by its date", {
+  source(testthat::test_path("..", "..", "R", "backtest.R"))
+  # Misses spread evenly from -10 to +10 kg at 4 weeks
+  bt <- tibble::tibble(forecast = "strength", series = "Squat", horizon_weeks = 4, predicted = 100,
+                       actual = 100 + seq(-10, 10, length.out = 101), nominal = 0.8)
+  sr <- tibble::tibble(forecast = "strength", series = "Squat", measure = "Barbell Back Squat")
+  d <- list(forecast = fake_forecast(), miss_quantiles = forecast_miss_quantiles(bt, sr),
+            strength = tibble::tibble(date = as.Date("2029-12-20"), lift = "Barbell Back Squat", e1rm = 100))
+  q <- list(id = "s", kind = "increasing", metric = "e1rm_bar_kg", exercise = "Barbell Back Squat", single_ratio = 1,
+            baseline = list(value = 90, date = "2029-11-01"), target = 140, forecast = list(lift = "squat"),
+            deadline = "2030-12-31",
+            checkpoints = list(list(date = "2029-12-31", value = 95), list(date = "2030-01-29", value = 102)))
+  cfg <- list(now_sessions = 1)
+  nc <- next_checkpoint(q, d, "2030-01-01", cfg)               # the first is met (100 ≥ 95)
+  expect_equal(nc$stage, 2); expect_equal(nc$value, 102)
+  s <- scenario_lift(q, d, "2030-01-01", cfg)
+  # The curve gives 102 on 29 Jan (4 weeks): a coin flip
+  expect_equal(s$next_checkpoint$odds, 0.5, tolerance = 0.01)
+  expect_match(s$summary, "next checkpoint 102 kg by 29 Jan 2030, odds 50%")
+  # Past every checkpoint's date: none next
+  expect_null(next_checkpoint(q, d, "2030-02-15", cfg))
+  expect_null(scenario_lift(q, d, "2030-02-15", cfg)$next_checkpoint)
+})
