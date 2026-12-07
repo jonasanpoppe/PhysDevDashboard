@@ -514,7 +514,8 @@ history, and nothing in `goals.yml` changes without a log entry.
 ### Milestone 2.4: Phone
 
 *Learn: measuring a web app as a phone sees it, bslib's layout on small
-screens, installable web apps. PRs: #73, #74, #75.*
+screens, installable web apps, drawing a figure when it scrolls into view.
+PRs: #73, #74, #75, #81.*
 
 - Pill switches measured as a phone (headless Chrome, the phone's width,
   pixel density and a slower CPU) and on the phone itself, before and
@@ -523,6 +524,9 @@ screens, installable web apps. PRs: #73, #74, #75.*
   padding.
 - Installable: a web manifest and a home-screen icon, so the app opens
   full screen.
+- Scenarios scrolls through every quest's figure, each drawn when it comes
+  into view; the assumptions all in the sidebar, each moving its own
+  quest's figure.
 - Pill switches without a visible wait: a figure kept when its page is
   shown again, figures at 2x at most, fonts served by the app, a woken
   phone rejoining its session.

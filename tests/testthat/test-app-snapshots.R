@@ -83,19 +83,18 @@ test_that("Scenarios: the verdict table, and a slider that moves it", {
   app$set_inputs(main = "oath", wait_ = FALSE)
   app$set_inputs(oath_page = "scenarios", wait_ = FALSE)
   app$wait_for_js("$('#scenarios-verdicts table').length > 0", timeout = 20 * 1000)
-  app$set_inputs(`scenarios-quest` = "bodyweight")
   app$wait_for_idle()
   app$expect_values(output = "scenarios-verdicts", screenshot_args = FALSE)
-  # The weight sliders show for the weight figure only
-  expect_true(app$get_js("$('#scenarios-rate').is(':visible')"))
+  # Every assumption in the sidebar at once; a figure card per quest
+  expect_true(app$get_js("$('#scenarios-rate').length > 0 && $('#scenarios-km_week').length > 0"))
+  expect_gte(app$get_js("$('.scenario-fig').length"), 3)
   before <- as.character(app$get_value(output = "scenarios-verdicts")$html)
   app$set_inputs(`scenarios-rate` = 1, `scenarios-adherence` = 1)
   app$wait_for_idle()
   expect_false(identical(before, as.character(app$get_value(output = "scenarios-verdicts")$html)))
-  app$set_inputs(`scenarios-quest` = "riding")
-  app$wait_for_idle()
-  expect_false(app$get_js("$('#scenarios-rate').is(':visible')"))
-  expect_true(app$get_js("$('#scenarios-km_week').is(':visible')"))
+  # Scrolled to the last card: it is drawn (seen by the observer)
+  app$run_js("var c = document.querySelectorAll('.scenario-fig'); c[c.length - 1].scrollIntoView();")
+  app$wait_for_js("$('.scenario-fig').last().find('img').length > 0", timeout = 20 * 1000)
 })
 
 test_that("the URL keeps the page: a reload opens where you were", {

@@ -1,5 +1,9 @@
 # Scenarios tab: "am I on track?" for every quest, under assumptions set in
-# the sidebar, and one figure at a time (the quest's projection). Verdicts
+# the sidebar, and every quest's projection as a figure, stacked to scroll
+# through (Milestone 2.4: Phone; owner, 7 Dec). The assumptions are shared:
+# each group moves only its own quest's figure. A figure is drawn when its
+# card scrolls near (an IntersectionObserver sets seen_<quest id>), so the
+# page opens as fast as with one figure. Verdicts
 # rerun live from R/scenarios.R on the tables in the database; the Home
 # chips show the same verdicts with the default assumptions (quest_scenarios).
 # Projections are model outputs: the footers say what each assumes.
@@ -25,29 +29,53 @@ scenarios_ui <- function(id) {
     sidebar = sidebar(
       open = sidebar_open,   # closed on phones: the figure first
       title = "Assumptions",
-      selectInput(ns("quest"), "Figure", choices = NULL),
-      conditionalPanel(
-        "output.kind == 'weight_trend_kg'", ns = ns,
-        sliderInput(ns("rate"), "Planned loss (kg a week)", min = 0.2, max = 1, value = 0.5, step = 0.05),
-        sliderInput(ns("adherence"), "Adherence", min = 0.5, max = 1, value = 0.8, step = 0.05),
-        sliderInput(ns("recent_weeks"), "Recent pace over (weeks)", min = 4, max = 12, value = 8, step = 1)
-      ),
-      conditionalPanel(
-        "output.kind == 'ride_km_ytd'", ns = ns,
-        numericInput(ns("km_week"), "Km a week (empty: an even pace from today)", value = NA, min = 0, step = 10)
-      ),
-      conditionalPanel(
-        "output.kind == 'e1rm_bar_kg'", ns = ns,
-        p(class = "small text-muted", "Lifts follow the strength forecast as it is (Strength tab): no assumption to set.")
-      )
+      tags$h6(class = "mb-0", "Bodyweight"),
+      sliderInput(ns("rate"), "Planned loss (kg a week)", min = 0.2, max = 1, value = 0.5, step = 0.05),
+      sliderInput(ns("adherence"), "Adherence", min = 0.5, max = 1, value = 0.8, step = 0.05),
+      sliderInput(ns("recent_weeks"), "Recent pace over (weeks)", min = 4, max = 12, value = 8, step = 1),
+      tags$h6(class = "mb-0", "Riding"),
+      numericInput(ns("km_week"), "Km a week (empty: an even pace from today)", value = NA, min = 0, step = 10),
+      tags$h6(class = "mb-0", "Lifts"),
+      p(class = "small text-muted", "Lifts follow the strength forecast as it is (Strength tab): no assumption to set.")
     ),
     card(card_header("Am I on track?"), uiOutput(ns("verdicts"))),
-    card(
-      full_screen = TRUE,
-      fill_plot(ns("plot"), min_height = 300),
-      read_footer_output(ns("footer"))
-    )
+    uiOutput(ns("figures"), fill = FALSE)
   )
+}
+
+# Each card sets seen_<quest id> once it comes within 300 px of the screen
+# (hidden pages never intersect, so nothing is drawn before the page shows)
+scenario_seen_js <- function(container, prefix) {
+  tags$script(HTML(sprintf(
+    "(function(){var box=document.getElementById('%s'); if(!box||!window.IntersectionObserver){return;}
+      var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){
+        Shiny.setInputValue('%s'+e.target.dataset.quest,true); io.unobserve(e.target);}});},{rootMargin:'300px'});
+      box.querySelectorAll('.scenario-fig').forEach(function(el){io.observe(el);});})();",
+    container, prefix)))
+}
+
+# What a quest's figure shows and assumes (its card's footer)
+scenario_footer <- function(q, data, as_of, a, cfg) {
+  switch(q$metric,
+    weight_trend_kg = {
+      sw <- scenario_weight(q, data, as_of, a)
+      read_this("Where the trend weight goes from today, on the plan and at the recent pace, against the window.",
+                sprintf("Ink: MacroFactor's trend weight (a model output). Lines: the projection from today, %s; bands: p10 to p90 from the SD of weekly change over %d weeks (%s)%s.",
+                        "on the plan (planned loss × adherence) and at the recent pace (the trend's slope)",
+                        sw$sd$weeks, sw$sd$basis,
+                        if (isTRUE(any(sw$models$calibrated))) "; the recent pace's band is calibrated by the backtest instead: how far the trend actually fell from the pace that many weeks ahead, about 7 times in 10 (Analytics › Track record)" else ""),
+                sprintf("The pause at %s kg is included. Shaded: the window.", sw$goal$pause_at_kg %||% "–"))
+    },
+    e1rm_bar_kg = read_this(
+      "The heavy single on the bar so far, and where the strength forecast takes it.",
+      sprintf("Dots: session e1RM × %s (the heavy single on the bar, an estimate). Line and band: the strength forecast's plateau curve at aptitude p50, %s%s.",
+              formatC(as.numeric(q$single_ratio %||% 1), format = "f", digits = 3),
+              if (isTRUE(scenario_lift(q, data, as_of)$calibrated)) "the band calibrated by the backtest (how far the outcome actually fell from the curve that many weeks ahead, 8 times in 10; Analytics › Track record)" else "band p10 to p90",
+              if (!is.null(q$forecast$variant_ratio)) sprintf("; no forecast of its own: the %s curve's ceiling × %s, from this lift's e1RM now", q$forecast$lift, q$forecast$variant_ratio) else "")),
+    ride_km_ytd = read_this(
+      "Km ridden this year, and where it ends at the km a week set and at the recent pace.",
+      "Step: km ridden this year (all ride types). Lines: the km a week set in the sidebar and the recent pace (last 8 weeks); bands: p10 to p90 from the SD of weekly km over the last year.",
+      "The chip on Home follows the recent pace."))
 }
 
 scenarios_server <- function(id) {
@@ -76,20 +104,11 @@ scenarios_server <- function(id) {
     defaults <- scenario_defaults(cfg)
     quests <- cfg$quests
     with_fig <- Filter(function(q) q$metric %in% scenario_figure_metrics, quests)
-    updateSelectInput(session, "quest", choices = stats::setNames(
-      vapply(with_fig, `[[`, "", "id"), vapply(with_fig, \(q) q$label, "")))
     updateSliderInput(session, "rate", value = defaults$rate_kg_week)
     updateSliderInput(session, "adherence", value = defaults$adherence)
     updateSliderInput(session, "recent_weeks", value = defaults$recent_weeks)
     if (!is.null(defaults$km_week) && !is.na(defaults$km_week)) updateNumericInput(session, "km_week", value = defaults$km_week)
 
-    quest <- reactive({
-      req(input$quest)
-      Filter(function(q) identical(q$id, input$quest), quests)[[1]]
-    })
-    # The figure's kind, for the sidebar's panels
-    output$kind <- renderText(quest()$metric)
-    outputOptions(output, "kind", suspendWhenHidden = FALSE)
 
     a <- reactive({
       utils::modifyList(defaults, list(
@@ -116,42 +135,42 @@ scenarios_server <- function(id) {
       )
     })
 
-    output$plot <- renderPlot({
-      pal <- ui_palette()   # this session's look: redrawn when its switch flips
-      q <- quest()
-      switch(q$metric,
-        weight_trend_kg = plot_scenario_weight(scenario_weight(q, data, as_of, a()), data$weight, q, pal = pal),
-        e1rm_bar_kg = {
-          sl <- scenario_lift(q, data, as_of)
-          validate(need(!is.null(sl$projection), "No strength forecast for this lift"))
-          plot_scenario_lift(sl, data$strength, q, pal = pal)
-        },
-        ride_km_ytd = plot_scenario_km(scenario_km(q, data, as_of, a(), cfg), data$rides, q, cfg, pal = pal))
-    }) %>%
-      bindCache(plot_key(input, "plot"))
+    # A card per quest with a figure, drawn once it scrolls near
+    output$figures <- renderUI({
+      plain <- identical(ui_mode(), "corporate")
+      tagList(
+        lapply(with_fig, function(q) card(
+          full_screen = TRUE, class = "scenario-fig", `data-quest` = q$id,
+          card_header(if (plain) q$plain %||% q$label else q$label),
+          fill_plot(session$ns(paste0("plot_", q$id)), min_height = 300),
+          read_footer_output(session$ns(paste0("footer_", q$id))))),
+        scenario_seen_js(session$ns("figures"), session$ns("seen_")))
+    })
 
-    output$footer <- renderUI({
-      q <- quest()
-      switch(q$metric,
-        weight_trend_kg = {
-          sw <- scenario_weight(q, data, as_of, a())
-          read_this("Where the trend weight goes from today, on the plan and at the recent pace, against the window.",
-                    sprintf("Ink: MacroFactor's trend weight (a model output). Lines: the projection from today, %s; bands: p10 to p90 from the SD of weekly change over %d weeks (%s)%s.",
-                            "on the plan (planned loss × adherence) and at the recent pace (the trend's slope)",
-                            sw$sd$weeks, sw$sd$basis,
-                            if (isTRUE(any(sw$models$calibrated))) "; the recent pace's band is calibrated by the backtest instead: how far the trend actually fell from the pace that many weeks ahead, about 7 times in 10 (Analytics › Track record)" else ""),
-                    sprintf("The pause at %s kg is included. Shaded: the window.", sw$goal$pause_at_kg %||% "–"))
-        },
-        e1rm_bar_kg = read_this(
-          "The heavy single on the bar so far, and where the strength forecast takes it.",
-          sprintf("Dots: session e1RM × %s (the heavy single on the bar, an estimate). Line and band: the strength forecast's plateau curve at aptitude p50, %s%s.",
-                  formatC(as.numeric(q$single_ratio %||% 1), format = "f", digits = 3),
-                  if (isTRUE(scenario_lift(q, data, as_of)$calibrated)) "the band calibrated by the backtest (how far the outcome actually fell from the curve that many weeks ahead, 8 times in 10; Analytics › Track record)" else "band p10 to p90",
-                  if (!is.null(q$forecast$variant_ratio)) sprintf("; no forecast of its own: the %s curve's ceiling × %s, from this lift's e1RM now", q$forecast$lift, q$forecast$variant_ratio) else "")),
-        ride_km_ytd = read_this(
-          "Km ridden this year, and where it ends at the km a week set and at the recent pace.",
-          "Step: km ridden this year (all ride types). Lines: the km a week set in the sidebar and the recent pace (last 8 weeks); bands: p10 to p90 from the SD of weekly km over the last year.",
-          "The chip on Home follows the recent pace."))
+    # Each figure's cache key holds only what moves it: its own assumptions
+    own_inputs <- function(q) switch(q$metric,
+      weight_trend_kg = list(input$rate, input$adherence, input$recent_weeks),
+      ride_km_ytd = list(input$km_week),
+      list())
+    lapply(with_fig, function(q) {
+      seen <- paste0("seen_", q$id)
+      output[[paste0("plot_", q$id)]] <- renderPlot({
+        req(isTRUE(input[[seen]]))
+        pal <- ui_palette()   # this session's look: redrawn when its switch flips
+        switch(q$metric,
+          weight_trend_kg = plot_scenario_weight(scenario_weight(q, data, as_of, a()), data$weight, q, pal = pal),
+          e1rm_bar_kg = {
+            sl <- scenario_lift(q, data, as_of, cfg)
+            validate(need(!is.null(sl$projection), "No strength forecast for this lift"))
+            plot_scenario_lift(sl, data$strength, q, pal = pal)
+          },
+          ride_km_ytd = plot_scenario_km(scenario_km(q, data, as_of, a(), cfg), data$rides, q, cfg, pal = pal))
+      }) %>%
+        bindCache(session$ns(paste0("plot_", q$id)), isTRUE(input[[seen]]), own_inputs(q), ui_mode(), db_stamp())
+      output[[paste0("footer_", q$id)]] <- renderUI({
+        req(isTRUE(input[[seen]]))
+        scenario_footer(q, data, as_of, a(), cfg)
+      })
     })
   })
 }
