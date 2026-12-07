@@ -285,21 +285,27 @@ forecast_calibration <- function(bt, series = NULL, min_checks = BACKTEST_DEFAUL
 forecast_miss_quantiles <- function(bt, series = NULL, min_checks = BACKTEST_DEFAULTS$min_checks,
                                     probs = ODDS_PROBS) {
   empty <- tibble(forecast = character(), series = character(), measure = character(), phase = character(),
-                  horizon_weeks = numeric(), n = integer(), p = numeric(), offset = numeric())
+                  horizon_weeks = numeric(), n = integer(), p = numeric(), miss = numeric())
   if (is.null(bt) || !nrow(bt)) return(empty)
   bt <- mutate(bt, off = actual - predicted)
   phased <- if ("phase" %in% names(bt)) filter(bt, phase %in% c("cut", "not cut"))
   out <- bind_rows(mutate(bt, phase = "all"), phased) %>%
-    summarise(n = n(), p = list(probs), offset = list(stats::quantile(off, probs, names = FALSE)),
+    summarise(n = n(), p = list(probs), miss = list(stats::quantile(off, probs, names = FALSE)),
               .by = c(forecast, series, phase, horizon_weeks)) %>%
     filter(n >= min_checks) %>%
-    tidyr::unnest(c(p, offset))
+    tidyr::unnest(c(p, miss))
   measures <- if (!is.null(series)) distinct(series, forecast, series, measure) else
     distinct(out, forecast, series) %>% mutate(measure = series)
   bind_rows(empty, out %>% left_join(measures, by = c("forecast", "series"))) %>%
     select(names(empty)) %>%
     arrange(forecast, series, phase, horizon_weeks, p)
 }
+
+# The median miss in a cut and outside one, for Track record. A constant so
+# the tests run the page's own query (the column is `miss`: OFFSET is a
+# reserved word in SQL).
+MISS_BY_PHASE_SQL <- "SELECT forecast, series, phase, horizon_weeks, n, miss FROM forecast_miss_quantiles
+                      WHERE phase IN ('cut', 'not cut') AND abs(p - 0.5) < 1e-9"
 
 # The misses for one measure and phase (default "all"); NULL when none
 miss_quantiles_for <- function(mq, measure, phase = "all") {
@@ -315,7 +321,7 @@ miss_at <- function(mq, weeks) {
   by_p <- split(mq, mq$p)
   vapply(by_p, \(x) {
     x <- arrange(x, horizon_weeks)
-    stats::approx(c(0, x$horizon_weeks), c(0, x$offset), xout = max(weeks, 0), rule = 2)$y
+    stats::approx(c(0, x$horizon_weeks), c(0, x$miss), xout = max(weeks, 0), rule = 2)$y
   }, numeric(1))
 }
 

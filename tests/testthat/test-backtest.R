@@ -217,3 +217,17 @@ test_that("each origin is in a cut, not, or has no weight; the misses are kept p
   expect_setequal(unique(mq$phase), c("all", "cut", "not cut"))
   expect_equal(nrow(miss_quantiles_for(mq, "Bench")), length(ODDS_PROBS))
 })
+
+test_that("Track record's query of the misses runs on the written table", {
+  daily <- tibble::tibble(date = as.Date("2030-01-01") + 0:200,
+                          trend_kg = 100 - c(0.05 * (0:100), 5 - 0 * (101:200)))
+  bt <- tibble::tibble(forecast = "strength", series = "Bench", horizon_weeks = 4, predicted = 100,
+                       actual = 100 + 1:5, nominal = 0.8, origin = as.Date("2030-03-15"))
+  mq <- forecast_miss_quantiles(backtest_phase(bt, daily))
+  con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE))
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbWriteTable(con, "forecast_miss_quantiles", mq)
+  got <- DBI::dbGetQuery(con, MISS_BY_PHASE_SQL)
+  expect_equal(got$phase, "cut")
+  expect_equal(got$miss, 3)
+})

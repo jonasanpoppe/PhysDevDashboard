@@ -56,8 +56,7 @@ backtest_server <- function(id) {
     # The median miss split by whether the forecast was made in a cut
     # (Milestone 1.6: Target odds, step 3)
     by_phase <- if (db_has_table("forecast_miss_quantiles"))
-      query("SELECT forecast, series, phase, horizon_weeks, n, offset FROM forecast_miss_quantiles
-             WHERE phase IN ('cut', 'not cut') AND abs(p - 0.5) < 1e-9") else NULL
+      query(MISS_BY_PHASE_SQL) else NULL
 
     # The views: the overview, then each forecast with checks
     key <- function(f, s) paste(f, s, sep = "|")
@@ -142,7 +141,7 @@ backtest_server <- function(id) {
         filter(by_phase, forecast == sel$forecast, series == sel$series)
       cell <- function(h, phase) {
         x <- ph[ph$horizon_weeks == h & ph$phase == phase, ]
-        if (!nrow(x)) "–" else sprintf("%s (%d)", signed(x$offset[1]), as.integer(x$n[1]))
+        if (!nrow(x)) "–" else sprintf("%s (%d)", signed(x$miss[1]), as.integer(x$n[1]))
       }
       tagList(tab, if (!is.null(ph) && nrow(ph)) tagList(
         tags$p(class = "small mt-3 mb-1",
