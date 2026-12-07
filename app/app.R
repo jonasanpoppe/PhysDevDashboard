@@ -110,6 +110,15 @@ app_rules <- function(mode) {
                                    grid-auto-rows: auto !important; }
        .card-body, .bslib-sidebar-layout > .main { overflow-x: auto; }
        table { font-size: 0.85rem; }
+       /* The figure gets the width: five layers (the page, the sidebar
+          layout's frame and padding, the card's border and padding) took
+          58 px a side of 390. One frame left, the card's, with a small
+          padding around and inside it */
+       .navbar + .container-fluid > .tab-content > .tab-pane.active.html-fill-container {
+         padding: 0.25rem !important; gap: 0.5rem !important; }
+       .bslib-sidebar-layout { --bslib-sidebar-padding: 0.25rem; border: none !important; border-radius: 0 !important; }
+       .card { --bs-card-spacer-x: 0.5rem; --bs-card-spacer-y: 0.5rem; --bs-card-cap-padding-x: 0.75rem; }
+       #oath_page, #body_page { padding: 0.25rem 0.25rem 0; }
      }"
   look <- if (mode == "oath") "
      .navbar .navbar-brand { font-family: Cinzel, Georgia, serif; letter-spacing: 1px; font-size: 1.5rem; }
@@ -174,7 +183,16 @@ ui <- page_navbar(
   # The --oath-* colour tokens for oath.css, from the one palette (R/theme_physdev.R)
   header = tagList(
     tags$head(tags$script(HTML(reconnect_js)),
-              tags$style(HTML(physdev_css_vars()))),
+              tags$style(HTML(physdev_css_vars())),
+              # Installable on a phone: name, icon, full screen (app/www/manifest.json,
+              # written with its icons by tools/make_app_manifest.R); the status bar
+              # in the navbar's colour
+              tags$link(rel = "manifest", href = "manifest.json"),
+              tags$link(rel = "icon", type = "image/png", href = "icon-192.png"),
+              tags$meta(name = "theme-color", content = physdev_palettes[[app_look]]$purple),
+              # Chrome on Android offers "Install app" only with a service worker
+              # (app/www/sw.js: passes page loads through, stores nothing)
+              tags$script(HTML("if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');"))),
     # The corporate look: the page's class before anything is drawn
     if (app_look == "corporate") tags$script(HTML("document.body.classList.add('pdd-corporate');")),
     # A spinner on a figure while it redraws, so a slow page doesn't look frozen

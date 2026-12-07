@@ -129,6 +129,34 @@ check_views <- function(con) {
            if (length(set) && any(abs(set - used) < 1e-9)) used else set[1])
     }
   }
+  # The odds of a strength target by its date (Milestone 1.6: Target
+  # odds): Strength's table and the Scenarios, where both judge the same
+  # number by the same date (target_odds())
+  if (has("quest_scenarios") && has("strength_target_odds") && "odds" %in% DBI::dbListFields(con, "quest_scenarios")) {
+    so <- get("SELECT * FROM strength_target_odds")
+    sc <- get("SELECT id, odds, deadline FROM quest_scenarios")
+    for (i in which(qb$metric == "e1rm_bar_kg")) {
+      o <- so[so$exercise %in% qb$exercise[i] & abs(so$target_kg - qb$target_value[i]) < 1e-9, ]
+      s <- sc[sc$id == qb$id[i], ]
+      if (nrow(o) && nrow(s) && identical(as.Date(o$date[1]), as.Date(s$deadline[1]))) {
+        same(sprintf("%s: odds of the target by its date", qb$exercise[i]), "Strength (forecast table)", o$odds,
+             "Scenarios", s$odds, tol = 1e-6)
+      }
+    }
+  }
+  # A quest's next checkpoint (Milestone 1.7: Staged quests): the Scenarios'
+  # value is the one the card and the Roadmap gate judge (quest_checkpoints)
+  if (has("quest_scenarios") && has("quest_checkpoints") &&
+      "next_checkpoint_value" %in% DBI::dbListFields(con, "quest_scenarios")) {
+    sc <- get("SELECT id, next_checkpoint_value, next_checkpoint_date FROM quest_scenarios
+               WHERE next_checkpoint_value IS NOT NULL")
+    cp <- get("SELECT id, due, value FROM quest_checkpoints")
+    for (i in seq_len(nrow(sc))) {
+      m <- cp[cp$id == sc$id[i] & as.Date(cp$due) == as.Date(sc$next_checkpoint_date[i]), ]
+      same(sprintf("%s: next checkpoint, %s", sc$id[i], format(as.Date(sc$next_checkpoint_date[i]))),
+           "Scenarios", sc$next_checkpoint_value[i], "Quest card and Roadmap gate", m$value)
+    }
+  }
   # Freshness (R/freshness.R): a card's Provisional tag and Home's Sources
   # strip (and the page stamps) judge the same refresh of the same source
   if (has("data_freshness") && "data_source" %in% names(qb)) {

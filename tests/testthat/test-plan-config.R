@@ -83,6 +83,38 @@ test_that("lift quests: on the bar, a main lift with a target and a forecast", {
   expect_match(check_plan_config(r$oath, r$goals, r$lifts)$problem, "not in lifts.csv", all = FALSE)
 })
 
+test_that("checkpoints: filled from goals.yml in date order, their dates checked, never more in oath.yml", {
+  r <- raw()
+  q <- oath_from_config(r$oath, r$goals, r$lifts)$quests[[3]]                     # the squat: two checkpoints
+  expect_equal(vapply(q$checkpoints, \(c1) c1$value, 0), c(115, 125))
+  expect_equal(vapply(q$checkpoints, \(c1) as.character(c1$date), ""), c("2030-03-31", "2030-06-30"))
+  expect_null(q[["checkpoint"]])
+  # Given in another order in goals.yml: sorted by date all the same
+  r$goals$strength$checkpoints_kg[["Barbell Back Squat"]] <- rev(r$goals$strength$checkpoints_kg[["Barbell Back Squat"]])
+  expect_equal(nrow(check_plan_config(r$oath, r$goals, r$lifts)), 0)
+  # A date that differs between the files is a conflict
+  r <- raw()
+  r$oath$quests[[3]]$checkpoints[[2]]$date <- "2030-07-31"
+  expect_match(check_plan_config(r$oath, r$goals, r$lifts)$problem, "date is 2030-07-31 in oath.yml but 2030-06-30",
+               all = FALSE)
+  # More named in oath.yml than goals.yml holds
+  r <- raw()
+  r$oath$quests[[3]]$checkpoints[[3]] <- list(date = "2030-09-30")
+  expect_match(check_plan_config(r$oath, r$goals, r$lifts)$problem, "number of checkpoints is 3 in oath.yml but 2",
+               all = FALSE)
+  # The earlier single form in both files still works
+  r <- raw()
+  r$goals$strength$checkpoints_kg[["Barbell Back Squat"]] <- list(date = "2030-06-30", value = 125)
+  r$oath$quests[[3]]$checkpoints <- NULL
+  r$oath$quests[[3]]$checkpoint <- list(date = "2030-06-30")
+  r$oath$roadmap$gates[[4]]$stage <- NULL
+  r$oath$roadmap$gates[[4]]$date <- "{quests.squat.checkpoint}"
+  expect_equal(nrow(check_plan_config(r$oath, r$goals, r$lifts)), 0)
+  q <- oath_from_config(r$oath, r$goals, r$lifts)$quests[[3]]
+  expect_equal(length(q$checkpoints), 1)
+  expect_equal(q$checkpoints[[1]]$value, 125)
+})
+
 test_that("single ratios and forecasts: the forecast's lifts, variants, else 1", {
   g <- list(strength = list(single_ratio = list("Front Squat" = 0.97)),
             strength_forecast = list(exercises = list(squat = "Barbell Back Squat"), single_ratio = list(squat = 0.98),

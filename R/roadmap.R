@@ -57,8 +57,9 @@ roadmap_today <- function(cfg, as_of = Sys.Date()) {
 }
 
 # One row per gate, ticked when its relic is unlocked (relic_status), or,
-# for a gate naming a quest (checkpoint: <quest id>), when that quest's
-# checkpoint is met (quest_checkpoints(), R/quests.R)
+# for a gate naming a quest (checkpoint: <quest id>, and stage: n for its
+# n-th checkpoint, default 1), when that checkpoint is met
+# (quest_checkpoints(), R/quests.R)
 roadmap_gates <- function(cfg, relics = NULL, checkpoints = NULL) {
   g <- cfg$roadmap$gates %||% list()
   if (!length(g)) {
@@ -69,7 +70,10 @@ roadmap_gates <- function(cfg, relics = NULL, checkpoints = NULL) {
     r <- g[[i]]$relic %||% NA_character_
     cp <- g[[i]]$checkpoint %||% NA_character_
     hit <- if (!is.null(relics) && !is.na(r)) relics[relics$id == r, ] else NULL
-    cph <- if (!is.null(checkpoints) && nrow(checkpoints) && !is.na(cp)) checkpoints[checkpoints$id == cp, ] else NULL
+    stage <- as.integer(g[[i]]$stage %||% 1)
+    cph <- if (!is.null(checkpoints) && nrow(checkpoints) && !is.na(cp))
+      checkpoints[checkpoints$id == cp &
+                    (if ("stage" %in% names(checkpoints)) checkpoints$stage else 1L) == stage, ] else NULL
     ticked <- if (!is.na(cp)) !is.null(cph) && nrow(cph) == 1 && isTRUE(cph$met) else
       !is.null(hit) && nrow(hit) == 1 && isTRUE(hit$unlocked)
     on <- if (!is.na(cp)) { if (ticked) as.Date(cph$met_on) else as.Date(NA) } else
@@ -96,11 +100,14 @@ roadmap_now <- function(phases, gates) {
   )
 }
 
-write_roadmap_tables <- function(phases, gates, db_path = "db/health.db") {
+# checkpoints: quest_checkpoints() (R/quests.R), kept for the consistency
+# check against the Scenarios' next checkpoint
+write_roadmap_tables <- function(phases, gates, db_path = "db/health.db", checkpoints = NULL) {
   con <- DBI::dbConnect(duckdb::duckdb(), db_path)
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   DBI::dbWriteTable(con, "roadmap_phases", phases, overwrite = TRUE)
   DBI::dbWriteTable(con, "roadmap_gates", gates, overwrite = TRUE)
+  if (!is.null(checkpoints)) DBI::dbWriteTable(con, "quest_checkpoints", checkpoints, overwrite = TRUE)
   message("✓ roadmap tables written (", nrow(phases), " phases, ", sum(gates$ticked), " of ",
           nrow(gates), " gates ticked)")
   invisible(TRUE)

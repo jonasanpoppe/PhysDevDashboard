@@ -46,7 +46,7 @@ vitals_switch_date <- function(vitals) {
 plot_vitals <- function(vitals, from = NULL, to = NULL,
                         switch_date = vitals_switch_date(vitals),
                         metrics = vitals_panels$metric, show_points = TRUE, flags = NULL,
-                        homogenised = FALSE, pal = physdev) {
+                        homogenised = FALSE, pal = physdev, ncol = 2) {
   panels <- filter(vitals_panels, metric %in% metrics)
   d <- vitals %>%
     mutate(date = as.Date(date)) %>%
@@ -73,7 +73,7 @@ plot_vitals <- function(vitals, from = NULL, to = NULL,
     geom_point(data = if (show_points) d else d[0, ],
                aes(y = value), size = point_size, alpha = 0.35, stroke = 0) +
     geom_line(aes(y = mean_7d), linewidth = 0.7, na.rm = TRUE) +
-    facet_wrap(~panel, ncol = 2, scales = "free_y") +
+    facet_wrap(~panel, ncol = ncol, scales = "free_y") +
     scale_colour_manual(values = colours, labels = vitals_era_labels,
                         name = "Device", drop = TRUE) +
     scale_fill_manual(values = colours, guide = "none") +

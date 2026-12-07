@@ -263,3 +263,61 @@ test_that("with a calibration, the recent pace's range and the lift's band come 
   expect_match(sw$summary, "calibrated by the backtest")
   expect_match(sw$summary, "beyond 8 weeks ahead")
 })
+
+test_that("the weight's odds by the deadline: at most the target, from the misses, at the recent pace", {
+  source(testthat::test_path("..", "..", "R", "backtest.R"))
+  # Misses spread evenly from -2 to +2 kg at 4 weeks, wider (-8 to +8) at 26
+  bt <- tibble::tibble(forecast = "weight", series = "trend weight", horizon_weeks = rep(c(4, 26), each = 101),
+                       predicted = 90, actual = 90 + c(seq(-2, 2, length.out = 101), seq(-8, 8, length.out = 101)),
+                       nominal = 0.68)
+  mq <- forecast_miss_quantiles(bt)
+  goal <- list(target_kg = 80, rate_kg_per_week = 0.5, pause_weeks = 0)
+  w <- tibble::tibble(date = as.Date("2030-01-01") + 0:120, trend_kg = 95 - 0.5 / 7 * (0:120))
+  weekly <- tibble::tibble(week = as.Date("2030-01-07") + 7 * 0:16, trend_change = -0.5, in_plan = TRUE, complete = TRUE)
+  a <- list(recent_weeks = 8, rate_kg_week = 0.5, adherence = 0.8, z = 1.28, sd_weeks = 8, min_weeks = 4,
+            sd_fallback_weeks = 12)
+  data <- list(weight = w, weekly = weekly, goal = goal, miss_quantiles = mq)
+  from <- as.Date("2030-01-01") + 120
+  now <- 95 - 0.5 / 7 * 120
+  # The pace reaches the target exactly on the deadline: a coin flip
+  q <- list(target = now - 0.5 * 26, deadline = as.character(from + 7 * 26))
+  sw <- scenario_weight(q, data, from, a)
+  expect_equal(sw$odds, 0.5, tolerance = 0.02)
+  expect_match(sw$summary, "odds by then 50% at the recent pace")
+  # A target 4 kg above the pace's: likely (at most the target is the goal)
+  q$target <- now - 0.5 * 26 + 4
+  expect_equal(scenario_weight(q, data, from, a)$odds, 0.75, tolerance = 0.02)
+  # Without misses: no odds, and the summary doesn't mention them
+  sw0 <- scenario_weight(q, list(weight = w, weekly = weekly, goal = goal), from, a)
+  expect_true(is.na(sw0$odds))
+  expect_no_match(sw0$summary, "odds by then")
+  # The inverse for "down": the weight reached at most with that probability
+  curve <- tibble::tibble(date = from + 7 * 0:26, value = 90)
+  o <- target_odds(curve, miss_quantiles_for(mq, "trend weight"), 92, from + 7 * 26, direction = "down")
+  expect_equal(o$odds, 0.625, tolerance = 1e-6)
+  expect_equal(o$number(0.625), 92, tolerance = 1e-6)
+})
+
+test_that("lift: the next checkpoint not met nor past, with its odds by its date", {
+  source(testthat::test_path("..", "..", "R", "backtest.R"))
+  # Misses spread evenly from -10 to +10 kg at 4 weeks
+  bt <- tibble::tibble(forecast = "strength", series = "Squat", horizon_weeks = 4, predicted = 100,
+                       actual = 100 + seq(-10, 10, length.out = 101), nominal = 0.8)
+  sr <- tibble::tibble(forecast = "strength", series = "Squat", measure = "Barbell Back Squat")
+  d <- list(forecast = fake_forecast(), miss_quantiles = forecast_miss_quantiles(bt, sr),
+            strength = tibble::tibble(date = as.Date("2029-12-20"), lift = "Barbell Back Squat", e1rm = 100))
+  q <- list(id = "s", kind = "increasing", metric = "e1rm_bar_kg", exercise = "Barbell Back Squat", single_ratio = 1,
+            baseline = list(value = 90, date = "2029-11-01"), target = 140, forecast = list(lift = "squat"),
+            deadline = "2030-12-31",
+            checkpoints = list(list(date = "2029-12-31", value = 95), list(date = "2030-01-29", value = 102)))
+  cfg <- list(now_sessions = 1)
+  nc <- next_checkpoint(q, d, "2030-01-01", cfg)               # the first is met (100 ≥ 95)
+  expect_equal(nc$stage, 2); expect_equal(nc$value, 102)
+  s <- scenario_lift(q, d, "2030-01-01", cfg)
+  # The curve gives 102 on 29 Jan (4 weeks): a coin flip
+  expect_equal(s$next_checkpoint$odds, 0.5, tolerance = 0.01)
+  expect_match(s$summary, "next checkpoint 102 kg by 29 Jan 2030, odds 50%")
+  # Past every checkpoint's date: none next
+  expect_null(next_checkpoint(q, d, "2030-02-15", cfg))
+  expect_null(scenario_lift(q, d, "2030-02-15", cfg)$next_checkpoint)
+})

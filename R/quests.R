@@ -216,13 +216,17 @@ quest_progress <- function(quest, now, start = NA_real_, as_of = Sys.Date(), cfg
   )
 }
 
-# A quest's checkpoint ({date, value}; for a lift the value is on the bar,
+quest_checkpoint_list <- function(quest) checkpoint_list(quest$checkpoints %||% quest$checkpoint)
+
+# A quest's checkpoint i ({date, value}; for a lift the value is on the bar,
 # from goals.yml strength.checkpoints_kg): met when the quest's own value
 # (quest_now(), the card's number) reaches it, judged on as_of or on the
 # checkpoint's date once that has passed. NULL without a value. Shared by
-# the card and the Roadmap gate that names the quest (one function).
-quest_checkpoint <- function(quest, data, as_of, cfg = list()) {
-  cp <- quest$checkpoint
+# the card, the Roadmap gate that names the quest (one function) and the
+# Scenarios.
+quest_checkpoint <- function(quest, data, as_of, cfg = list(), i = 1) {
+  cps <- quest_checkpoint_list(quest)
+  cp <- if (i <= length(cps)) cps[[i]]
   if (is.null(cp) || is.null(cp$value)) return(NULL)
   due <- as.Date(cp$date %||% NA)
   at <- if (is.na(due)) as.Date(as_of) else min(as.Date(as_of), due)
@@ -233,14 +237,19 @@ quest_checkpoint <- function(quest, data, as_of, cfg = list()) {
        missed = !hit && !is.na(due) && as.Date(as_of) > due)
 }
 
-# One row per quest with a checkpoint value, for the Roadmap gates
+# One row per quest checkpoint with a value (stage: its place in date
+# order), for the Roadmap gates and the consistency check
 quest_checkpoints <- function(cfg, data, as_of = Sys.Date()) {
   rows <- lapply(cfg$quests %||% list(), function(q) {
-    c1 <- quest_checkpoint(q, data, as_of, cfg)
-    if (is.null(c1)) NULL else tibble::tibble(id = q$id, value = c1$value, due = c1$due,
-                                              met = c1$met, met_on = c1$met_on)
+    lapply(seq_along(quest_checkpoint_list(q)), function(i) {
+      c1 <- quest_checkpoint(q, data, as_of, cfg, i)
+      if (is.null(c1)) NULL else tibble::tibble(id = q$id, stage = i, value = c1$value, due = c1$due,
+                                                met = c1$met, met_on = c1$met_on)
+    })
   })
-  dplyr::bind_rows(rows)
+  dplyr::bind_rows(tibble::tibble(id = character(), stage = integer(), value = numeric(), due = as.Date(character()),
+                                  met = logical(), met_on = as.Date(character())),
+                   unlist(rows, recursive = FALSE))
 }
 
 # Notes under the progress line: milestones, a checkpoint, a goal ride
@@ -254,16 +263,18 @@ quest_extras <- function(quest, data, now, as_of, cfg) {
     out <- c(out, sprintf("%s %s %s: %s", if (reached) "\u2611" else "\u2610", fmt_goal(m$value, digits), unit,
                           paste0(if (reached) "reached" else "not yet", if (!is.null(m$note)) paste0(", then ", m$note) else "")))
   }
-  if (!is.null(quest$checkpoint)) {
-    cp <- quest$checkpoint
-    st <- quest_checkpoint(quest, data, as_of, cfg)
+  cps <- quest_checkpoint_list(quest)
+  for (i in seq_along(cps)) {
+    cp <- cps[[i]]
+    st <- quest_checkpoint(quest, data, as_of, cfg, i)
     out <- c(out, if (is.null(st)) sprintf("Checkpoint %s: value set at the gate", fmt_day(cp$date)) else
       sprintf("%s Checkpoint %s: %s %s%s", if (st$met) "\u2611" else "\u2610", fmt_day(cp$date),
               fmt_num(st$value, digits), unit,
               if (st$met) sprintf(", reached %s", fmt_day(st$met_on)) else if (st$missed) ", missed" else ""))
   }
   if (!is.null(quest$fallback_target)) {
-    out <- c(out, sprintf("Fallback %s %s if the checkpoint is missed", fmt_num(quest$fallback_target, digits), unit))
+    out <- c(out, sprintf("Fallback %s %s if the %scheckpoint is missed", fmt_num(quest$fallback_target, digits), unit,
+                          if (length(cps) > 1) "first " else ""))
   }
   gr <- quest$extra$goal_ride
   if (!is.null(gr)) {

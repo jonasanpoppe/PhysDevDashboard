@@ -144,15 +144,28 @@ scenario_weight <- function(quest, data, as_of, a) {
   # Beyond the horizon where the pace has beaten "no change", say so
   skill <- weight_skill_weeks(data$track_record)
   beyond <- !is.na(skill) && as.numeric(as.Date(quest$deadline) - as_of) / 7 > skill
+  # The odds of the target by the deadline (Milestone 1.6: Target odds): the
+  # recent pace's path with the plan's pause, without stopping at the target
+  # (the backtest checked the pace beyond it), and the misses of the trend
+  # weight's forecasts
+  mq <- if (!is.null(data$miss_quantiles)) miss_quantiles_for(data$miss_quantiles, "trend weight")
+  odds <- if (!is.null(mq) && !is.na(slope) && !is.null(quest$deadline)) {
+    dates <- seq(from, max(as.Date(quest$deadline), from + 7), by = 7)
+    path <- pace_curve(dates, from, now_kg, utils::modifyList(goal, list(rate_kg_per_week = -slope, target_kg = -Inf)))
+    target_odds(tibble::tibble(date = dates, value = path), mq, quest$target, quest$deadline, direction = "down")
+  }
   list(verdict = m$verdict, model = lead, now = now_kg, from = from, goal = goal, models = models, sd = s, cal = cal,
-       skill_weeks = skill,
-       summary = sprintf("%s kg %s %s (range %s to %s%s); %s %s (%s); %s%s",
+       skill_weeks = skill, odds = odds$odds %||% NA_real_,
+       summary = sprintf("%s kg %s %s (range %s to %s%s); %s %s (%s); %s%s%s",
                          fmt_num(quest$target), name(lead),
                          scenario_fmt_day(m$mid), scenario_fmt_day(m$fast), scenario_fmt_day(m$slow),
                          if (isTRUE(m$calibrated)) ", calibrated by the backtest" else "",
                          name(other$model), scenario_fmt_day(other$mid), tolower(scenario_verdict_labels[[other$verdict]]),
                          if (is.null(quest$window_start)) sprintf("deadline %s", scenario_fmt_day(quest$deadline))
                          else sprintf("window %s to %s", scenario_fmt_day(quest$window_start), scenario_fmt_day(quest$deadline)),
+                         if (!is.null(odds) && !is.na(odds$odds))
+                           sprintf(", odds by then %s at the recent pace (from the backtest's misses; a coin flip: %s kg)",
+                                   fmt_odds(odds$odds, odds$edge), fmt_num(round(odds$middle, 1))) else "",
                          if (beyond) sprintf("; the deadline is beyond %s: the recent pace has %s (Track record)",
                                              if (skill > 0) sprintf("%d weeks ahead", as.integer(skill)) else "any horizon",
                                              if (skill > 0) "beaten \"no change\" only that far" else "not beaten \"no change\" at any horizon")
@@ -218,7 +231,17 @@ lift_projection <- function(quest, data, as_of, horizon = NULL) {
   out
 }
 
-scenario_lift <- function(quest, data, as_of) {
+# The next checkpoint of a quest: the first with a value that is neither met
+# nor past its date (quest_checkpoint(), R/quests.R); NULL when none
+next_checkpoint <- function(quest, data, as_of, cfg = list()) {
+  for (i in seq_along(quest_checkpoint_list(quest))) {
+    c1 <- quest_checkpoint(quest, data, as_of, cfg, i)
+    if (!is.null(c1) && !c1$met && !c1$missed) return(c(c1, list(stage = i)))
+  }
+  NULL
+}
+
+scenario_lift <- function(quest, data, as_of, cfg = list()) {
   target <- quest_value_num(quest$target)
   proj <- lift_projection(quest, data, as_of)
   if (is.null(proj) || nrow(proj) == 0) {
@@ -231,14 +254,36 @@ scenario_lift <- function(quest, data, as_of) {
   mid <- reach("p50"); fast <- reach("p90"); slow <- reach("p10")
   borrowed <- !is.null(quest$forecast$variant_ratio)
   calibrated <- isTRUE(attr(proj, "calibrated"))
+  # The odds by the deadline from the backtest's misses (target_odds(), as
+  # Strength's table): the lift's own p50 curve, on the bar
+  odds <- if (!borrowed && !is.null(data$miss_quantiles)) {
+    cv <- data$forecast$curve %>% filter(lift == quest$forecast$lift, band == "p50") %>%
+      transmute(date = as.Date(date), value = e1rm)
+    target_odds(cv, miss_quantiles_for(data$miss_quantiles, quest$exercise), target, quest$deadline,
+                scale = as.numeric(quest$single_ratio %||% 1))
+  }
+  # The next checkpoint (Milestone 1.7: Staged quests): the first not yet
+  # met whose date hasn't passed, its odds by its date the same way
+  nc <- next_checkpoint(quest, data, as_of, cfg)
+  nc_odds <- if (!is.null(nc) && !borrowed && !is.null(data$miss_quantiles)) {
+    target_odds(cv, miss_quantiles_for(data$miss_quantiles, quest$exercise), nc$value, nc$due,
+                scale = as.numeric(quest$single_ratio %||% 1))$odds
+  } else NA_real_
+  nc_text <- if (is.null(nc)) "" else
+    sprintf("; next checkpoint %s kg by %s%s", fmt_goal(nc$value), scenario_fmt_day(nc$due),
+            if (!is.na(nc_odds)) sprintf(", odds %s", fmt_odds(nc_odds, nc_odds <= 0.05 + 1e-9 || nc_odds >= 0.95 - 1e-9)) else "")
   list(verdict = date_verdict(mid, fast, quest$deadline), mid = mid, fast = fast, slow = slow, target = target,
        projection = proj %>% mutate(band = recode(band, p50 = "mid", p90 = "fast", p10 = "slow")),
-       calibrated = calibrated,
-       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s",
+       calibrated = calibrated, odds = odds$odds %||% NA_real_,
+       next_checkpoint = if (!is.null(nc)) list(value = nc$value, date = nc$due, odds = nc_odds),
+       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s%s%s",
                          fmt_goal(target), scenario_fmt_day(mid),
                          if (calibrated) "band calibrated by the backtest: early" else "p90", scenario_fmt_day(fast),
                          if (calibrated) "late" else "p10", scenario_fmt_day(slow),
                          scenario_fmt_day(quest$deadline),
+                         if (!is.null(odds) && !is.na(odds$odds))
+                           sprintf(", odds by then %s (from the backtest's misses)", fmt_odds(odds$odds, odds$edge)) else "",
+                         nc_text,
                          if (borrowed) sprintf("; the %s curve × %s", quest$forecast$lift, quest$forecast$variant_ratio) else ""))
 }
 
@@ -335,7 +380,7 @@ scenario_event <- function(quest, data, as_of) {
 quest_scenario <- function(quest, data, as_of, a, cfg) {
   switch(quest$metric,
     weight_trend_kg = scenario_weight(quest, data, as_of, a),
-    e1rm_bar_kg = scenario_lift(quest, data, as_of),
+    e1rm_bar_kg = scenario_lift(quest, data, as_of, cfg),
     ride_km_ytd = scenario_km(quest, data, as_of, a, cfg),
     bjj_sessions_per_week = scenario_rate(quest, data, as_of, cfg),
     climb_clean = , manual = , milestones_done = , stages = scenario_event(quest, data, as_of),
@@ -402,6 +447,10 @@ quest_scenarios <- function(cfg, data, as_of = Sys.Date(), a = scenario_defaults
     tibble::tibble(ord = i, id = q$id, label = q$label, plain = q$plain %||% q$label,
                    verdict = sc$verdict, verdict_label = unname(scenario_verdict_labels[sc$verdict]),
                    model = sc$model %||% NA_character_, summary = sc$summary,
+                   odds = sc$odds %||% NA_real_,
+                   next_checkpoint_value = sc$next_checkpoint$value %||% NA_real_,
+                   next_checkpoint_date = as.Date(sc$next_checkpoint$date %||% NA),
+                   next_checkpoint_odds = sc$next_checkpoint$odds %||% NA_real_,
                    deadline = as.Date(q$deadline %||% NA), as_of = as.Date(as_of))
   }))
 }
@@ -416,6 +465,7 @@ scenario_data <- function(con, events = NULL) {
                     curve = get("SELECT lift, band, date, e1rm FROM strength_forecast_curve")),
     # The backtest's calibrated bands and track record (R/backtest.R), if built
     calibration = if (DBI::dbExistsTable(con, "forecast_calibration")) get("SELECT * FROM forecast_calibration"),
+    miss_quantiles = if (DBI::dbExistsTable(con, "forecast_miss_quantiles")) get("SELECT * FROM forecast_miss_quantiles"),
     track_record = if (DBI::dbExistsTable(con, "forecast_track_record")) get("SELECT * FROM forecast_track_record")
   ))
 }

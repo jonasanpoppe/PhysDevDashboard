@@ -104,6 +104,7 @@ config/            personal config (gitignored); *.example.* twins committed (se
 tests/testthat/    tests
 docs/              this file, sources.md
 tools/             the leak guard (check_leaks.py, dump_db_text.R) and the git hook that runs it;
+                   make_app_manifest.R: the web manifest and its icons;
                    systemd/: the app as a service, the weekly routine's timer (see "Running it")
 logs/              the weekly routine's logs (gitignored)
 demo/              the public demo: synthetic data generator, demo.db (see "The demo")
@@ -183,6 +184,12 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
   reloads the page when it is visible again (`reconnect_js`), and the tab
   and page live in the URL (`?tab=body&page=weight`), so the reload opens
   where you were. Busy indicators mark a figure while it redraws.
+  On phones (< 576 px) a figure has one frame, the card's, with small
+  padding (`app_rules()`); Vitals draws one panel a row when its figure is
+  under 500 px wide. The app is installable: `app/www/manifest.json`
+  and its icons, written from the palette by `tools/make_app_manifest.R`.
+  A service worker (`app/www/sw.js`) is there only so Chrome on Android
+  offers "Install app": it passes page loads through and stores nothing.
 - **Four navbar tabs by kind:** Oath (pills: Quest Board, Reliquary,
   Roadmap, Scenarios), Body (pills: Weight, Strength, Vitals), Engine (its
   own view selector in the sidebar) and Analytics. Home, the Quest Board,
@@ -359,6 +366,29 @@ beside the aptitude band (which says where a lift could top out), with the
 dates to a target from it; in the Scenarios, the lift quests' band and the
 recent pace's weight range. The weight chip also says when its deadline
 lies beyond the longest horizon at which the pace has beaten "no change".
+
+**Target odds** (`forecast_miss_quantiles`, `target_odds()`,
+`strength_target_odds`): the same misses kept at every 5% share, per
+horizon, and per phase (all checks; those made in a cut or not, from the
+trend weight's pace before the origin, `cut_rate_kg_per_week`). The
+corrected middle is the curve plus the median miss (`median_offset` in
+`forecast_calibration`, the long-dashed line on Strength). `target_odds()`
+gives the odds of a number by a date and its inverse (the number reached
+with a given probability), read between 5% and 95%; Strength's forecast
+table and the Scenarios' lift quests both call it, and `R/consistency.R`
+checks they agree. The weight quest's odds (at most the target:
+`direction = "down"`) follow the recent pace's path with the plan's pause,
+in the Scenarios. Track record shows the median miss in a cut beside the
+one outside, as a hint (few rounds).
+
+**Checkpoints** (`checkpoint_list()`, `quest_checkpoints()`, table
+`quest_checkpoints`): a lift's stages on the way to its target, on the
+bar, in `goals.yml` `strength.checkpoints_kg` (one `{date, value}` or a
+list; the target stays in `targets_kg`). The quest card lists each, ticked
+when the card's own number reaches it by its date; a Roadmap gate names one
+(`checkpoint: <quest id>`, `stage: n`); the Scenarios give the next one
+(not met, not past) with its odds by its date (`next_checkpoint()`), and
+`R/consistency.R` checks its value is the card's.
 
 **Data checks** (`R/data_flags.R`, tables `data_flags` and
 `data_check_series`): every build judges

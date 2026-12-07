@@ -110,10 +110,23 @@ resolve_oath <- function(oath, goals, lifts) {
         q <- plan_fill(q, "single_ratio", single_ratio_for(q$exercise, goals), at, conflicts)
         q <- plan_fill(q, "deadline", goals$strength$target_date, at, conflicts)
         q <- plan_fill(q, "forecast", forecast_for(q$exercise, goals), at, conflicts)
-        cp <- goals$strength$checkpoints_kg[[q$exercise]]
-        if (!is.null(cp)) {
-          c1 <- plan_fill(q$checkpoint %||% list(), "date", as.character(cp$date), paste(at, "checkpoint"), conflicts)
-          q$checkpoint <- plan_fill(c1, "value", cp$value, paste(at, "checkpoint"), conflicts)
+        # The checkpoints on the way (Milestone 1.7: Staged quests): one
+        # {date, value} or a list, on the bar; oath.yml may name their dates
+        # (checkpoint, or checkpoints), filled and checked in date order
+        cps <- checkpoint_list(goals$strength$checkpoints_kg[[q$exercise]])
+        if (length(cps)) {
+          given <- checkpoint_list(q$checkpoints %||% q$checkpoint)
+          if (length(given) > length(cps)) {
+            conflicts$rows[[length(conflicts$rows) + 1]] <- tibble::tibble(
+              where = at, field = "the number of checkpoints", oath = as.character(length(given)),
+              goals = as.character(length(cps)))
+          }
+          q$checkpoints <- lapply(seq_along(cps), function(i) {
+            c1 <- plan_fill(if (i <= length(given)) given[[i]] else list(), "date", as.character(cps[[i]]$date),
+                            sprintf("%s checkpoint %d", at, i), conflicts)
+            plan_fill(c1, "value", cps[[i]]$value, sprintf("%s checkpoint %d", at, i), conflicts)
+          })
+          q$checkpoint <- NULL
         }
       },
       ride_km_ytd = {
@@ -180,12 +193,16 @@ resolve_oath <- function(oath, goals, lifts) {
 copy_values <- function(goals, oath) {
   adherence <- oath$adherence_met %||% 0.8
   # The quests' dates by id, so a Roadmap gate can name a deadline:
-  # {quests.bodyweight.deadline}, {quests.hill.stages.1.deadline}
+  # {quests.bodyweight.deadline}, {quests.hill.stages.1.deadline},
+  # {quests.squat.checkpoints.2.date} (checkpoint: the first one's date)
   qs <- oath$quests %||% list()
-  quests <- stats::setNames(lapply(qs, function(q) list(
-    deadline = q$deadline, window_start = q$window_start, checkpoint = q$checkpoint$date,
-    stages = lapply(q$stages %||% list(), function(st) list(deadline = st$deadline)))),
-    vapply(qs, \(q) q$id %||% "", ""))
+  quests <- stats::setNames(lapply(qs, function(q) {
+    cps <- checkpoint_list(q$checkpoints %||% q$checkpoint)
+    list(deadline = q$deadline, window_start = q$window_start,
+         checkpoint = if (length(cps)) cps[[1]]$date,
+         checkpoints = lapply(cps, function(c1) list(date = c1$date, value = c1$value)),
+         stages = lapply(q$stages %||% list(), function(st) list(deadline = st$deadline)))
+  }), vapply(qs, \(q) q$id %||% "", ""))
   c(goals, list(quests = quests, plan = list(
     adherence_pct = paste0(round(100 * adherence), "%"),
     bjj_met_at = (goals$sessions$bjj$per_week %||% NA) * adherence,

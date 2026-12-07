@@ -115,7 +115,9 @@ test_that("golden: riding volume per year", {
   skip_if(is.null(g$riding), "no riding block in the golden file")
   r <- golden_query("SELECT * FROM strava_rides")
   r <- r[r$sport_type %in% unlist(g$riding$sport_types), ]
-  for (want in g$riding$years) {
+  # A year marked track: false is kept for goal setting only (the running
+  # year: its totals grow with every ride)
+  for (want in Filter(\(w) !isFALSE(w$track), g$riding$years)) {
     y <- r[r$year == want$year, ]
     expect_equal(sum(y$km), want$km, tolerance = g$riding$tolerance, info = paste(want$year, "km"))
     expect_equal(sum(y$moving_h), want$hours, tolerance = g$riding$tolerance, info = paste(want$year, "hours"))

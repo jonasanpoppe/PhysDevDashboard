@@ -67,8 +67,12 @@ test_that("golden: bench time rules (training months, straight line, months to t
 
 test_that("golden: on the bar", {
   d <- golden_data()
+  # Up to the golden's last day, as the counts: a heavier lift later is new
+  # training, not a regression
+  until <- as.Date(d$g$e1rm_sets_until %||% "9999-12-31")
+  sets <- d$sets %>% dplyr::filter(as.Date(date) <= until)
   for (ex in names(d$g$on_the_bar)) {
-    expect_equal(on_the_bar(d$sets, ex, "2026-01-01")$load_kg, d$g$on_the_bar[[ex]]$since_2026, info = ex)
-    expect_equal(on_the_bar(d$sets, ex)$load_kg, d$g$on_the_bar[[ex]]$ever, info = ex)
+    expect_equal(on_the_bar(sets, ex, "2026-01-01")$load_kg, d$g$on_the_bar[[ex]]$since_2026, info = ex)
+    expect_equal(on_the_bar(sets, ex)$load_kg, d$g$on_the_bar[[ex]]$ever, info = ex)
   }
 })
