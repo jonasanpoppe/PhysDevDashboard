@@ -63,6 +63,37 @@ resolve_goals <- function(goals, lifts) {
   goals
 }
 
+# ── The guard: nothing in goals.yml changes without a log entry ──────────────
+
+# Milestone 2.1: Goal setting. goals.yml's snapshot (goals.logged.yml next to
+# it) is the file as of its last logged change (python/goals_update.py
+# writes both). Where a goal log is kept (goal_log.csv next to goals.yml),
+# the build stops when goals.yml's values differ from the snapshot's: an
+# edit by hand, not logged (comments and layout don't count). Without a log
+# (the demo, a fresh clone) there is nothing to guard.
+goals_differences <- function(old, new, path = character()) {
+  if (is.list(old) && is.list(new) && !is.null(names(old)) && !is.null(names(new))) {
+    keys <- union(names(old), names(new))
+    return(unlist(lapply(keys, \(k) goals_differences(old[[k]], new[[k]], c(path, k)))))
+  }
+  if (identical(old, new)) character() else paste(path, collapse = ".")
+}
+
+check_goals_logged <- function(goals_path, snapshot_path = sub("\\.yml$", ".logged.yml", goals_path),
+                               log_path = file.path(dirname(goals_path), "goal_log.csv")) {
+  if (!file.exists(log_path)) return(invisible(character()))
+  if (!file.exists(snapshot_path)) {
+    stop(basename(goals_path), " has no snapshot yet (", basename(snapshot_path), "): take it with ",
+         "`just goal-accept \"the first snapshot\"` (logged)", call. = FALSE)
+  }
+  d <- goals_differences(yaml::read_yaml(snapshot_path), yaml::read_yaml(goals_path))
+  if (length(d)) {
+    stop(basename(goals_path), " changed without a log entry (", paste(d, collapse = ", "), "): log it with ",
+         "`just goal-accept \"why\"`, or set values with `just goal-set`", call. = FALSE)
+  }
+  invisible(d)
+}
+
 # ── oath.yml filled from goals.yml ───────────────────────────────────────────
 
 # Set field `name` of `x` to `value`, recording a conflict when x already
