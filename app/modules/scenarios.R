@@ -65,7 +65,13 @@ scenarios_server <- function(id) {
       goal = as.list(query("SELECT * FROM weight_goal")),
       forecast = if (db_has_table("strength_forecast_params")) list(
         params = query("SELECT * FROM strength_forecast_params"),
-        curve = query("SELECT lift, band, date, e1rm FROM strength_forecast_curve")))
+        curve = query("SELECT lift, band, date, e1rm FROM strength_forecast_curve")),
+      # The backtest's calibrated bands, track record and misses (R/backtest.R):
+      # without them the page showed the uncalibrated ranges and no odds, unlike
+      # the build's quest_scenarios behind Home's chips
+      calibration = if (db_has_table("forecast_calibration")) query("SELECT * FROM forecast_calibration"),
+      track_record = if (db_has_table("forecast_track_record")) query("SELECT * FROM forecast_track_record"),
+      miss_quantiles = if (db_has_table("forecast_miss_quantiles")) query("SELECT * FROM forecast_miss_quantiles"))
     as_of <- if (db_has_table("quest_scenarios")) query("SELECT max(as_of) AS d FROM quest_scenarios")$d else Sys.Date()
     defaults <- scenario_defaults(cfg)
     quests <- cfg$quests

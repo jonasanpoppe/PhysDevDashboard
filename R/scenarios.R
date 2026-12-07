@@ -144,15 +144,28 @@ scenario_weight <- function(quest, data, as_of, a) {
   # Beyond the horizon where the pace has beaten "no change", say so
   skill <- weight_skill_weeks(data$track_record)
   beyond <- !is.na(skill) && as.numeric(as.Date(quest$deadline) - as_of) / 7 > skill
+  # The odds of the target by the deadline (Milestone 1.6: Target odds): the
+  # recent pace's path with the plan's pause, without stopping at the target
+  # (the backtest checked the pace beyond it), and the misses of the trend
+  # weight's forecasts
+  mq <- if (!is.null(data$miss_quantiles)) miss_quantiles_for(data$miss_quantiles, "trend weight")
+  odds <- if (!is.null(mq) && !is.na(slope) && !is.null(quest$deadline)) {
+    dates <- seq(from, max(as.Date(quest$deadline), from + 7), by = 7)
+    path <- pace_curve(dates, from, now_kg, utils::modifyList(goal, list(rate_kg_per_week = -slope, target_kg = -Inf)))
+    target_odds(tibble::tibble(date = dates, value = path), mq, quest$target, quest$deadline, direction = "down")
+  }
   list(verdict = m$verdict, model = lead, now = now_kg, from = from, goal = goal, models = models, sd = s, cal = cal,
-       skill_weeks = skill,
-       summary = sprintf("%s kg %s %s (range %s to %s%s); %s %s (%s); %s%s",
+       skill_weeks = skill, odds = odds$odds %||% NA_real_,
+       summary = sprintf("%s kg %s %s (range %s to %s%s); %s %s (%s); %s%s%s",
                          fmt_num(quest$target), name(lead),
                          scenario_fmt_day(m$mid), scenario_fmt_day(m$fast), scenario_fmt_day(m$slow),
                          if (isTRUE(m$calibrated)) ", calibrated by the backtest" else "",
                          name(other$model), scenario_fmt_day(other$mid), tolower(scenario_verdict_labels[[other$verdict]]),
                          if (is.null(quest$window_start)) sprintf("deadline %s", scenario_fmt_day(quest$deadline))
                          else sprintf("window %s to %s", scenario_fmt_day(quest$window_start), scenario_fmt_day(quest$deadline)),
+                         if (!is.null(odds) && !is.na(odds$odds))
+                           sprintf(", odds by then %s at the recent pace (from the backtest's misses; a coin flip: %s kg)",
+                                   fmt_odds(odds$odds, odds$edge), fmt_num(round(odds$middle, 1))) else "",
                          if (beyond) sprintf("; the deadline is beyond %s: the recent pace has %s (Track record)",
                                              if (skill > 0) sprintf("%d weeks ahead", as.integer(skill)) else "any horizon",
                                              if (skill > 0) "beaten \"no change\" only that far" else "not beaten \"no change\" at any horizon")

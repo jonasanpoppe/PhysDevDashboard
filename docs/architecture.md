@@ -376,7 +376,9 @@ corrected middle is the curve plus the median miss (`median_offset` in
 gives the odds of a number by a date and its inverse (the number reached
 with a given probability), read between 5% and 95%; Strength's forecast
 table and the Scenarios' lift quests both call it, and `R/consistency.R`
-checks they agree. Track record shows the median miss in a cut beside the
+checks they agree. The weight quest's odds (at most the target:
+`direction = "down"`) follow the recent pace's path with the plan's pause,
+in the Scenarios. Track record shows the median miss in a cut beside the
 one outside, as a hint (few rounds).
 
 **Data checks** (`R/data_flags.R`, tables `data_flags` and

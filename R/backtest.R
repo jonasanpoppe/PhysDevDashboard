@@ -330,12 +330,14 @@ miss_at <- function(mq, weeks) {
 # and phase of forecast_miss_quantiles()). The weeks ahead count from the
 # curve's first date (as calibrated_curve()). scale: from the curve's unit to
 # the target's (the single ratio for kg on the bar). The same function for
-# Strength and the Scenarios.
-#   odds     P(outcome ≥ target), read between the kept shares: 0.05 and
-#            0.95 mean "at most" and "at least" (edge TRUE)
+# Strength and the Scenarios. direction: "up" (a lift: reaching means at
+# least the target) or "down" (the weight: at most).
+#   odds     P(outcome ≥ target), or ≤ for "down", read between the kept
+#            shares: 0.05 and 0.95 mean "at most" and "at least" (edge TRUE)
 #   middle   the corrected forecast that day: the curve plus the median miss
 #   number(share)  the inverse: the value reached with that probability
-target_odds <- function(curve, mq, target, date, scale = 1) {
+target_odds <- function(curve, mq, target, date, scale = 1, direction = c("up", "down")) {
+  direction <- match.arg(direction)
   none <- list(odds = NA_real_, edge = NA, middle = NA_real_, predicted = NA_real_, weeks = NA_real_,
                number = function(share) NA_real_)
   if (is.null(mq) || is.null(curve) || !nrow(curve) || is.na(date)) return(none)
@@ -347,9 +349,11 @@ target_odds <- function(curve, mq, target, date, scale = 1) {
   off <- miss_at(mq, weeks) * scale
   probs <- as.numeric(names(off))
   values <- predicted + off
-  number <- function(share) predicted + stats::approx(probs, off, xout = 1 - share, rule = 2)$y
-  odds <- if (is.na(target)) NA_real_ else
-    1 - stats::approx(values, probs, xout = target, rule = 2, ties = mean)$y
+  # Reached with probability `share`: at least it (up) or at most it (down)
+  number <- function(share) predicted +
+    stats::approx(probs, off, xout = if (direction == "up") 1 - share else share, rule = 2)$y
+  below <- if (is.na(target)) NA_real_ else stats::approx(values, probs, xout = target, rule = 2, ties = mean)$y
+  odds <- if (direction == "up") 1 - below else below
   list(odds = odds, edge = !is.na(odds) && (odds <= min(probs) + 1e-9 || odds >= max(probs) - 1e-9),
        middle = number(0.5), predicted = predicted, weeks = weeks, number = number)
 }
