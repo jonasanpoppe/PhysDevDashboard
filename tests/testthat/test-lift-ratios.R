@@ -104,6 +104,7 @@ test_that("the updater sets a ratio in goals.yml, keeps the rest as written, and
   dir <- withr::local_tempdir()
   goals <- file.path(dir, "goals.yml"); log <- file.path(dir, "goal_log.csv")
   file.copy(file.path(root, "config", "goals.example.yml"), goals)
+  file.copy(goals, file.path(dir, "goals.logged.yml"))      # its snapshot: nothing unlogged
   before <- readLines(goals)
   run <- function(...) suppressWarnings(system2("uv", c("run", "--quiet", "--project", shQuote(root),
                                                         shQuote(file.path(root, "python", "goals_update.py")),
@@ -143,6 +144,7 @@ test_that("the updater moves a lift's checkpoint to another lift, its value unch
   dir <- withr::local_tempdir()
   goals <- file.path(dir, "goals.yml"); log <- file.path(dir, "goal_log.csv")
   file.copy(file.path(root, "config", "goals.example.yml"), goals)
+  file.copy(goals, file.path(dir, "goals.logged.yml"))      # its snapshot: nothing unlogged
   before <- readLines(goals)
   run <- function(...) suppressWarnings(system2("uv", c("run", "--quiet", "--project", shQuote(root),
                                                         shQuote(file.path(root, "python", "goals_update.py")),

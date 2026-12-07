@@ -81,9 +81,13 @@ list(
   tar_target(bike_overrides_file, "config/bike_overrides.csv", format = "file"),
   tar_target(effort_overrides_file, "config/effort_overrides.csv", format = "file"),
   tar_target(goals_config_file, "config/goals.yml", format = "file"),
+  # Nothing in goals.yml changes without a log entry (R/plan_config.R): the
+  # build stops on an edit not logged; checked every build (the snapshot
+  # isn't tracked), cheap
+  tar_target(goals_logged, check_goals_logged(goals_config_file), cue = tar_cue(mode = "always")),
   # goals.yml holds the plan's numbers (the single source, R/plan_config.R);
   # resolve_goals() adds what they imply (the forecast's e1RM targets)
-  tar_target(goals_config, resolve_goals(yaml::read_yaml(goals_config_file), lifts)),
+  tar_target(goals_config, { goals_logged; resolve_goals(yaml::read_yaml(goals_config_file), lifts) }),
   tar_target(lifts_file, "config/lifts.csv", format = "file"),
   tar_target(lifts, readr::read_csv(lifts_file, show_col_types = FALSE)),
   # The app's own choices (Analytics' presets); see config/app.example.yml

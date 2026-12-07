@@ -21,11 +21,35 @@ Subcommands:
       (checkpoints_kg or single_ratio, keyed by exercise) becomes NEW, its
       value unchanged, e.g. when a quest moves from one lift to another.
 
+  set PATH VALUE --reason TEXT
+      Any number in goals.yml (Milestone 2.1: Goal setting): PATH is the
+      keys joined by dots (strength.targets_kg.Bench,
+      weight_goal.target_kg, strength.checkpoints_kg.Barbell Back Squat),
+      VALUE is YAML (130, [185, 190], 2027-12-31, [{date: 2027-03-31,
+      value: 120}]). The key's own line is changed: a value on it, or an
+      entry of a flow mapping on it (a new entry there is added). A key
+      that isn't there in block style is refused: add it by hand, then
+      `accept`.
+
+  accept --reason TEXT
+      Log a hand edit: every value that differs between the snapshot and
+      goals.yml becomes a log row (old and new) with the reason. Without a
+      snapshot yet, the first one is taken (the log's baseline).
+
+The snapshot (config/goals.logged.yml, next to goals.yml) is goals.yml as
+of the last logged change. Every change here refuses to run while goals.yml
+differs from it (an edit not logged: `accept` it first) and writes it
+after; the build stops on a difference too (R/plan_config.R). Comments
+and layout don't count, only the values.
+
 Usage: uv run python/goals_update.py ratio "Pause Barbell Bench Press" 0.88 --reason "measured, 25 pairs"
        (or: just ratio-set "Pause Barbell Bench Press" 0.88 "measured, 25 pairs";
         a new variant: just ratio-add "Hack Squat" squat 1.05 "measured, 8 pairs")
        uv run python/goals_update.py lift checkpoints_kg "Front Squat" "Barbell Back Squat" --reason "..."
        (or: just goal-lift checkpoints_kg "Front Squat" "Barbell Back Squat" "...")
+       uv run python/goals_update.py set strength.targets_kg.Bench 132.5 --reason "the goals review"
+       (or: just goal-set strength.targets_kg.Bench 132.5 "the goals review")
+       uv run python/goals_update.py accept --reason "..."   (or: just goal-accept "...")
 """
 
 from __future__ import annotations
@@ -215,6 +239,159 @@ def move_lift(text: str, mapping: str, old: str, new: str) -> tuple[str, list[tu
     return new_text, [(f"strength.{mapping}", old, new)]
 
 
+# ── Any value: set, and the snapshot ─────────────────────────────────────────
+
+_PLAIN = re.compile(r"^[A-Za-z_][A-Za-z0-9_ .()/-]*$")
+
+
+def flow(v) -> str:
+    """A value in the file's flow style: keys with spaces in double quotes,
+    numbers as written (130, 0.5), dates as 2027-03-31."""
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{_key(k)}: {flow(x)}" for k, x in v.items()) + "}"
+    if isinstance(v, list):
+        return "[" + ", ".join(flow(x) for x in v) + "]"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if v is None:
+        return "null"
+    if isinstance(v, (int, float)):
+        return f"{v:g}" if isinstance(v, float) else str(v)
+    if isinstance(v, (dt.date, dt.datetime)):
+        return v.isoformat()
+    t = str(v)
+    plain = _PLAIN.match(t) and " " not in t and yaml.safe_load(t) == t
+    return t if plain else '"' + t.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _key(k) -> str:
+    t = str(k)
+    return t if (_PLAIN.match(t) and " " not in t and yaml.safe_load(t) == t) else f'"{t}"'
+
+
+def _get(d, path):
+    for k in path:
+        if not isinstance(d, dict) or k not in d:
+            return None
+        d = d[k]
+    return d
+
+
+def _set(d, path, value):
+    for k in path[:-1]:
+        if not isinstance(d.get(k), dict):
+            raise UpdateError(f"{'.'.join(path)}: {k!r} is not a mapping")
+        d = d[k]
+    d[path[-1]] = value
+
+
+def _split_comment(line: str) -> tuple[str, str]:
+    """The line's text and its comment (from a ` #` outside quotes on)."""
+    q = None
+    for i, c in enumerate(line):
+        if q:
+            if c == q:
+                q = None
+        elif c in "\"'":
+            q = c
+        elif c == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i], line[i:]
+    return line, ""
+
+
+def _block_lines(lines: list[str]):
+    """(index, path of block keys) for each `key:` line in block style."""
+    key = re.compile(r'^(\s*)(?:"([^"]+)"|\'([^\']+)\'|([^:#{}\[\]"\'-][^:#{}\[\]]*?))\s*:(\s|$)')
+    stack: list[tuple[int, str]] = []
+    for i, line in enumerate(lines):
+        if not line.strip() or line.lstrip().startswith(("#", "- ")):
+            continue
+        m = key.match(line)
+        if not m:
+            continue
+        indent = len(m.group(1))
+        name = m.group(2) or m.group(3) or m.group(4).strip()
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, name))
+        yield i, [n for _, n in stack]
+
+
+def set_value(text: str, path: list[str], value) -> tuple[str, list[tuple[str, object, object]]]:
+    """Set the value at `path` on its own line (see `set` above)."""
+    before = yaml.safe_load(text) or {}
+    parent = _get(before, path[:-1]) if len(path) > 1 else before
+    if not isinstance(parent, dict):
+        raise UpdateError(f"{'.'.join(path[:-1])}: not a mapping in goals.yml")
+    old = parent.get(path[-1])
+    if isinstance(old, dict):
+        raise UpdateError(f"{'.'.join(path)} is a mapping: set its entries one by one "
+                          f"({', '.join(map(str, old))})")
+    if old == value and path[-1] in parent:
+        raise UpdateError(f"{'.'.join(path)} is already {flow(value)}")
+    lines = text.splitlines(keepends=True)
+    best = None
+    for i, p in _block_lines(lines):
+        k = len(p)
+        if p == path[:k] and (best is None or k > best[1]):
+            best = (i, k)
+    if best is None:
+        raise UpdateError(f"{path[0]!r}: no such key at the top of goals.yml")
+    i, k = best
+    body, comment = _split_comment(lines[i].rstrip("\n"))
+    head, _, val = body.partition(":")
+    gap = val[: len(val) - len(val.lstrip())] or " "
+    trail = val[len(val.rstrip()):]
+    if k == len(path):
+        if not val.strip():
+            raise UpdateError(f"{'.'.join(path)}: a block below its key; set its entries one by one")
+        new_val = flow(value)
+    else:
+        if not val.strip():
+            raise UpdateError(f"{'.'.join(path)}: {path[k]!r} isn't on a line of its own under "
+                              f"{'.'.join(path[:k])}; add it by hand, then `accept`")
+        inner = yaml.safe_load(val)
+        if not isinstance(inner, dict):
+            raise UpdateError(f"{'.'.join(path[:k])}: its value isn't a mapping")
+        _set(inner, path[k:], value)
+        new_val = flow(inner)
+    nl = "\n" if lines[i].endswith("\n") else ""
+    # Keep a comment where it was when the value fits before it
+    pad = trail if comment and len(head) + 1 + len(gap) + len(new_val) < len(body) else (" " if comment else "")
+    lines[i] = f"{head}:{gap}{new_val}{pad}{comment}{nl}"
+    new_text = "".join(lines)
+    expected = copy.deepcopy(before)
+    _set(expected, path, value)
+    if yaml.safe_load(new_text) != expected:
+        raise UpdateError("the edit changed more than that value: nothing written")
+    return new_text, [(".".join(path), _logged(old), _logged(value))]
+
+
+def _logged(v):
+    return "" if v is None else (flow(v) if isinstance(v, (dict, list)) else v)
+
+
+def diff_values(old, new, path=()) -> list[tuple[str, object, object]]:
+    """Every value that differs, by path (lists as a whole)."""
+    if isinstance(old, dict) and isinstance(new, dict):
+        out = []
+        for k in list(old) + [k for k in new if k not in old]:
+            out += diff_values(old.get(k), new.get(k), path + (str(k),))
+        return out
+    return [] if old == new else [(".".join(path), _logged(old), _logged(new))]
+
+
+def snapshot_path(goals: Path) -> Path:
+    return goals.with_name(goals.stem + ".logged" + goals.suffix)
+
+
+def unlogged(goals_text: str, snap: Path) -> list[tuple[str, object, object]] | None:
+    """The values goals.yml changed since the snapshot; None without one."""
+    if not snap.exists():
+        return None
+    return diff_values(yaml.safe_load(snap.read_text(encoding="utf-8")) or {}, yaml.safe_load(goals_text) or {})
+
+
 def append_log(log: Path, changes, reason: str, today: dt.date) -> None:
     new = not log.exists() or log.stat().st_size == 0
     with log.open("a", newline="", encoding="utf-8") as f:
@@ -242,15 +419,42 @@ def main(argv: list[str] | None = None) -> int:
     lf.add_argument("old")
     lf.add_argument("new")
     lf.add_argument("--reason", required=True)
+    st = sub.add_parser("set", help="set any value (keys joined by dots)")
+    st.add_argument("path")
+    st.add_argument("value", help="YAML: 130, [185, 190], 2027-12-31, [{date: ..., value: ...}]")
+    st.add_argument("--reason", required=True)
+    ac = sub.add_parser("accept", help="log a hand edit (or take the first snapshot)")
+    ac.add_argument("--reason", required=True)
     a = p.parse_args(argv)
 
     if not a.reason.strip():
         print("a reason is required", file=sys.stderr)
         return 2
     goals = Path(a.goals)
+    snap = snapshot_path(goals)
     try:
         text = goals.read_text(encoding="utf-8")
-        if a.cmd == "ratio" and a.lift:
+        pending = unlogged(text, snap)
+        if a.cmd == "accept":
+            if pending is None:
+                new_text, changes = text, [("goals.yml", "", "the first snapshot")]
+            elif not pending:
+                print("goals.yml matches its snapshot: nothing to log")
+                return 0
+            else:
+                new_text, changes = text, pending
+        elif pending is None:
+            raise UpdateError(f"no snapshot of goals.yml yet ({snap.name}): take it first with "
+                              "`just goal-accept \"the first snapshot\"`")
+        elif pending:
+            raise UpdateError("goals.yml has changes not logged (" + ", ".join(c[0] for c in pending) +
+                              "): log them first with `just goal-accept \"why\"`")
+        elif a.cmd == "set":
+            path = [k for k in a.path.split(".") if k]
+            if not path:
+                raise UpdateError("an empty path")
+            new_text, changes = set_value(text, path, yaml.safe_load(a.value))
+        elif a.cmd == "ratio" and a.lift:
             new_text, changes = add_variant(text, a.variant, a.lift, a.value)
         elif a.cmd == "ratio":
             new_text, changes = set_ratio(text, a.variant, a.value, a.keep_placeholder)
@@ -264,11 +468,17 @@ def main(argv: list[str] | None = None) -> int:
     if a.dry_run:
         print("(dry run: nothing written)")
         return 0
-    tmp = goals.with_suffix(goals.suffix + ".tmp")
-    tmp.write_text(new_text, encoding="utf-8")
-    os.replace(tmp, goals)
+    for path, content in ((goals, new_text), (snap, new_text)):
+        if path == goals and content == text:
+            continue
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        tmp.write_text(content, encoding="utf-8")
+        os.replace(tmp, path)
     append_log(Path(a.log), changes, a.reason.strip(), dt.date.today())
-    print(f"written to {goals}, logged in {a.log}; `just build` to apply")
+    if new_text == text:
+        print(f"logged in {a.log}; snapshot {snap.name} taken")
+    else:
+        print(f"written to {goals}, logged in {a.log}; `just build` to apply")
     return 0
 
 

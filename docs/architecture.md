@@ -321,6 +321,13 @@ Personal settings live in `config/` (gitignored), each with an invented
   the ratio used stays the one in goals.yml.
   `just goal-lift` moves a lift's goal (a checkpoint, a single ratio) to
   another lift, its value unchanged (when a quest moves to another lift).
+  `just goal-set` sets any value (keys joined by dots, the value as YAML)
+  on its own line, logged with a reason. Every change through the updater
+  keeps a snapshot, `config/goals.logged.yml` (goals.yml as of its last
+  logged change); where a goal log is kept, the build stops when
+  goals.yml's values differ from it (`check_goals_logged()`,
+  R/plan_config.R), and `just goal-accept` logs such a hand edit, value by
+  value, old and new.
 
 **Comparability** (`R/comparability.R`, table `comparability`): every
 series that crosses a device, sensor, model or exercise switch, with its

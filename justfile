@@ -241,6 +241,17 @@ ratio-add variant lift ratio reason:
 goal-lift mapping old new reason:
     uv run python/goals_update.py lift {{ mapping }} "{{ old }}" "{{ new }}" --reason "{{ reason }}"
 
+# Set any value in goals.yml (keys joined by dots; the value as YAML), logged with the reason
+# Example: just goal-set strength.targets_kg.Bench 132.5 "the goals review"
+goal-set path value reason:
+    uv run python/goals_update.py set "{{ path }}" '{{ value }}' --reason "{{ reason }}"
+
+# Log a hand edit of goals.yml (each changed value, old and new), or take the first snapshot;
+# the build stops on an edit not logged
+# Example: just goal-accept "the first snapshot"
+goal-accept reason:
+    uv run python/goals_update.py accept --reason "{{ reason }}"
+
 # Run the R tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'

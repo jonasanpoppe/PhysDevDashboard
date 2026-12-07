@@ -492,6 +492,25 @@ failed step in the weekly log and in `just doctor`.
 
 Its other milestones are still being planned; each comes here once agreed.
 
+### Milestone 2.1: Goal setting
+
+*Learn: an audit trail for configuration, guarding a hand-edited file.
+PRs: #80.*
+
+- Any value in `goals.yml` set from the command line (`just goal-set`),
+  on its own line, logged with a reason in `goal_log.csv`.
+- A snapshot of `goals.yml` as of its last logged change; the build stops
+  when the file's values differ from it, and `just goal-accept` logs a
+  hand edit value by value, old and new.
+- A page under Oath, beside Scenarios, that proposes a goal: what it
+  takes and its odds from the forecasts, and the `goals.yml` change to
+  apply. The app never writes the file.
+- Each goal's history shown where the goal is, against the original plan.
+
+**Done when:** a goal can be proposed, judged against your history and the
+forecasts, and applied with its reason logged; every goal shows its
+history, and nothing in `goals.yml` changes without a log entry.
+
 ### Milestone 2.4: Phone
 
 *Learn: measuring a web app as a phone sees it, bslib's layout on small
