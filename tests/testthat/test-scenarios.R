@@ -263,3 +263,37 @@ test_that("with a calibration, the recent pace's range and the lift's band come 
   expect_match(sw$summary, "calibrated by the backtest")
   expect_match(sw$summary, "beyond 8 weeks ahead")
 })
+
+test_that("the weight's odds by the deadline: at most the target, from the misses, at the recent pace", {
+  source(testthat::test_path("..", "..", "R", "backtest.R"))
+  # Misses spread evenly from -2 to +2 kg at 4 weeks, wider (-8 to +8) at 26
+  bt <- tibble::tibble(forecast = "weight", series = "trend weight", horizon_weeks = rep(c(4, 26), each = 101),
+                       predicted = 90, actual = 90 + c(seq(-2, 2, length.out = 101), seq(-8, 8, length.out = 101)),
+                       nominal = 0.68)
+  mq <- forecast_miss_quantiles(bt)
+  goal <- list(target_kg = 80, rate_kg_per_week = 0.5, pause_weeks = 0)
+  w <- tibble::tibble(date = as.Date("2030-01-01") + 0:120, trend_kg = 95 - 0.5 / 7 * (0:120))
+  weekly <- tibble::tibble(week = as.Date("2030-01-07") + 7 * 0:16, trend_change = -0.5, in_plan = TRUE, complete = TRUE)
+  a <- list(recent_weeks = 8, rate_kg_week = 0.5, adherence = 0.8, z = 1.28, sd_weeks = 8, min_weeks = 4,
+            sd_fallback_weeks = 12)
+  data <- list(weight = w, weekly = weekly, goal = goal, miss_quantiles = mq)
+  from <- as.Date("2030-01-01") + 120
+  now <- 95 - 0.5 / 7 * 120
+  # The pace reaches the target exactly on the deadline: a coin flip
+  q <- list(target = now - 0.5 * 26, deadline = as.character(from + 7 * 26))
+  sw <- scenario_weight(q, data, from, a)
+  expect_equal(sw$odds, 0.5, tolerance = 0.02)
+  expect_match(sw$summary, "odds by then 50% at the recent pace")
+  # A target 4 kg above the pace's: likely (at most the target is the goal)
+  q$target <- now - 0.5 * 26 + 4
+  expect_equal(scenario_weight(q, data, from, a)$odds, 0.75, tolerance = 0.02)
+  # Without misses: no odds, and the summary doesn't mention them
+  sw0 <- scenario_weight(q, list(weight = w, weekly = weekly, goal = goal), from, a)
+  expect_true(is.na(sw0$odds))
+  expect_no_match(sw0$summary, "odds by then")
+  # The inverse for "down": the weight reached at most with that probability
+  curve <- tibble::tibble(date = from + 7 * 0:26, value = 90)
+  o <- target_odds(curve, miss_quantiles_for(mq, "trend weight"), 92, from + 7 * 26, direction = "down")
+  expect_equal(o$odds, 0.625, tolerance = 1e-6)
+  expect_equal(o$number(0.625), 92, tolerance = 1e-6)
+})
