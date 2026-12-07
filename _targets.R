@@ -550,11 +550,13 @@ list(
   # checkpoint (R/roadmap.R)
   tar_target(
     roadmap_tables,
-    write_roadmap_tables(roadmap_phases(oath_config, as_of = pdd_as_of()),
-                         roadmap_gates(oath_config, relics, quest_checkpoints(oath_config, as_of = pdd_as_of(), data = list(
-                           weight = weight_daily, strength = strength_sessions, rides = strava_rides,
-                           sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events))),
-                         db_path = "db/health.db"),
+    {
+      cps <- quest_checkpoints(oath_config, as_of = pdd_as_of(), data = list(
+        weight = weight_daily, strength = strength_sessions, rides = strava_rides,
+        sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events))
+      write_roadmap_tables(roadmap_phases(oath_config, as_of = pdd_as_of()), roadmap_gates(oath_config, relics, cps),
+                           db_path = "db/health.db", checkpoints = cps)
+    },
     cue = tar_cue(mode = "always")
   ),
 

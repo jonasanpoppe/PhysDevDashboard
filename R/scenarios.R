@@ -231,7 +231,17 @@ lift_projection <- function(quest, data, as_of, horizon = NULL) {
   out
 }
 
-scenario_lift <- function(quest, data, as_of) {
+# The next checkpoint of a quest: the first with a value that is neither met
+# nor past its date (quest_checkpoint(), R/quests.R); NULL when none
+next_checkpoint <- function(quest, data, as_of, cfg = list()) {
+  for (i in seq_along(quest_checkpoint_list(quest))) {
+    c1 <- quest_checkpoint(quest, data, as_of, cfg, i)
+    if (!is.null(c1) && !c1$met && !c1$missed) return(c(c1, list(stage = i)))
+  }
+  NULL
+}
+
+scenario_lift <- function(quest, data, as_of, cfg = list()) {
   target <- quest_value_num(quest$target)
   proj <- lift_projection(quest, data, as_of)
   if (is.null(proj) || nrow(proj) == 0) {
@@ -252,16 +262,28 @@ scenario_lift <- function(quest, data, as_of) {
     target_odds(cv, miss_quantiles_for(data$miss_quantiles, quest$exercise), target, quest$deadline,
                 scale = as.numeric(quest$single_ratio %||% 1))
   }
+  # The next checkpoint (Milestone 1.7: Staged quests): the first not yet
+  # met whose date hasn't passed, its odds by its date the same way
+  nc <- next_checkpoint(quest, data, as_of, cfg)
+  nc_odds <- if (!is.null(nc) && !borrowed && !is.null(data$miss_quantiles)) {
+    target_odds(cv, miss_quantiles_for(data$miss_quantiles, quest$exercise), nc$value, nc$due,
+                scale = as.numeric(quest$single_ratio %||% 1))$odds
+  } else NA_real_
+  nc_text <- if (is.null(nc)) "" else
+    sprintf("; next checkpoint %s kg by %s%s", fmt_goal(nc$value), scenario_fmt_day(nc$due),
+            if (!is.na(nc_odds)) sprintf(", odds %s", fmt_odds(nc_odds, nc_odds <= 0.05 + 1e-9 || nc_odds >= 0.95 - 1e-9)) else "")
   list(verdict = date_verdict(mid, fast, quest$deadline), mid = mid, fast = fast, slow = slow, target = target,
        projection = proj %>% mutate(band = recode(band, p50 = "mid", p90 = "fast", p10 = "slow")),
        calibrated = calibrated, odds = odds$odds %||% NA_real_,
-       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s%s",
+       next_checkpoint = if (!is.null(nc)) list(value = nc$value, date = nc$due, odds = nc_odds),
+       summary = sprintf("%s kg on the bar %s (%s %s, %s %s); deadline %s%s%s%s",
                          fmt_goal(target), scenario_fmt_day(mid),
                          if (calibrated) "band calibrated by the backtest: early" else "p90", scenario_fmt_day(fast),
                          if (calibrated) "late" else "p10", scenario_fmt_day(slow),
                          scenario_fmt_day(quest$deadline),
                          if (!is.null(odds) && !is.na(odds$odds))
                            sprintf(", odds by then %s (from the backtest's misses)", fmt_odds(odds$odds, odds$edge)) else "",
+                         nc_text,
                          if (borrowed) sprintf("; the %s curve × %s", quest$forecast$lift, quest$forecast$variant_ratio) else ""))
 }
 
@@ -358,7 +380,7 @@ scenario_event <- function(quest, data, as_of) {
 quest_scenario <- function(quest, data, as_of, a, cfg) {
   switch(quest$metric,
     weight_trend_kg = scenario_weight(quest, data, as_of, a),
-    e1rm_bar_kg = scenario_lift(quest, data, as_of),
+    e1rm_bar_kg = scenario_lift(quest, data, as_of, cfg),
     ride_km_ytd = scenario_km(quest, data, as_of, a, cfg),
     bjj_sessions_per_week = scenario_rate(quest, data, as_of, cfg),
     climb_clean = , manual = , milestones_done = , stages = scenario_event(quest, data, as_of),
@@ -426,6 +448,9 @@ quest_scenarios <- function(cfg, data, as_of = Sys.Date(), a = scenario_defaults
                    verdict = sc$verdict, verdict_label = unname(scenario_verdict_labels[sc$verdict]),
                    model = sc$model %||% NA_character_, summary = sc$summary,
                    odds = sc$odds %||% NA_real_,
+                   next_checkpoint_value = sc$next_checkpoint$value %||% NA_real_,
+                   next_checkpoint_date = as.Date(sc$next_checkpoint$date %||% NA),
+                   next_checkpoint_odds = sc$next_checkpoint$odds %||% NA_real_,
                    deadline = as.Date(q$deadline %||% NA), as_of = as.Date(as_of))
   }))
 }

@@ -427,7 +427,7 @@ forecast and the odds of a number by a date, from the track record.
 
 ### Milestone 1.7: Staged quests
 
-*Learn: multi-stage goals, configurable gates.*
+*Learn: multi-stage goals, configurable gates. PRs: #79.*
 
 - A quest can have several stages, each a number by a date, set in
   `config/goals.yml` (one source) and each a gate on the Roadmap.
