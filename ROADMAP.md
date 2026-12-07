@@ -414,7 +414,7 @@ asks for are in.
 
 ### Milestone 1.6: Target odds
 
-*Learn: bias correction, probabilistic targets. PRs: #76.*
+*Learn: bias correction, probabilistic targets. PRs: #76, #77.*
 
 - The forecast corrected by its typical miss in the backtest, so its
   middle is an honest 50%.
