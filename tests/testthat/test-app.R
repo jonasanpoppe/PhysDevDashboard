@@ -37,16 +37,18 @@ test_that("the app starts and renders the Vitals plot", {
     sc_html <- as.character(output$`scenarios-verdicts`$html)
     expect_equal(lengths(regmatches(sc_html, gregexpr("<tr>", sc_html))), length(oath$quests) + 1)
     expect_match(sc_html, "Projections are model outputs")
+    # Every quest with a figure gets a card, drawn once it scrolls near (seen_<id>)
+    figs <- as.character(output$`scenarios-figures`$html)
+    for (q in c("bodyweight", "bench", "squat", "riding")) expect_match(figs, sprintf('data-quest="%s"', q))
+    expect_error(output$`scenarios-plot_bench`)                # not seen yet: not drawn
     for (q in c("bodyweight", "bench", "riding")) {
-      session$setInputs(`scenarios-quest` = q)
-      expect_gt(nchar(output$`scenarios-plot`$src), 1000)
-      expect_gt(nchar(as.character(output$`scenarios-footer`$html)), 50)
+      do.call(session$setInputs, stats::setNames(list(TRUE), paste0("scenarios-seen_", q)))
+      expect_gt(nchar(output[[paste0("scenarios-plot_", q)]]$src), 1000)
+      expect_gt(nchar(as.character(output[[paste0("scenarios-footer_", q)]]$html)), 50)
     }
-    session$setInputs(`scenarios-quest` = "squat")             # no forecast for this lift in the fixture
-    expect_error(output$`scenarios-plot`, "No strength forecast")
-    session$setInputs(`scenarios-quest` = "riding")
-    expect_equal(output$`scenarios-kind`, "ride_km_ytd")
-    session$setInputs(`scenarios-quest` = "bodyweight", `scenarios-rate` = 0.2, `scenarios-adherence` = 0.5)
+    session$setInputs(`scenarios-seen_squat` = TRUE)            # no forecast for this lift in the fixture
+    expect_error(output$`scenarios-plot_squat`, "No strength forecast")
+    session$setInputs(`scenarios-rate` = 0.2, `scenarios-adherence` = 0.5)
     slow <- as.character(output$`scenarios-verdicts`$html)
     session$setInputs(`scenarios-rate` = 1, `scenarios-adherence` = 1)
     fast <- as.character(output$`scenarios-verdicts`$html)
