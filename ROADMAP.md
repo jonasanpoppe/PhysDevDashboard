@@ -450,7 +450,7 @@ from the converted sessions, with its source shown.
 
 ### Milestone 1.9: Goals review
 
-*Learn: goal setting, decision records.*
+*Learn: goal setting, decision records. PRs: #83.*
 
 - A list generated from `config/goals.yml` (so nothing is missed): every
   number, where it came from, and beside it a proposal with its odds by
