@@ -124,9 +124,20 @@ app_rules <- function(mode) {
   look <- if (mode == "oath") "
      .navbar .navbar-brand { font-family: Cinzel, Georgia, serif; letter-spacing: 1px; font-size: 1.5rem; }
      /* Tab names half as large again: Cormorant runs small */
-     .navbar .nav-link { font-size: 1.5rem; }" else "
+     .navbar .nav-link { font-size: 1.5rem; }
+     /* Shared with the FinDev dashboard: aligned digits (the face is in
+        oath.css; it holds digits only, letters stay Cormorant) and a small
+        corner mark at a card's top left and bottom right */
+     td.text-end { font-family: 'PDD Digits', 'Cormorant Garamond', Georgia, serif; }
+     .bslib-value-box .value-box-area .value-box-value { font-family: 'PDD Digits', Cinzel, Georgia, serif; }
+     .card.bslib-card { border-radius: 2px; }
+     .card { background-image: linear-gradient(CORNER, CORNER), linear-gradient(CORNER, CORNER),
+               linear-gradient(CORNER, CORNER), linear-gradient(CORNER, CORNER);
+             background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px; background-repeat: no-repeat;
+             background-position: top left, top left, bottom right, bottom right; }" else "
      .navbar .navbar-brand { font-size: 1.25rem; }
      .navbar .nav-link { font-size: 1.1rem; }"
+  look <- gsub("CORNER", physdev_palettes[[mode]]$gold, look, fixed = TRUE)
   paste(shared, look, sprintf(".card { border-color: %s; } .freshness-stale { color: %s; }",
                               physdev_palettes[[mode]]$fg_subtle, physdev_palettes[[mode]]$stale))
 }
@@ -136,7 +147,9 @@ app_theme <- function(mode) {
   fonts <- if (mode == "oath") list(
     base_font = font_google("Cormorant Garamond", wght = c(500, 600, 700), local = FALSE),
     heading_font = font_google("Cinzel", wght = c(500, 700), local = FALSE),
-    font_scale = 1.1
+    font_scale = 1.1,
+    # Nearly square corners, as in FinDev
+    "border-radius" = "2px", "border-radius-sm" = "2px", "border-radius-lg" = "2px", "border-radius-xl" = "2px"
   ) else list(
     base_font = font_collection("system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
     heading_font = font_collection("system-ui", "-apple-system", "Segoe UI", "Roboto", "Helvetica Neue", "Arial", "sans-serif"),
