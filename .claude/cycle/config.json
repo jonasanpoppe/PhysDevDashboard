@@ -1,0 +1,10 @@
+{
+  "about": "a personal health data pipeline and Shiny dashboard in R and Python; a public repo with private data",
+  "notes": "private/review-cycle",
+  "setup": "\"$CYCLE_ROOT/tools/cycle/setup.sh\"",
+  "teardown": "\"$CYCLE_ROOT/tools/cycle/setup.sh\" remove",
+  "gate": "\"$CYCLE_ROOT/tools/cycle/gate.sh\"",
+  "external": true,
+  "leak_check": ["just leaks --text \"$CYCLE_FILE\"", "just leaks \"$CYCLE_RANGE\""],
+  "reviewer_commands": ["just test:*", "Rscript:*"]
+}
