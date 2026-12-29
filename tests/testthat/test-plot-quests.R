@@ -39,3 +39,15 @@ test_that("nothing to draw: no chart; stages: one pip each", {
   expect_equal(lengths(regmatches(p, gregexpr("oath-pip-done", p))), 1)
   expect_null(quest_pips(0, NA))
 })
+
+test_that("checkpoints: a diamond on its day within the chart's window, filled once met", {
+  h <- tibble::tibble(date = as.Date(c("2030-01-01", "2030-02-01")), value = c(100, 104))
+  draw <- function(m) as.character(quest_spark(h, "increasing", 110, "2030-01-01", "2030-12-31", "2030-02-01", marks = m))
+  m <- data.frame(date = as.Date(c("2030-01-31", "2030-07-02", "2031-03-01")), value = c(103, 120, 130), met = c(TRUE, FALSE, FALSE))
+  s <- draw(m)
+  expect_equal(lengths(regmatches(s, gregexpr("class=\"oath-mark", s))), 2)       # next year's is outside
+  expect_equal(lengths(regmatches(s, gregexpr("oath-mark-met", s))), 1)
+  top <- as.numeric(regmatches(s, gregexpr("(?<=top: )[0-9.]+", s, perl = TRUE))[[1]])
+  expect_true(all(top >= 0 & top <= 100))                                          # above the target: the scale makes room
+  expect_identical(draw(m[0, ]), draw(NULL))                                       # none: the chart as before
+})

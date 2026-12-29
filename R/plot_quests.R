@@ -9,9 +9,11 @@ library(dplyr)
 #   dashed        the target (ride km: the even pace to the year's target)
 #   dotted        where a rate counts as met (met_at), when below the target
 #   shaded        the time still to go, up to the end of the plan's year
+#   diamonds      the checkpoints on their day (marks: date, value, met),
+#                 filled once met, as the Year plan's long rides (R/plot_riding.R)
 
 quest_spark <- function(h, kind, target, from, to, as_of, met_at = NA_real_, year = NA_integer_,
-                        width = 300, height = 84) {
+                        width = 300, height = 84, marks = NULL) {
   from <- as.Date(from); to <- as.Date(to); as_of <- as.Date(as_of)
   if (nrow(h) == 0 && is.na(target)) return(NULL)
   span <- max(1, as.numeric(to - from))
@@ -20,7 +22,8 @@ quest_spark <- function(h, kind, target, from, to, as_of, met_at = NA_real_, yea
     first <- as.Date(sprintf("%d-01-01", year)); last <- as.Date(sprintf("%d-12-31", year))
     list(x = x(c(first, last)), v = c(0, target))
   }
-  ys <- c(h$value, if (is.null(pace)) target else pace$v, met_at)
+  if (!is.null(marks)) marks <- marks[!is.na(marks$date) & as.Date(marks$date) >= from & as.Date(marks$date) <= to, ]
+  ys <- c(h$value, if (is.null(pace)) target else pace$v, met_at, marks$value)
   ys <- ys[!is.na(ys)]
   lo <- min(ys); hi <- max(ys)
   pad <- if (hi > lo) (hi - lo) * 0.12 else max(1, abs(hi) * 0.05)
@@ -56,8 +59,15 @@ quest_spark <- function(h, kind, target, from, to, as_of, met_at = NA_real_, yea
                 class = "spark-now", stroke = "currentColor", `stroke-width` = 8, `stroke-linecap` = "round",
                 `vector-effect` = nss)))
   }
-  tag("svg", c(list(class = "oath-spark", viewBox = sprintf("0 0 %d %d", width, height), preserveAspectRatio = "none", role = "img",
+  svg <- tag("svg", c(list(class = "oath-spark", viewBox = sprintf("0 0 %d %d", width, height), preserveAspectRatio = "none", role = "img",
                     `aria-label` = "The quest's value over time against its target"), shapes))
+  if (is.null(marks) || !nrow(marks)) return(svg)
+  # Placed over the chart by share of its box: inside the stretched svg they
+  # would lose their shape
+  div(class = "oath-spark-box", svg, lapply(seq_len(nrow(marks)), \(i) span(
+    class = paste("oath-mark", if (isTRUE(marks$met[i])) "oath-mark-met"),
+    style = sprintf("left: %.1f%%; top: %.1f%%;", 100 * x(marks$date[i]) / width, 100 * y(marks$value[i]) / height),
+    title = sprintf("Checkpoint %s: %s%s", fmt_day(marks$date[i]), fmt_plain(marks$value[i]), if (isTRUE(marks$met[i])) ", met" else ""))))
 }
 
 # Months on the chart's ends and what the dashed line is

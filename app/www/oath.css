@@ -4,6 +4,12 @@
    used only here (roadmap fills, status tints) are written here. Gold only
    for borders: it fails contrast as text. */
 
+/* JetBrains Mono, only its digits and + - %: numbers line up, letters fall
+   through to the next font. Scaled to Cormorant's height. Licence:
+   fonts/OFL-JetBrainsMono.txt */
+@font-face { font-family: 'PDD Digits'; src: url('fonts/jetbrains-mono-digits.woff2') format('woff2');
+  font-weight: 400 800; font-display: swap; size-adjust: 84%; unicode-range: U+25, U+2B, U+2D, U+30-39, U+2212; }
+
 .oath {
   /* the --oath-* colour tokens come from R/theme_physdev.R (physdev_css_vars) */
   background: var(--oath-bg);
@@ -70,6 +76,19 @@
 .oath-card-source { font-style: italic; }
 .oath-bar { height: 4px; background: rgba(154, 112, 32, 0.25); margin-top: 6px; }
 .oath-bar > div { height: 100%; background: var(--accent); }
+/* The oath look: headline digits that line up (prose keeps Cormorant's), a corner mark opposite the accent
+   edge, a tick each quarter of the bar */
+.oath:not(.oath-corporate) .oath-card-headline {
+  font-family: 'PDD Digits', 'Cormorant Garamond', Georgia, serif; }
+.oath:not(.oath-corporate) .oath-card {
+  background-image: linear-gradient(var(--oath-gold), var(--oath-gold)), linear-gradient(var(--oath-gold), var(--oath-gold)),
+    linear-gradient(var(--oath-gold), var(--oath-gold)), linear-gradient(var(--oath-gold), var(--oath-gold));
+  background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px; background-repeat: no-repeat;
+  background-position: top right, top right, bottom right, bottom right; }
+.oath:not(.oath-corporate) .oath-bar { height: 6px; position: relative; }
+.oath:not(.oath-corporate) .oath-bar::after { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent calc(100% - 2px), var(--oath-card) calc(100% - 2px)) 0 0 / 25% 100%; }
+.oath:not(.oath-corporate) .verdict { border-radius: 2px; }
 
 .oath-rules { font-size: clamp(17px, 1.9vw, 22px); line-height: 1.45; }
 
@@ -279,6 +298,11 @@
 .spark-met { stroke: var(--oath-muted); stroke-width: 1.2; stroke-dasharray: 1.5 3; }
 .spark-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .spark-now { stroke: var(--accent); }
+/* A checkpoint on the chart: a diamond, filled once met */
+.oath-spark-box { position: relative; }
+.oath-mark { position: absolute; width: 9px; height: 9px; transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--oath-card); border: 2px solid var(--accent); }
+.oath-mark-met { background: var(--accent); }
 .oath-spark-axis { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--oath-muted); }
 .oath-spark-key { font-style: italic; text-align: center; }
 .oath-pips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
@@ -366,6 +390,9 @@
   .oath-card-picture { margin: 0.27em 0 0; }
   /* Taller on taller screens: the board fills the height it has */
   .oath-card .oath-spark { aspect-ratio: auto; height: clamp(50px, calc(18vh - 100px), 170px); }
+  /* The share bar's height comes off the chart: the page keeps its height */
+  .oath:not(.oath-corporate) .oath-bar + .oath-card-picture { margin-top: 4px; }
+  .oath:not(.oath-corporate) .oath-bar + .oath-card-picture .oath-spark { height: clamp(42px, calc(18vh - 108px), 162px); }
   .oath-spark-axis { font-size: 0.8em; }
   .oath-pips { margin: 0.4em 0 0.13em; gap: 0.4em; }
   .oath-pip { width: 1.07em; height: 1.07em; }

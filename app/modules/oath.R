@@ -41,8 +41,9 @@ oath_more <- function(ns, tab, label, inputs = "{}") {
 }
 
 # The picture on a card: the chart of its number (quest_history) with the
-# target, or one pip per stage. `w` is the chart window (quest_window()).
-oath_card_picture <- function(q, hist, w, year) {
+# target and its checkpoints (marks: quest_checkpoints), or one pip per
+# stage. `w` is the chart window (quest_window()).
+oath_card_picture <- function(q, hist, w, year, marks = NULL) {
   if (q$kind %in% c("event", "steps")) return(quest_pips(q$now_value, q$n_stages))
   h <- hist[hist$id == q$id, c("date", "value")]
   unit <- quest_metric_units[q$metric] %||% ""
@@ -50,7 +51,8 @@ oath_card_picture <- function(q, hist, w, year) {
   key <- if (is.na(q$target_value)) "" else if (identical(q$kind, "cumulative"))
     sprintf("- - even pace to %s %s", fmt_goal(q$target_value), unit) else
       sprintf("- - target %s %s", fmt_goal(q$target_value, digits), unit)
-  spark <- quest_spark(h, q$kind, q$target_value, w$from, w$to, q$as_of, met_at = q$met_at, year = year)
+  spark <- quest_spark(h, q$kind, q$target_value, w$from, w$to, q$as_of, met_at = q$met_at, year = year,
+                       marks = if (!is.null(marks)) with(marks[marks$id == q$id, ], data.frame(date = due, value = value, met = met)))
   if (is.null(spark)) return(NULL)
   div(class = "oath-card-picture", spark, quest_spark_axis(w$from, w$to, key))
 }
@@ -69,13 +71,13 @@ oath_stale_tag <- function(q, fresh) {
 # A card; with a link, clicking it opens the page with its data. The
 # headline and the picture up front; the progress line, notes and source
 # folded under Details.
-oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, fresh = NULL) {
+oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, fresh = NULL, marks = NULL) {
   accents <- physdev_palettes$oath$quest_accents   # corporate mode recolours them in oath.css
   accent <- accents[min(max(q$accent, 1L), length(accents))]
   linked <- !is.na(q$link_tab)
   click <- if (linked) goto_js(ns, q$link_tab, q$link_inputs)
   notes <- Filter(nzchar, c(progress = q$progress, extra = q$extras, source = q$source_note))
-  picture <- if (!is.null(hist) && !is.null(w)) oath_card_picture(q, hist, w, year)
+  picture <- if (!is.null(hist) && !is.null(w)) oath_card_picture(q, hist, w, year, if (!plain) marks)
   tags$div(
     class = paste(c("oath-card", if (linked) "oath-link"), collapse = " "), style = sprintf("--accent: %s;", accent),
     role = if (linked) "link", tabindex = if (linked) "0", onclick = click,
@@ -87,8 +89,9 @@ oath_card <- function(q, ns, plain = FALSE, hist = NULL, w = NULL, year = NA, fr
             if (!is.null(q$verdict) && !is.na(q$verdict)) verdict_chip(q$verdict))),
     div(class = "oath-card-headline", if (plain) q$plain_headline else q$headline),
     div(class = "oath-card-by", q$by),
-    # Without a picture, the share of the way as a bar (as before)
-    if (is.null(picture) && !is.na(q$share)) div(class = "oath-bar", div(style = sprintf("width: %.0f%%;", 100 * q$share))),
+    # The share of the way as a bar with a tick each quarter (stages have
+    # their pips; the corporate look only without a picture)
+    if (!is.na(q$share) && (is.null(picture) || (!plain && !q$kind %in% c("event", "steps")))) div(class = "oath-bar", div(style = sprintf("width: %.0f%%;", 100 * q$share))),
     picture,
     if (length(notes)) tags$details(class = "oath-card-more", onclick = "event.stopPropagation();",
         tags$summary("Details"),
@@ -186,6 +189,8 @@ oath_server <- function(id) {
     board <- query("SELECT * FROM quest_board ORDER BY ord")
     # The cards' charts (no table in an older database: cards without charts)
     hist <- if (db_has_table("quest_history")) query("SELECT * FROM quest_history") else NULL
+    # The checkpoints on the charts (an older database: none)
+    marks <- if (db_has_table("quest_checkpoints")) query("SELECT * FROM quest_checkpoints") else NULL
     # The verdict per quest with the default assumptions (Scenarios tab)
     if (db_has_table("quest_scenarios")) {
       board <- board %>% left_join(query("SELECT id, verdict, summary AS scenario FROM quest_scenarios"), by = "id")
@@ -264,7 +269,7 @@ oath_server <- function(id) {
                     h2(if (plain) pc$board_title %||% "Goals" else copy$board_title %||% "The Quest Board"),
                     div(class = "oath-note", sprintf("%s \u00B7 as of %s", copy$board_note %||% "now \u2192 target",
                                                      fmt_day(board$as_of[1])))),
-                div(class = "oath-board", lapply(seq_len(nrow(side)), \(i) oath_card(side[i, ], session$ns, plain, hist, win, year, fresh))),
+                div(class = "oath-board", lapply(seq_len(nrow(side)), \(i) oath_card(side[i, ], session$ns, plain, hist, win, year, fresh, marks))),
                 div(class = "oath-strip-foot", span(),
                     oath_more(session$ns, "scenarios", "What if? \u2192"))),
             if (!is.null(rules)) div(class = "oath-section oath-rules-section",

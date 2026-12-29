@@ -387,7 +387,7 @@ fails its check shows the calibrated band beside it.
 
 *Reading the numbers.*
 
-*Learn: presenting uncertainty. PRs: #40, #55, #56, #62, #63.*
+*Learn: presenting uncertainty. PRs: #40, #55, #56, #62, #63, #84.*
 
 - Analytics: one fit per year in the scatter, as an option.
 - Home: how fresh each source is, at a glance.
