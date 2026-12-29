@@ -19,6 +19,9 @@ library(ggplot2)
 #   plot_benchmark         attempts on the benchmark climb: estimated W/kg
 #                          with its range, time and heart rate as labels
 #   plot_plan_bands        hours per week in the plan's heart-rate bands
+#   plot_year_plan_rides   every ride over the plan's blocks, with the long
+#                          rides leading up to the goal ride
+#   plot_year_plan_months  km a month beside the plan's guide
 
 plot_rides_cumulative <- function(cumulative, targets, years = NULL, pal = physdev) {
   d <- cumulative
@@ -291,4 +294,56 @@ plot_decoupling_checks <- function(dec, pal = physdev) {
     labs(x = NULL, y = "Decoupling with the wind, %") +
     theme_physdev(grid = "y", pal = pal) +
     theme(legend.position = "top", legend.justification = "left", strip.placement = "outside")
+}
+
+# blocks, steps: riding_plan_blocks, riding_plan_steps (R/year_plan.R). The
+# blocks as shaded bands, named along the top; a dot per ride; the plan's
+# long rides as diamonds on their day, filled once ridden.
+plot_year_plan_rides <- function(rides, blocks, steps, pal = physdev) {
+  blocks <- blocks %>% mutate(from = as.Date(from), to = as.Date(to), mid = from + as.numeric(to - from) / 2,
+                              shade = seq_len(n()) %% 2 == 1)
+  span <- c(min(blocks$from), max(blocks$to))
+  d <- rides %>% mutate(date = as.Date(date)) %>% filter(date >= span[1], date <= span[2])
+  steps <- steps %>% mutate(by = as.Date(by), done = !is.na(ridden_on),
+                            label = as.character(mapply(ride_step_text, km, gain_m)),
+                            clear = 1 + 2.5 / nchar(label))   # about two characters left of the diamond, at any width
+  top <- max(c(steps$km, d$km, 50)) * 1.6   # room for the blocks' names above the marks
+  p <- ggplot() +
+    geom_rect(data = filter(blocks, shade), aes(xmin = from, xmax = to + 1, ymin = 0, ymax = top),
+              fill = pal$fg_subtle, alpha = 0.18) +
+    geom_text(data = blocks, aes(mid, top * 0.99, label = label), angle = 90, hjust = 1, size = 3, colour = pal$fg_muted) +
+    geom_point(data = d, aes(date, km), colour = pal$fg_muted, size = 2, alpha = 0.8)
+  if (nrow(steps)) {
+    p <- p +
+      geom_vline(xintercept = as.Date(steps$as_of[1]), linetype = "dotted", colour = pal$fg_muted) +
+      geom_point(data = steps, aes(by, km, fill = done), shape = 23, size = 4, stroke = 1.1, colour = pal$accent) +
+      geom_text(data = steps, aes(by, km, label = label, hjust = clear), size = 3.2, colour = pal$fg) +
+      scale_fill_manual(values = c(`TRUE` = pal$accent, `FALSE` = pal$bg), guide = "none")
+  }
+  p +
+    scale_x_date(date_labels = "%b", date_breaks = "1 month", limits = span + c(0, 1), expand = expansion(mult = 0.01),
+                 guide = guide_axis(check.overlap = TRUE)) +
+    scale_y_continuous(limits = c(0, top), expand = expansion(mult = c(0.01, 0))) +
+    labs(x = NULL, y = "Km per ride") +
+    theme_physdev(grid = "y", pal = pal)
+}
+
+# months: riding_plan_months. Bars: km ridden. The guide: a line across the
+# month, or a band where it is a range, its number above (over the bar when
+# more was ridden).
+plot_year_plan_months <- function(months, pal = physdev) {
+  d <- months %>% mutate(month = as.Date(month), lab = format(month, "%b"), lab = factor(lab, levels = lab), x = seq_len(n()),
+                         guide = ifelse(km_low == km_high, fmt_num(km_high), paste0(fmt_num(km_low), "\u2013", fmt_num(km_high))))
+  ggplot(d) +
+    geom_col(data = filter(d, !is.na(ridden)), aes(x, ridden, fill = "Ridden"), width = 0.62) +
+    geom_rect(aes(xmin = x - 0.42, xmax = x + 0.42, ymin = km_low, ymax = km_high), fill = pal$fg_muted, alpha = 0.25) +
+    geom_segment(aes(x = x - 0.42, xend = x + 0.42, y = km_high, yend = km_high, colour = "The plan's guide"), linewidth = 0.9) +
+    geom_text(aes(x, pmax(km_high, ridden, na.rm = TRUE), label = guide), vjust = -0.6, size = 3, colour = pal$fg) +
+    scale_fill_manual(values = c("Ridden" = pal$accent), name = NULL) +
+    scale_colour_manual(values = c("The plan's guide" = pal$fg_muted), name = NULL) +
+    scale_x_continuous(breaks = d$x, labels = d$lab, guide = guide_axis(check.overlap = TRUE)) +
+    scale_y_continuous(labels = scales::label_comma(), expand = expansion(mult = c(0, 0.1))) +
+    labs(x = NULL, y = "Km per month") +
+    theme_physdev(grid = "y", pal = pal) +
+    theme(legend.position = "top", legend.justification = "left")
 }

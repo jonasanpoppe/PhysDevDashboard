@@ -167,8 +167,11 @@ resolve_oath <- function(oath, goals, lifts) {
         if (!is.null(gr)) {
           ex <- q$extra %||% list()
           ex <- plan_fill(ex, "goal_ride", list(km = gr$km, gain_m = gr$gain_m,
-                                                month = if (!is.null(gr$by)) as.integer(format(as.Date(gr$by), "%m"))),
+                                                month = if (!is.null(gr$by)) as.integer(format(as.Date(gr$by), "%m")),
+                                                by = if (!is.null(gr$by)) as.character(gr$by)),
                           paste(at, "extra"), conflicts)
+          # The long rides on the way to it, for the card (ride_steps())
+          ex$long_rides <- goals$riding$long_rides
           q$extra <- ex
         }
       },
@@ -302,6 +305,36 @@ copy_literals <- function(oath, goals) {
 
 # ── The check ────────────────────────────────────────────────────────────────
 
+# Problems in goals.yml's riding plan (year_plan, long_rides, goal_ride), as
+# text: blocks that overlap or leave a gap, months not written YYYY-MM, long
+# rides that don't grow towards the goal ride.
+check_year_plan <- function(riding) {
+  out <- character(0)
+  day <- function(x) as.Date(as.character(x %||% NA), optional = TRUE)
+  b <- riding$year_plan$blocks
+  if (length(b)) {
+    from <- do.call(c, lapply(b, \(x) day(x$from))); to <- do.call(c, lapply(b, \(x) day(x$to)))
+    if (anyNA(from) || anyNA(to)) {
+      out <- c(out, sprintf("year_plan block %s: from and to must be days", names(b)[is.na(from) | is.na(to)]))
+    } else {
+      out <- c(out, sprintf("year_plan block %s ends before it starts", names(b)[to < from]))
+      i <- seq_along(b)[-1]
+      bad <- i[from[i] != to[i - 1] + 1]
+      out <- c(out, sprintf("year_plan block %s doesn't start the day after %s ends", names(b)[bad], names(b)[bad - 1]))
+    }
+  }
+  km <- riding$year_plan$monthly_km
+  bad <- names(km)[!grepl("^\\d{4}-(0[1-9]|1[0-2])$", names(km))]
+  out <- c(out, sprintf("year_plan monthly_km: '%s' isn't a month (YYYY-MM)", bad))
+  steps <- ride_steps(riding)
+  if (length(riding$long_rides)) {
+    if (any(is.na(day(vapply(steps, \(s) s$by, ""))))) out <- c(out, "long_rides and goal_ride each need a day (by)")
+    else if (is.unsorted(vapply(steps, \(s) s$km, 0)) || !isTRUE(steps[[length(steps)]]$goal))
+      out <- c(out, "long_rides must grow by date and end with the goal ride")
+  }
+  out
+}
+
 # Every problem in the plan's config, one row each (where, problem): numbers
 # written in both files that differ, and references that lead nowhere. Empty
 # when all is well.
@@ -316,6 +349,7 @@ check_plan_config <- function(oath, goals, lifts) {
                                cf$field[i], cf$oath[i], cf$goals[i]))
     }
   }
+  for (problem in check_year_plan(goals$riding)) add("goals.yml riding", problem)
   year <- as.integer(oath$year %||% NA)
   for (q in resolved$quests) {
     at <- paste0("quest ", q$id)

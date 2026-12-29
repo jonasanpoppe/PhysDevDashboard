@@ -142,6 +142,15 @@ test_that("the app starts and renders the Vitals plot", {
     expect_gt(nchar(output$`engine-load-plot`$src), 1000)
     expect_match(as.character(output$`engine-load-footer`$html), "No clear effect")
 
+    # Year plan: the long rides, the km a month beside the guide, the blocks
+    for (v in c("rides", "months")) {
+      session$setInputs(`engine-year_plan-view` = v)
+      expect_gt(nchar(output$`engine-year_plan-plot`$src), 1000)
+    }
+    session$setInputs(`engine-year_plan-view` = "blocks")
+    expect_match(as.character(output$`engine-year_plan-blocks`$html), "Winter base")
+    expect_match(as.character(output$`engine-year_plan-headline`$html), "Next long ride: 100 km / 800 m")
+
     # Rides: cumulative, monthly, long rides, best rides
     session$setInputs(`engine-rides-years` = c("2030", "2031"))
     for (v in c("cumulative", "monthly")) {

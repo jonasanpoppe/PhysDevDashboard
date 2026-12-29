@@ -27,7 +27,8 @@ test_that("the example configs agree, and oath.yml is filled from goals.yml", {
   expect_equal(q$bench$forecast, list(lift = "bench"))
   expect_equal(q$bench$deadline, r$goals$strength$target_date)
   expect_equal(q$riding$target, 2000)
-  expect_equal(q$riding$extra$goal_ride, list(km = 100, gain_m = 800, month = 6L))
+  expect_equal(q$riding$extra$goal_ride, list(km = 100, gain_m = 800, month = 6L, by = "2030-06-30"))
+  expect_equal(vapply(ride_steps(q$riding$extra), \(s) s$km, 0), c(60, 80, 100))
   rel <- setNames(o$relics, vapply(o$relics, `[[`, "", "id"))
   expect_equal(rel$I$rule$kg, 78)                                               # goal: pause
   expect_equal(rel$I$rule$rate_kg_week, 0.4)

@@ -50,11 +50,30 @@ strength:
   checkpoints_kg: {"Barbell Back Squat": [{date: 2030-03-31, value: 115}, {date: 2030-06-30, value: 125}]}
 
 # Riding: km per calendar year, the goal ride, and the benchmark climb (by
-# its name in config/climbs.csv).
+# its name in config/climbs.csv). long_rides: the long rides on the way to
+# the goal ride ({km, gain_m, by}, gain_m optional), ticked on the Quest
+# Board and in Engine > Riding > Year plan. year_plan (R/year_plan.R):
+# blocks, each starting the day after the last ends, and the km a month that
+# follow from them (a number or [low, high]): a guide, never judged.
 riding:
   annual_km: {2030: 2000}
   goal_ride: {km: 100, gain_m: 800, by: 2030-06-30}
+  long_rides:
+    - {km: 60, by: 2030-04-14}
+    - {km: 80, gain_m: 500, by: 2030-05-26}
   benchmark_climb: Example Hill
+  year_plan:
+    monthly_km: {2030-01: 100, 2030-02: 120, 2030-03: 160, 2030-04: 200, 2030-05: 240, 2030-06: 260, 2030-07: [120, 160]}
+    blocks:
+      base:
+        {from: 2030-01-01, to: 2030-03-03, label: Winter base, ride: "2 h easy, flat", lifting: "Strength block"}
+      build:
+        {from: 2030-03-04, to: 2030-06-02, label: Build, ride: "A bit longer each time, with easy weeks between",
+         lifting: "Hold", checkpoint: "The long rides on their days"}
+      goal:
+        {from: 2030-06-03, to: 2030-06-30, label: The goal ride, ride: "Shorter and easy, then the goal ride", lifting: "Light"}
+      recovery:
+        {from: 2030-07-01, to: 2030-07-31, label: Recovery, ride: "Easy, no hard climbs", lifting: "Strength block"}
 
 # Strength forecast: where each main lift's current round is heading, on a
 # plateau curve with ceiling = aptitude x elite line (R/forecast.R). Lift

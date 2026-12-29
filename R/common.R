@@ -50,3 +50,28 @@ checkpoint_list <- function(x) {
   if (!is.null(names(x)) && any(c("date", "value") %in% names(x))) x <- list(x)
   x[order(vapply(x, \(c1) as.character(c1$date %||% "9999-12-31"), ""))]
 }
+
+# The riding steps of goals.yml in date order (riding.long_rides: the long
+# rides on the way, then riding.goal_ride): one list {km, gain_m, by, goal}
+# each. gain_m is 0 where a step names no climbing.
+ride_steps <- function(riding) {
+  one <- function(s, goal) list(km = as.numeric(s$km), gain_m = as.numeric(s$gain_m %||% 0),
+                                by = as.character(s$by %||% NA), goal = goal)
+  steps <- lapply(riding$long_rides %||% list(), one, goal = FALSE)
+  if (!is.null(riding$goal_ride)) steps <- c(steps, list(one(riding$goal_ride, TRUE)))
+  steps[order(vapply(steps, \(s) s$by, ""), na.last = TRUE)]
+}
+
+# The first ride of `year` up to as_of with both the distance and the
+# climbing (a Date, or NA): the one test behind the Quest Board's card and
+# Engine's Year plan
+ride_step_hit <- function(rides, km, gain_m, year, as_of) {
+  d <- as.Date(rides$date)
+  ok <- which(as.integer(format(d, "%Y")) == as.integer(year) & d <= as.Date(as_of) &
+                rides$km >= km & (gain_m <= 0 | rides$elev_m >= gain_m))
+  if (length(ok)) min(d[ok]) else as.Date(NA)
+}
+# "160 km", or "125 km / 1,000 m" where climbing is asked too
+ride_step_text <- function(km, gain_m) {
+  paste0(fmt_num(km), " km", if (isTRUE(gain_m > 0)) paste0(" / ", fmt_num(gain_m), " m"))
+}
