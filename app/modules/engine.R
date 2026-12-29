@@ -14,7 +14,8 @@ engine_groups <- list(
   fitness = list(label = "Fitness", icon = "\U0001F493",
                  views = c("Watts at the same heart rate" = "fitness", "Training load" = "load")),
   riding = list(label = "Riding", icon = "\U0001F6B4",
-                views = c("Distance and best rides" = "rides", "Plan: time in heart-rate bands" = "plan")),
+                views = c("Year plan" = "year_plan", "Distance and best rides" = "rides",
+                          "Plan: time in heart-rate bands" = "plan")),
   # One module instance per view (app/modules/long_rides.R), ids long_<view>
   long = list(label = "Long rides", icon = "\U0001F6E3️",
               views = stats::setNames(paste0("long_", c("long", "efficiency", "decoupling", "flat", "wind", "checks")),
@@ -32,8 +33,10 @@ engine_ui <- function(id) {
   view_ui <- list(power = \() power_ui(ns("power")), climbs = \() climbs_ui(ns("climbs")),
                   benchmark = \() benchmark_ui(ns("benchmark")),
                   fitness = \() fitness_ui(ns("fitness"), "fitness"), load = \() fitness_ui(ns("load"), "load"),
+                  year_plan = \() year_plan_ui(ns("year_plan")),
                   rides = \() rides_ui(ns("rides")), plan = \() plan_ui(ns("plan")))
-  controls <- list(climbs = climbs_controls, power = power_controls, rides = rides_controls, plan = plan_controls)
+  controls <- list(climbs = climbs_controls, power = power_controls, year_plan = year_plan_controls,
+                   rides = rides_controls, plan = plan_controls)
   for (v in engine_groups$long$views) {
     view_ui[[v]] <- local({ w <- v; \() long_ui(w) })
     controls[[v]] <- long_rides_controls
@@ -74,6 +77,7 @@ engine_server <- function(id) {
     benchmark_server("benchmark")
     fitness_server("fitness", "fitness")
     fitness_server("load", "load")
+    year_plan_server("year_plan")
     rides_server("rides")
     plan_server("plan")
     for (v in unname(engine_groups$long$views)) long_rides_server(v, sub("^long_", "", v))

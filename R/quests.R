@@ -276,15 +276,13 @@ quest_extras <- function(quest, data, now, as_of, cfg) {
     out <- c(out, sprintf("Fallback %s %s if the %scheckpoint is missed", fmt_num(quest$fallback_target, digits), unit,
                           if (length(cps) > 1) "first " else ""))
   }
-  gr <- quest$extra$goal_ride
-  if (!is.null(gr)) {
+  # The long rides on the way, then the goal ride (goals.yml riding)
+  for (s in ride_steps(quest$extra)) {
     yr <- as.integer(cfg$year %||% format(as.Date(as_of), "%Y"))
-    hit <- data$rides %>%
-      filter(as.integer(format(as.Date(date), "%Y")) == yr, as.Date(date) <= as_of,
-             km >= gr$km, elev_m >= gr$gain_m) %>% arrange(date)
-    out <- c(out, sprintf("%s Goal ride %s km / %s m: %s", if (nrow(hit) > 0) "\u2611" else "\u2610",
-                          fmt_num(gr$km), fmt_num(gr$gain_m),
-                          if (nrow(hit) > 0) sprintf("ridden on %s", fmt_day(hit$date[1])) else "not yet"))
+    hit <- ride_step_hit(data$rides, s$km, s$gain_m, yr, as_of)
+    out <- c(out, sprintf("%s %s %s%s: %s", if (!is.na(hit)) "\u2611" else "\u2610", if (s$goal) "Goal ride" else "Long ride",
+                          ride_step_text(s$km, s$gain_m), if (is.na(s$by)) "" else paste(" by", fmt_day(s$by)),
+                          if (!is.na(hit)) sprintf("ridden on %s", fmt_day(hit)) else "not yet"))
   }
   paste(out, collapse = " \u00B7 ")
 }

@@ -450,14 +450,18 @@ from the converted sessions, with its source shown.
 
 ### Milestone 1.9: Goals review
 
-*Learn: goal setting, decision records.*
+*Learn: goal setting, decision records. PRs: #83.*
 
 - A list generated from `config/goals.yml` (so nothing is missed): every
   number, where it came from, and beside it a proposal with its odds by
   its date (1.6) and stages (1.7). You mark each keep, change or
   placeholder; the changes are written and logged.
 - Then what depends on them: the Scenarios follow-ups, the Reliquary's
-  defaults checked against the data, the year plan as config.
+  defaults checked against the data.
+- The year plan as config (`riding.year_plan` in `goals.yml`): its blocks,
+  the long rides leading up to the goal ride, and the km a month as a
+  guide, not a target. Shown in Engine › Riding › Year plan; the long
+  rides are ticked on the Quest Board.
 
 **Done when:** every number in `config/goals.yml` is one you chose on
 purpose, with its odds beside it, and the views that judge it agree.

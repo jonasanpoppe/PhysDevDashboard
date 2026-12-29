@@ -70,6 +70,11 @@ write_fake_app_db <- function(dir) {
     tibble::tibble(year = as.integer(names(cfgs$goals$riding$annual_km)), target_km = unlist(cfgs$goals$riding$annual_km)),
     rt$targets))
   DBI::dbWriteTable(con, "riding_benchmark", tibble::tibble(benchmark_climb = "Example Berg"))
+  # The example's year plan (R/year_plan.R), in its build block
+  source(testthat::test_path("..", "..", "R", "year_plan.R"), local = TRUE)
+  DBI::dbWriteTable(con, "riding_plan_blocks", year_plan_blocks(cfgs$goals$riding$year_plan, "2030-05-01"))
+  DBI::dbWriteTable(con, "riding_plan_months", year_plan_months(cfgs$goals$riding$year_plan, rt$rides, "2030-05-01"))
+  DBI::dbWriteTable(con, "riding_plan_steps", year_plan_steps(cfgs$goals$riding, rt$rides, "2030-05-01"))
   DBI::dbWriteTable(con, "riding_plan_bands", tibble::tibble(z2_low = 125, z2_high = 135, ss_low = 145,
                                                              ss_high = 152, cap = 155))
   source(testthat::test_path("..", "..", "R", "analytics.R"), local = TRUE)

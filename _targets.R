@@ -435,6 +435,11 @@ list(
   tar_target(riding_tables,
              write_riding_tables(strava_rides, strava_plan_bands, goals_config$riding,
                                  bands = athlete_config$plan_bands, db_path = "db/health.db")),
+  # The year plan: its blocks, the long rides to the goal ride and the km a
+  # month beside the guide (R/year_plan.R); always rerun, as the board
+  tar_target(year_plan_tables,
+             write_year_plan_tables(goals_config$riding, strava_rides, as_of = pdd_as_of(), db_path = "db/health.db"),
+             cue = tar_cue(mode = "always")),
   # Long rides at the same heart rate (one heart-rate era, the fitness model's)
   tar_target(long_rides,
              long_ride_efficiency(strava_rides, strava_activities, athlete_config$hr_device_eras,
