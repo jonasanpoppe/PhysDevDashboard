@@ -4,10 +4,11 @@
 -- - Only the fields listed here are read, so a new fetcher field can't
 --   silently change the table before it's added; files from ranges without
 --   some data (or from older fetcher versions) lack fields, which are NULL.
--- - Fetches overlap: per day and field, the latest non-NULL value wins
---   (ordered by the fetch's end date in the filename, then filename), so a
---   late-syncing update in a newer fetch replaces an earlier partial day while
---   NULLs never blank out an older reading.
+-- - Fetches overlap: per day and field, the non-NULL value from the fetch with
+--   the latest end date wins (the date in the filename, then the filename), so
+--   a late sync in the next weekly fetch replaces a partial day, while NULLs
+--   never blank out an older reading. It is not the time of the fetch: a
+--   repair of an older range fills only missing fields.
 -- - Timestamps stay text: *_utc are ISO 8601 UTC, *_local are local wall time
 --   without offset. Sleep is dated to the wake-up day by the fetcher.
 -- Replaces R/load_garmin_api.R (same table, same values; tested for parity).
