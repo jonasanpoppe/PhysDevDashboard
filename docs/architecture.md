@@ -172,7 +172,9 @@ downloaded on first use into `~/.duckdb` (once per machine, once per CI run).
   changed, `publish_db` runs; when it didn't, `db/health.db` keeps its
   modification time, and the app its cache. `just build-clean` rebuilds the
   staging file from scratch to drop any removed tables while `db/health.db`
-  stays live.
+  stays live. A build stops and asks for it when `_targets` has records of an
+  earlier build but the staging file is missing: `targets` would skip the
+  tables it has on record.
 
 ## The app
 

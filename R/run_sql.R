@@ -63,8 +63,10 @@ run_data_checks <- function(dir = "sql/checks", db_path = "db/health.db") {
 # Prepare the staging database before targets executes:
 # - Clean build (no targets metadata yet): drop any leftover staging file so
 #   removed tables never linger as orphans.
-# - Incremental build where staging was removed: seed it from the published DB
-#   so unchanged upstream tables skipped by targets remain available to SQL marts.
+# - Incremental build with no staging file (removed by hand, or a store from
+#   before there was one): stop. targets would skip the tables it has on
+#   record, and the published DB can't stand in for them: after a failed build
+#   it holds older versions.
 prepare_build_db <- function(build_path, publish_path, store = "_targets") {
   dir.create(dirname(build_path), recursive = TRUE, showWarnings = FALSE)
   if (identical(normalizePath(build_path, mustWork = FALSE),
@@ -76,10 +78,10 @@ prepare_build_db <- function(build_path, publish_path, store = "_targets") {
     for (p in c(build_path, paste0(build_path, ".wal"))) {
       if (file.exists(p)) unlink(p)
     }
-  } else if (!file.exists(build_path) && file.exists(publish_path)) {
-    if (!file.copy(publish_path, build_path, overwrite = TRUE)) {
-      stop("prepare_build_db: failed to seed ", build_path, " from ", publish_path, call. = FALSE)
-    }
+  } else if (!file.exists(build_path)) {
+    stop("prepare_build_db: ", store, " has records of an earlier build, but its database ", build_path,
+         " is missing. Rebuild everything with `just build-clean`; ", publish_path,
+         " stays as it is until that succeeds.", call. = FALSE)
   }
   invisible(build_path)
 }

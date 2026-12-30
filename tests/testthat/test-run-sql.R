@@ -30,7 +30,7 @@ test_that("fitbit calories: per-minute rows summed per day, zone files left out"
   expect_equal(names(out), c("date", "calories"))
 })
 
-test_that("prepare_build_db clears stale staging on clean builds and seeds it on incremental builds", {
+test_that("prepare_build_db clears stale staging on clean builds and stops when an incremental build has none", {
   dir <- withr::local_tempdir()
   build_db <- file.path(dir, "db", "health.db.staging")
   pub_db <- file.path(dir, "db", "health.db")
@@ -44,14 +44,18 @@ test_that("prepare_build_db clears stale staging on clean builds and seeds it on
   expect_false(file.exists(build_db))
   expect_false(file.exists(paste0(build_db, ".wal")))
 
-  # Incremental build (meta exists) with missing staging: seeded from published DB
+  # Incremental build (meta exists) with missing staging: stops, also when
+  # there is a published DB, which may be older than what targets has recorded
   dir.create(file.path(store, "meta"), recursive = TRUE)
   writeLines("meta", file.path(store, "meta", "meta"))
+  expect_error(prepare_build_db(build_db, pub_db, store = store), "just build-clean")
   con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), pub_db)
   DBI::dbWriteTable(con, "t", data.frame(x = 1L))
   DBI::dbDisconnect(con, shutdown = TRUE)
-  prepare_build_db(build_db, pub_db, store = store)
-  expect_true(file.exists(build_db))
+  published <- tools::md5sum(pub_db)
+  expect_error(prepare_build_db(build_db, pub_db, store = store), "just build-clean")
+  expect_false(file.exists(build_db))
+  expect_identical(tools::md5sum(pub_db), published)
 
   # Existing staging DB is preserved untouched on subsequent incremental runs
   con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), build_db)
@@ -232,6 +236,19 @@ test_that("every build that changes the staging file is checked and published; a
   # A table no check reads: what the checks return stays the same too
   build("2030-01-03", analytics = "2030-01-02")
   expect_equal(published_day("analytics_daily"), "2030-01-02")
+
+  # The staging file deleted after a failed build: a table written before the
+  # failure is newer than the published one, and targets would skip it
+  expect_error(build("2030-01-04", board = "2030-01-03", analytics = "2030-01-04"), "The tabs disagree")
+  unlink(file.path(dir, "db", "health.db.staging"))
+  before <- state()
+  expect_error(build("2030-01-04", analytics = "2030-01-04"), "just build-clean")
+  expect_identical(state(), before)
+
+  # What just build-clean does: every table is written again
+  unlink(file.path(dir, "_targets"), recursive = TRUE)
+  build("2030-01-04", analytics = "2030-01-04")
+  expect_equal(published_day("analytics_daily"), "2030-01-04")
 })
 
 test_that("optional_file_hash returns NA when absent and changes on edit", {

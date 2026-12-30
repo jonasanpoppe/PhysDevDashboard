@@ -157,7 +157,8 @@ build:
     Rscript -e 'targets::tar_make()'
 
 # Clean rebuild from scratch (drops _targets and staging DB to remove any
-# orphaned tables; db/health.db stays live until publish_db succeeds)
+# orphaned tables; db/health.db stays live until publish_db succeeds). Also
+# when just build says the staging DB is missing.
 build-clean:
     rm -rf _targets db/health.db.staging db/health.db.staging.wal
     Rscript -e 'targets::tar_make()'
