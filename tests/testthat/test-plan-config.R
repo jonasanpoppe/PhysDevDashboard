@@ -189,8 +189,10 @@ test_that("check_views: variant ratio check uses structured columns, not summary
   sc$variant_lift[sc$id == qid] <- "squat"
   sc$variant_ratio[sc$id == qid] <- 0.85
   DBI::dbWriteTable(con, "quest_scenarios", sc, overwrite = TRUE)
-  DBI::dbWriteTable(con, "strength_variant_ratios",
-                    data.frame(variant = ex, lift = "squat", configured = 0.85), overwrite = TRUE)
+  # Several variants, another of the same lift first: the quest's own counts
+  ratios <- data.frame(variant = c("Invented Squat", ex, "Invented Press"), lift = c("squat", "squat", "bench"),
+                       configured = c(0.7, 0.85, 0.9))
+  DBI::dbWriteTable(con, "strength_variant_ratios", ratios, overwrite = TRUE)
 
   v <- check_views(con)
   vr_row <- v[v$check == sprintf("variant ratio (%s)", qid), ]
@@ -198,8 +200,8 @@ test_that("check_views: variant ratio check uses structured columns, not summary
   expect_true(vr_row$ok)
 
   # A drifted configured ratio is caught even with reworded prose
-  DBI::dbWriteTable(con, "strength_variant_ratios",
-                    data.frame(variant = ex, lift = "squat", configured = 0.90), overwrite = TRUE)
+  ratios$configured[2] <- 0.90
+  DBI::dbWriteTable(con, "strength_variant_ratios", ratios, overwrite = TRUE)
   bad <- check_views(con) %>% dplyr::filter(!ok)
   expect_true(sprintf("variant ratio (%s)", qid) %in% bad$check)
 })

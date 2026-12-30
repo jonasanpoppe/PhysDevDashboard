@@ -125,9 +125,8 @@ check_views <- function(con) {
     vr <- get("SELECT variant, lift, configured FROM strength_variant_ratios")
     for (i in seq_len(nrow(sc))) {
       ex <- qb$exercise[qb$id == sc$id[i]]
-      set <- vr$configured[vr$lift == sc$variant_lift[i] &
-                           (!length(ex) || is.na(ex[1]) || vr$variant == ex[1]) &
-                           !is.na(vr$configured)]
+      own <- if (length(ex) && !is.na(ex[1])) vr$variant %in% ex[1] else TRUE
+      set <- vr$configured[vr$lift == sc$variant_lift[i] & own & !is.na(vr$configured)]
       same(sprintf("variant ratio (%s)", sc$id[i]), "Scenarios", sc$variant_ratio[i],
            "Strength, variant ratios", if (length(set)) set[1] else NA_real_)
     }
