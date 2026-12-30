@@ -110,9 +110,9 @@ doctor:
     done
     exit $fail
 
-# Fetch new data: Strava (incremental), Garmin (last 30 days), and the
-# weather along new rides (after Strava: it reads the streams), and new
-# MacroFactor exports from Google Drive
+# Fetch new data: Strava (incremental), Garmin (since last fetch with 21d
+# overlap, at most 90 days), the weather along new rides (after Strava: it reads the streams),
+# and new MacroFactor exports from Google Drive
 fetch: fetch-strava fetch-garmin fetch-weather fetch-macrofactor
 
 fetch-strava:
@@ -151,8 +151,16 @@ fetch-macrofactor:
 garmin-monitoring-hr *args:
     uv run python/extract_garmin_monitoring_hr.py {{args}}
 
-# Rebuild the database from data/landing/ (R loaders in _targets.R for now)
+# Rebuild the database from data/landing/ (builds into db/health.db.staging,
+# validates, then swaps onto db/health.db atomically if anything changed)
 build:
+    Rscript -e 'targets::tar_make()'
+
+# Clean rebuild from scratch (drops _targets and staging DB to remove any
+# orphaned tables; db/health.db stays live until publish_db succeeds). Also
+# when just build says the staging DB is missing.
+build-clean:
+    rm -rf _targets db/health.db.staging db/health.db.staging.wal
     Rscript -e 'targets::tar_make()'
 
 # Build db/fixture.db from a synthetic MacroFactor export (no personal data)
@@ -252,9 +260,14 @@ goal-set path value reason:
 goal-accept reason:
     uv run python/goals_update.py accept --reason "{{ reason }}"
 
-# Run the R tests
+# Run the Python fetcher tests
+test-python:
+    uv run python -m unittest discover -s tests/python -v
+
+# Run the R and Python tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'
+    just test-python
 
 # Turn on the pre-push leak guard (tools/hooks), once per clone
 hooks:

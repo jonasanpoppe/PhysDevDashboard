@@ -173,6 +173,39 @@ test_that("check_views: Home's weekly row agrees with Weight's bar and Engine's 
   expect_equal(dplyr::filter(check_views(con), !ok)$check, "this week's change in trend weight")
 })
 
+test_that("check_views: variant ratio check uses structured columns, not summary prose", {
+  dir <- withr::local_tempdir()
+  fake <- write_fake_app_db(dir)
+  con <- DBI::dbConnect(duckdb::duckdb(), fake$db)
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  qb <- DBI::dbReadTable(con, "quest_board")
+  sc <- DBI::dbReadTable(con, "quest_scenarios")
+  lift_idx <- which(qb$metric == "e1rm_bar_kg")[1]
+  qid <- qb$id[lift_idx]
+  ex <- qb$exercise[lift_idx]
+  sc$summary <- "completely reworded prose"
+  sc$variant_lift <- NA_character_
+  sc$variant_ratio <- NA_real_
+  sc$variant_lift[sc$id == qid] <- "squat"
+  sc$variant_ratio[sc$id == qid] <- 0.85
+  DBI::dbWriteTable(con, "quest_scenarios", sc, overwrite = TRUE)
+  # Several variants, another of the same lift first: the quest's own counts
+  ratios <- data.frame(variant = c("Invented Squat", ex, "Invented Press"), lift = c("squat", "squat", "bench"),
+                       configured = c(0.7, 0.85, 0.9))
+  DBI::dbWriteTable(con, "strength_variant_ratios", ratios, overwrite = TRUE)
+
+  v <- check_views(con)
+  vr_row <- v[v$check == sprintf("variant ratio (%s)", qid), ]
+  expect_equal(nrow(vr_row), 1)
+  expect_true(vr_row$ok)
+
+  # A drifted configured ratio is caught even with reworded prose
+  ratios$configured[2] <- 0.90
+  DBI::dbWriteTable(con, "strength_variant_ratios", ratios, overwrite = TRUE)
+  bad <- check_views(con) %>% dplyr::filter(!ok)
+  expect_true(sprintf("variant ratio (%s)", qid) %in% bad$check)
+})
+
 test_that("real data: the tabs agree (local only)", {
   db <- testthat::test_path("..", "..", "db", "health.db")
   testthat::skip_if_not(file.exists(db), "no db/health.db (run just build)")

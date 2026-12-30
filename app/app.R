@@ -243,39 +243,72 @@ ui <- page_navbar(
 )
 
 server <- function(input, output, session) {
+  # Lazy module initialization: start each hidden page's server only on its
+  # first visit (or direct URL / quest-card navigation), so initial load and
+  # mobile reconnects don't run queries, joins and select-input updates for
+  # 12 unseen tabs. Under shiny::testServer() (MockShinySession), start all
+  # pages up front unless PDD_LAZY_IN_TEST=1 so direct output checks work.
+  started <- new.env(parent = emptyenv())
+  page_servers <- list(
+    reliquary = \() reliquary_server("reliquary"),
+    roadmap = \() roadmap_server("roadmap"),
+    scenarios = \() scenarios_server("scenarios"),
+    weight = \() weight_server("weight"),
+    strength = \() strength_server("strength"),
+    vitals = \() vitals_server("vitals"),
+    engine = \() engine_server("engine"),
+    analytics = \() analytics_server("analytics"),
+    checks = \() checks_server("checks"),
+    comparability = \() comparability_server("comparability"),
+    ratios = \() ratios_server("ratios"),
+    backtest = \() backtest_server("backtest")
+  )
+  default_page_for <- function(tab) {
+    switch(tab, oath = "oath", body = "weight", engine = "engine", analytics = "analytics", tab)
+  }
+  ensure_page <- function(page) {
+    if (is.null(page) || !nzchar(page) || !is.null(started[[page]])) return(invisible(FALSE))
+    fn <- page_servers[[page]]
+    if (is.null(fn)) return(invisible(FALSE))
+    started[[page]] <- TRUE
+    fn()
+    if (page %in% names(page_sources)) page_stamp_server(page, output)
+    invisible(TRUE)
+  }
+
   # The tab and page in the URL (?tab=body&page=weight): a reload, or a
   # bookmark, opens where you were
   restore <- parseQueryString(isolate(session$clientData$url_search))
   if (!is.null(restore$tab) && restore$tab %in% unlist(app_pages)) {
     nav_select("main", restore$tab, session = session)
-    if (!is.null(restore$page) && identical(app_pages[[restore$page]], restore$tab) && restore$page != restore$tab) {
-      nav_select(paste0(restore$tab, "_page"), restore$page, session = session)
+    initial_page <- default_page_for(restore$tab)
+    if (!is.null(restore$page) && identical(app_pages[[restore$page]], restore$tab)) {
+      initial_page <- restore$page
+      if (restore$page != restore$tab) nav_select(paste0(restore$tab, "_page"), restore$page, session = session)
     }
+    ensure_page(initial_page)
   }
+
   observeEvent(list(input$main, input$oath_page, input$body_page, input$analytics_page), {
     req(input$main)
-    page <- switch(input$main, oath = input$oath_page, body = input$body_page,
-                   analytics = input$analytics_page, NULL)
-    updateQueryString(paste0("?tab=", input$main, if (!is.null(page)) paste0("&page=", page)),
+    page <- switch(input$main,
+                   oath = input$oath_page %||% "oath",
+                   body = input$body_page %||% "weight",
+                   analytics = input$analytics_page %||% "analytics",
+                   input$main)
+    ensure_page(page)
+    url_page <- switch(input$main, oath = input$oath_page, body = input$body_page,
+                       analytics = input$analytics_page, NULL)
+    updateQueryString(paste0("?tab=", input$main, if (!is.null(url_page)) paste0("&page=", url_page)),
                       mode = "replace", session = session)
   }, ignoreInit = TRUE)
 
-  # A click on a quest card opens the tab with its data
-  oath_follow(oath_server("oath"), session, app_pages)
-  reliquary_server("reliquary")
-  roadmap_server("roadmap")
-  scenarios_server("scenarios")
-  weight_server("weight")
-  strength_server("strength")
-  vitals_server("vitals")
-  engine_server("engine")
-  analytics_server("analytics")
-  checks_server("checks")
-  comparability_server("comparability")
-  ratios_server("ratios")
-  backtest_server("backtest")
-  # How current each page's data is (app/freshness.R)
-  for (page in names(page_sources)) page_stamp_server(page, output)
+  # A click on a quest card opens the tab with its data (starting its module first)
+  oath_follow(oath_server("oath"), session, app_pages, on_visit = ensure_page)
+
+  if (inherits(session, "MockShinySession") && !identical(Sys.getenv("PDD_LAZY_IN_TEST"), "1")) {
+    for (p in names(page_servers)) ensure_page(p)
+  }
 }
 
 shinyApp(ui, server)

@@ -35,7 +35,7 @@ if (nrow(fl) >= 2) {
   rv <- utils::head(fl, 2)
   rv$note <- c("Demo: ill that week, the reading is real", "Demo: checked, a real change")[seq_len(nrow(rv))]
   readr::write_csv(rv, file.path(work, "config", "data_flags_reviewed.csv"))
-  withr::with_dir(work, targets::tar_make(names = "data_flags", reporter = "silent"))
+  withr::with_dir(work, targets::tar_make(names = c("weight_tables", "data_flags", "view_checks", "publish_db"), reporter = "silent"))
 }
 
 out <- file.path(repo, "demo", "demo.db")

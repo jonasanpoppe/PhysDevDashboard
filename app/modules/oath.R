@@ -288,7 +288,7 @@ oath_server <- function(id) {
 # Open a page and set its inputs (ids inside that page's module). g$tab is a
 # page; pages maps it to its navbar tab, and a tab with more than one page
 # holds them as pills in the navset <tab>_page. Called from the app's server, which owns the navbar.
-oath_follow <- function(goto, session, pages, navbar_id = "main") {
+oath_follow <- function(goto, session, pages, navbar_id = "main", on_visit = NULL) {
   force(goto)   # run the module now, not when the observer first fires
   observeEvent(goto(), {
     g <- goto()
@@ -297,6 +297,7 @@ oath_follow <- function(goto, session, pages, navbar_id = "main") {
       warning("Quest link to an unknown page '", g$tab, "' (app_pages in app/app.R)")
       return()
     }
+    if (!is.null(on_visit)) on_visit(g$tab)
     for (name in names(g$inputs)) {
       session$sendInputMessage(paste0(g$tab, "-", name), list(value = g$inputs[[name]]))
     }

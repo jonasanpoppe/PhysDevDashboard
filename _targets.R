@@ -9,6 +9,13 @@ tar_option_set(
   packages = c("readr", "readxl", "jsonlite", "duckdb", "dplyr", "tidyr", "purrr", "janitor", "stringr")
 )
 
+# Single writer into a staging file; once view_checks passes, publish_db
+# atomically renames a copy onto db/health.db if the staging file changed
+# (R/run_sql.R).
+build_db_path <- Sys.getenv("PDD_BUILD_DB", "db/health.db.staging")
+publish_db_path <- Sys.getenv("PDD_PUBLISH_DB", "db/health.db")
+prepare_build_db(build_db_path, publish_db_path, store = tar_config_get("store"))
+
 list(
 
   # ── Source file tracking ─────────────────────────────────────────────────────
@@ -100,19 +107,19 @@ list(
     macrofactor_raw,
     load_macrofactor(
       path    = macrofactor_file,
-      db_path = "db/health.db"
+      db_path = build_db_path
     )
   ),
   tar_target(
     macrofactor_expenditure_backfill,
     load_macrofactor_expenditure_backfill(macrofactor_backfill_file, macrofactor_daily,
-                                          db_path = "db/health.db")
+                                          db_path = build_db_path)
   ),
   tar_target(
     macrofactor_food_log,
     load_macrofactor_food_log(
       path    = macrofactor_food_log_files,
-      db_path = "db/health.db"
+      db_path = build_db_path
     )
   ),
   tar_target(
@@ -120,33 +127,33 @@ list(
     load_macrofactor_workouts(
       path       = macrofactor_workouts_files,
       bodyweight = dplyr::select(macrofactor_daily, date, bodyweight_kg = trend_weight_kg),
-      db_path    = "db/health.db"
+      db_path    = build_db_path
     )
   ),
   tar_target(
     macrofactor_e1rm_sessions,
     load_macrofactor_e1rm_sessions(
       sets    = macrofactor_workout_sets,
-      db_path = "db/health.db"
+      db_path = build_db_path
     )
   ),
   tar_target(sql_fitbit_azm_daily, "sql/staging/fitbit_azm_daily.sql", format = "file"),
   tar_target(
     azm_daily,
     run_sql(sql_fitbit_azm_daily, params = list(fitbit_azm_dir = azm_dir),
-            read_back = "fitbit_azm_daily", db_path = "db/health.db")
+            read_back = "fitbit_azm_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_steps_daily, "sql/staging/fitbit_steps_daily.sql", format = "file"),
   tar_target(
     steps_daily,
     run_sql(sql_fitbit_steps_daily, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_steps_daily", db_path = "db/health.db")
+            read_back = "fitbit_steps_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_distance_daily, "sql/staging/fitbit_distance_daily.sql", format = "file"),
   tar_target(
     distance_daily,
     run_sql(sql_fitbit_distance_daily, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_distance_daily", db_path = "db/health.db")
+            read_back = "fitbit_distance_daily", db_path = build_db_path)
   ),
   # SQL layer (sql/, run by R/run_sql.R). The landing files and the .sql file
   # are tracked, so a new export or an edited query reruns the step.
@@ -161,7 +168,7 @@ list(
     {
       fitbit_calories_files
       run_sql(sql_fitbit_calories, params = list(fitbit_activity_dir = physical_activity_dir),
-              read_back = "fitbit_calories_daily", db_path = "db/health.db") %>%
+              read_back = "fitbit_calories_daily", db_path = build_db_path) %>%
         mutate(date = as.Date(date))
     }
   ),
@@ -175,7 +182,7 @@ list(
     lifting_history_sets,
     run_sql(sql_lifting_history,
             params = list(drive_templates_csv = drive_templates_workouts_file, strong_csv = strong_workouts_file),
-            read_back = c("drive_templates_workout_sets", "strong_workout_sets"), db_path = "db/health.db")
+            read_back = c("drive_templates_workout_sets", "strong_workout_sets"), db_path = build_db_path)
   ),
   # Fitbit weigh-ins, and one labelled bodyweight series for ratios:
   # MacroFactor trend from its first day, Fitbit weigh-ins before (R/bodyweight.R)
@@ -187,14 +194,14 @@ list(
       fitbit_weight_file
       run_sql(sql_fitbit_weight,
               params = list(fitbit_activity_dir = physical_activity_dir, home_timezone = athlete_config$home_timezone),
-              read_back = "fitbit_weight", db_path = "db/health.db") %>%
+              read_back = "fitbit_weight", db_path = build_db_path) %>%
         mutate(date = as.Date(date))
     }
   ),
   tar_target(
     bodyweight_for_ratios,
     build_bodyweight_for_ratios(macrofactor_daily, fitbit_weight) %>%
-      write_bodyweight_for_ratios(db_path = "db/health.db")
+      write_bodyweight_for_ratios(db_path = build_db_path)
   ),
   tar_target(
     lifting_sets,
@@ -203,67 +210,67 @@ list(
       bodyweight = bodyweight_for_ratios,
       overrides  = read_lifting_overrides(lifting_overrides_file)
     ) %>%
-      write_lifting_sets(db_path = "db/health.db")
+      write_lifting_sets(db_path = build_db_path)
   ),
   tar_target(sql_fitbit_hrv_daily, "sql/staging/fitbit_hrv_daily.sql", format = "file"),
   tar_target(
     hrv_daily,
     run_sql(sql_fitbit_hrv_daily, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_hrv_daily", db_path = "db/health.db")
+            read_back = "fitbit_hrv_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_rr_daily, "sql/staging/fitbit_rr_daily.sql", format = "file"),
   tar_target(
     rr_daily,
     run_sql(sql_fitbit_rr_daily, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_rr_daily", db_path = "db/health.db")
+            read_back = "fitbit_rr_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_spo2_daily, "sql/staging/fitbit_spo2_daily.sql", format = "file"),
   tar_target(
     spo2_daily,
     run_sql(sql_fitbit_spo2_daily, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_spo2_daily", db_path = "db/health.db")
+            read_back = "fitbit_spo2_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_temperature_nightly, "sql/staging/fitbit_temperature_nightly.sql", format = "file"),
   tar_target(
     temperature_daily,
     run_sql(sql_fitbit_temperature_nightly, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_temperature_nightly", db_path = "db/health.db")
+            read_back = "fitbit_temperature_nightly", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_readiness_daily, "sql/staging/fitbit_readiness_daily.sql", format = "file"),
   tar_target(
     readiness_daily,
     run_sql(sql_fitbit_readiness_daily, params = list(fitbit_readiness_dir = readiness_dir),
-            read_back = "fitbit_readiness_daily", db_path = "db/health.db")
+            read_back = "fitbit_readiness_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_sleep_score, "sql/staging/fitbit_sleep_score.sql", format = "file"),
   tar_target(
     sleep_score_daily,
     run_sql(sql_fitbit_sleep_score, params = list(fitbit_sleep_score_dir = sleep_score_dir),
-            read_back = "fitbit_sleep_score", db_path = "db/health.db")
+            read_back = "fitbit_sleep_score", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_sleep_daily, "sql/staging/fitbit_sleep_daily.sql", format = "file"),
   tar_target(
     fitbit_sleep_daily,
     run_sql(sql_fitbit_sleep_daily, params = list(fitbit_sleep_dir = fitbit_sleep_dir),
-            read_back = "fitbit_sleep_daily", db_path = "db/health.db")
+            read_back = "fitbit_sleep_daily", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_stress_score, "sql/staging/fitbit_stress_score.sql", format = "file"),
   tar_target(
     stress_score_daily,
     run_sql(sql_fitbit_stress_score, params = list(fitbit_stress_dir = stress_score_dir),
-            read_back = "fitbit_stress_score", db_path = "db/health.db")
+            read_back = "fitbit_stress_score", db_path = build_db_path)
   ),
   tar_target(sql_fitbit_rhr_daily, "sql/staging/fitbit_rhr_daily.sql", format = "file"),
   tar_target(
     rhr_daily,
     run_sql(sql_fitbit_rhr_daily, params = list(fitbit_activity_dir = physical_activity_dir),
-            read_back = "fitbit_rhr_daily", db_path = "db/health.db")
+            read_back = "fitbit_rhr_daily", db_path = build_db_path)
   ),
   tar_target(sql_garmin_api_daily, "sql/staging/garmin_api_daily.sql", format = "file"),
   tar_target(
     garmin_api_daily,
     run_sql(sql_garmin_api_daily, params = list(garmin_dir = garmin_api_dir),
-            read_back = "garmin_api_daily", db_path = "db/health.db")
+            read_back = "garmin_api_daily", db_path = build_db_path)
   ),
   # Strava: five tables from the list fetches, details and segments
   tar_target(sql_strava_activities, "sql/staging/strava_activities.sql", format = "file"),
@@ -275,7 +282,7 @@ list(
       strava_segments_dir
       tables <- c("activities", "laps", "segment_efforts", "segments", "best_efforts")
       run_sql(sql_strava_activities, params = list(strava_dir = dirname(strava_details_dir)),
-              read_back = paste0("strava_", tables), db_path = "db/health.db") %>%
+              read_back = paste0("strava_", tables), db_path = build_db_path) %>%
         stats::setNames(tables)
     }
   ),
@@ -290,7 +297,7 @@ list(
       histogram  = strava_hr_histogram_branches,
       activities = strava_activities,
       zones      = athlete_config$hr_zones,
-      db_path    = "db/health.db"
+      db_path    = build_db_path
     )
   ),
 
@@ -319,7 +326,7 @@ list(
       weights          = rider_weight,
       power            = athlete_config$power,
       scope_min_gain_m = athlete_config$climbs$scope_min_gain_m,
-      db_path          = "db/health.db"
+      db_path          = build_db_path
     )
   ),
 
@@ -327,7 +334,7 @@ list(
   tar_target(climbs, climb_rise(climbs_listed, strava_segments)),
 
   # Rider weight for the power model: MacroFactor trend weight per day
-  tar_target(rider_weight, rider_weight_table(macrofactor_daily, db_path = "db/health.db")),
+  tar_target(rider_weight, rider_weight_table(macrofactor_daily, db_path = build_db_path)),
 
   # Climb list and bike names for the app (it reads only the database)
   tar_target(
@@ -337,7 +344,7 @@ list(
       bikes   = read_config_csv(bikes_file),
       pinned   = unlist(goals_config$pinned_climbs),
       labelled = unlist(goals_config$engine_labels),
-      db_path = "db/health.db"
+      db_path = build_db_path
     )
   ),
 
@@ -352,35 +359,45 @@ list(
   tar_target(fitness_check, load_check(fitness_model, strava_daily_load)),
   tar_target(
     fitness_tables,
-    write_fitness_tables(fitness_model, strava_daily_load, fitness_check, db_path = "db/health.db")
+    write_fitness_tables(fitness_model, strava_daily_load, fitness_check, db_path = build_db_path)
   ),
+
+  # The day this build counts up to (today, or PDD_AS_OF for the frozen demo).
+  # Tracked once here so date-dependent targets rerun on a new day and skip on
+  # same-day no-op builds.
+  tar_target(build_as_of, pdd_as_of(), cue = tar_cue(mode = "always")),
+  # Optional personal review/event logs: track content hash (NA when absent) so
+  # downstream targets rerun only when the file is created, edited or removed.
+  tar_target(reviewed_flags_stamp, optional_file_hash("config/data_flags_reviewed.csv"),
+             cue = tar_cue(mode = "always")),
+  tar_target(reviewed_flags, { reviewed_flags_stamp; read_reviewed_flags("config/data_flags_reviewed.csv") }),
+  tar_target(relic_events_stamp, optional_file_hash("config/relic_events.csv"),
+             cue = tar_cue(mode = "always")),
+  tar_target(relic_events, { relic_events_stamp; read_relic_events("config/relic_events.csv") }),
 
   # ── Weight against the plan (goals in config/goals.yml) ───────────────────────
   # Underreported intake days (R/data_flags.R, the data checks' settings) left
   # out of the averages, as Data checks flags them; accepted ones count
   tar_target(weight_daily, build_weight_daily(macrofactor_daily, goals_config$weight_goal,
                                               data_check_settings(app_config),
-                                              reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
-             cue = tar_cue(mode = "always")),
+                                              reviewed = reviewed_flags)),
   tar_target(sessions_daily, build_sessions(strava_activities, lifting_sets, goals_config$sessions)),
   tar_target(weight_weekly, build_weight_weekly(weight_daily, sessions_daily, goals_config$weight_goal, device_steps,
                                                 checks = data_check_settings(app_config),
-                                                reviewed = read_reviewed_flags("config/data_flags_reviewed.csv")),
-             cue = tar_cue(mode = "always")),
+                                                reviewed = reviewed_flags)),
   tar_target(
     weight_status,
     # Sessions counted to today and judged at adherence_met, the rate over
     # the Scenarios' recent weeks: the same numbers as Home and Scenarios
     compute_weight_status(weight_daily, sessions_daily, goals_config$weight_goal,
-                          goals_config$nutrition, goals_config$sessions, as_of = pdd_as_of(),
+                          goals_config$nutrition, goals_config$sessions, as_of = build_as_of,
                           adherence = oath_config$adherence_met %||% 0.8,
-                          recent_weeks = scenario_defaults(oath_config)$recent_weeks),
-    cue = tar_cue(mode = "always")
+                          recent_weeks = scenario_defaults(oath_config)$recent_weeks)
   ),
   tar_target(
     weight_tables,
     write_weight_tables(weight_daily, weight_weekly, sessions_daily, weight_status,
-                        goal = goals_config$weight_goal, db_path = "db/health.db")
+                        goal = goals_config$weight_goal, db_path = build_db_path)
   ),
 
   # ── Strength (lift groups in config/lifts.csv, targets in goals.yml) ─────────
@@ -396,9 +413,9 @@ list(
     strength_forecast,
     build_strength_forecast(strength_sessions, lifting_sets, goals_config$strength_forecast,
                             goals_config$strength_ceilings) %>%
-      write_strength_forecast(db_path = "db/health.db")
+      write_strength_forecast(db_path = build_db_path)
   ),
-  tar_target(strength_tables, write_strength_tables(strength_sessions, strength_goals, db_path = "db/health.db")),
+  tar_target(strength_tables, write_strength_tables(strength_sessions, strength_goals, db_path = build_db_path)),
   # The forecasts' track record: strength and weight refitted from past dates
   # and checked against what happened (R/backtest.R; settings in app.yml)
   tar_target(backtest_config, backtest_settings(app_config)),
@@ -409,7 +426,7 @@ list(
       weight_target <- goals_config$weight_goal$target_kg %||% NA_real_
       bt <- build_backtest(strength_sessions, backtest_lifts, weight_daily, weight_target, backtest_config)
       write_backtest_tables(bt, backtest_series(bt, strength_goals$targets, backtest_lifts, weight_target),
-                            backtest_config, db_path = "db/health.db")
+                            backtest_config, db_path = build_db_path)
     }
   ),
   # The odds of each strength target by its date, from the misses
@@ -418,13 +435,13 @@ list(
   tar_target(strength_odds,
              write_strength_target_odds(strength_target_odds(strength_forecast$settings, strength_forecast$curve,
                                                              strength_goals$targets, forecast_backtest$miss_quantiles),
-                                        db_path = "db/health.db")),
+                                        db_path = build_db_path)),
   # Variant ratios measured from your sessions, beside those set in goals.yml
   # (R/lift_ratios.R; a proposal: just ratio-set applies one)
   tar_target(
     lift_ratios,
     measure_lift_ratios(strength_sessions, goals_config$strength_forecast, athlete_config$strength, lifts = lifts) %>%
-      write_lift_ratio_tables(db_path = "db/health.db")
+      write_lift_ratio_tables(db_path = build_db_path)
   ),
 
   # ── Riding (targets in goals.yml, plan bands in athlete.yml) ──────────────────
@@ -434,17 +451,16 @@ list(
                               strava_activities, athlete_config$hr_device_eras)),
   tar_target(riding_tables,
              write_riding_tables(strava_rides, strava_plan_bands, goals_config$riding,
-                                 bands = athlete_config$plan_bands, db_path = "db/health.db")),
+                                 bands = athlete_config$plan_bands, db_path = build_db_path)),
   # The year plan: its blocks, the long rides to the goal ride and the km a
-  # month beside the guide (R/year_plan.R); always rerun, as the board
+  # month beside the guide (R/year_plan.R)
   tar_target(year_plan_tables,
-             write_year_plan_tables(goals_config$riding, strava_rides, as_of = pdd_as_of(), db_path = "db/health.db"),
-             cue = tar_cue(mode = "always")),
+             write_year_plan_tables(goals_config$riding, strava_rides, as_of = build_as_of, db_path = build_db_path)),
   # Long rides at the same heart rate (one heart-rate era, the fitness model's)
   tar_target(long_rides,
              long_ride_efficiency(strava_rides, strava_activities, athlete_config$hr_device_eras,
                                   era = athlete_config$fitness$hr_era %||% "chest_strap")),
-  tar_target(long_ride_tables, write_long_ride_tables(long_rides, db_path = "db/health.db")),
+  tar_target(long_ride_tables, write_long_ride_tables(long_rides, db_path = build_db_path)),
   # Their decoupling and flat speed (R/decoupling.R), from the streams and
   # the weather along each ride (python/fetch_weather.py). The weather files
   # are hashed on every build: a new fetch reruns it.
@@ -456,7 +472,7 @@ list(
     build_decoupling(long_rides$rides, strava_activities, read_config_csv(bikes_file),
                      read_config_csv(bike_overrides_file), rider_weight, athlete_config$power,
                      decoupling_settings(athlete_config$decoupling, athlete_config$fitness)) %>%
-      write_decoupling_tables(db_path = "db/health.db")
+      write_decoupling_tables(db_path = build_db_path)
   }),
 
   # ── Wrist against chest strap (R/wrist_calibration.R) ────────────────────────
@@ -475,11 +491,11 @@ list(
   tar_target(wrist_calibration, calibrate_wrist(wrist_pairs, unlist(athlete_config$hr_zones$upper_bpm$ride),
                                                 athlete_config$hr_calibration)),
   tar_target(wrist_calibration_tables,
-             write_wrist_calibration_tables(wrist_calibration, wrist_pairs, db_path = "db/health.db")),
+             write_wrist_calibration_tables(wrist_calibration, wrist_pairs, db_path = build_db_path)),
 
   # ── Quests: the Quest Board on the Home tab (config/oath.yml, R/quests.R) ────
-  # Always rerun: the board counts days up to today (last 28 days, the
-  # year's pace), so it goes stale even when no data changes.
+  # The board counts days up to today (last 28 days, the year's pace), so it
+  # goes stale even when no data changes: it reruns on a new day (build_as_of).
   tar_target(oath_config_file, "config/oath.yml", format = "file"),
   # oath.yml with its numbers filled from goals.yml; stops on a conflict
   tar_target(oath_config, oath_from_config(yaml::read_yaml(oath_config_file), goals_config, lifts)),
@@ -490,11 +506,10 @@ list(
                    sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events,
                    refreshed = landing_refreshed(macrofactor_file, strava_activity_files,
                                                  macrofactor_workouts_files, list.files(garmin_api_dir)))
-      write_quest_tables(quest_board(oath_config, as_of = pdd_as_of(), data = data), oath_config,
-                         history = quest_history(oath_config, data, as_of = pdd_as_of()),
-                         db_path = "db/health.db")
-    },
-    cue = tar_cue(mode = "always")
+      write_quest_tables(quest_board(oath_config, as_of = build_as_of, data = data), oath_config,
+                         history = quest_history(oath_config, data, as_of = build_as_of),
+                         db_path = build_db_path)
+    }
   ),
 
   # How current each source is (R/freshness.R): its last refresh and its
@@ -510,40 +525,35 @@ list(
         macrofactor = last(dplyr::filter(weight_daily, !is.na(scale_kg) | !is.na(kcal))),
         lifting = last(lifting_sets), garmin = last(garmin_api_daily), strava = last(strava_activities))
       write_freshness(freshness_table(refreshed, last_days, freshness_settings(app_config)),
-                      db_path = "db/health.db")
+                      db_path = build_db_path)
     }
   ),
 
   # Home's weekly check (its This week strip): this week's numbers, each
-  # from its one source (R/home_week.R); always rerun, as the board
+  # from its one source (R/home_week.R)
   tar_target(
     home_week_table,
     write_home_week(home_week(weight_weekly, weight_daily, sessions_daily, strava_rides, goals_config$sessions,
                               goals_config$riding$annual_km, oath_config$adherence_met %||% 0.8,
-                              as_of = pdd_as_of()),
-                    db_path = "db/health.db"),
-    cue = tar_cue(mode = "always")
+                              as_of = build_as_of),
+                    db_path = build_db_path)
   ),
 
   # ── Reliquary: relics unlocked by rules in oath.yml (R/relics.R) ────────────
-  # The manual log is optional (no file: nothing logged yet), so it is read
-  # on every run rather than tracked as a file target.
-  tar_target(relic_events, read_relic_events("config/relic_events.csv"), cue = tar_cue(mode = "always")),
   tar_target(
     relics,
-    relic_status(oath_config, as_of = pdd_as_of(), data = list(
+    relic_status(oath_config, as_of = build_as_of, data = list(
       weight = weight_daily, weekly = weight_weekly, sets = lifting_sets,
       rides = strava_rides, climbs = strava_climb_efforts, events = relic_events
-    )),
-    cue = tar_cue(mode = "always")
+    ))
   ),
-  tar_target(relic_tables, write_relic_tables(relics, relic_events, db_path = "db/health.db")),
+  tar_target(relic_tables, write_relic_tables(relics, relic_events, db_path = build_db_path)),
   # Scenarios: a verdict per quest with the default assumptions, for the
   # Home chips (R/scenarios.R); the Scenarios tab reruns them live
   tar_target(
     scenario_tables,
     write_scenario_tables(
-      quest_scenarios(oath_config, as_of = pdd_as_of(), data = list(
+      quest_scenarios(oath_config, as_of = build_as_of, data = list(
         weight = weight_daily, strength = strength_sessions, rides = strava_rides,
         sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events,
         weekly = weight_weekly, goal = goals_config$weight_goal,
@@ -551,34 +561,59 @@ list(
         calibration = forecast_backtest$calibration, track_record = forecast_backtest$track_record,
         miss_quantiles = forecast_backtest$miss_quantiles
       )),
-      db_path = "db/health.db"
-    ),
-    cue = tar_cue(mode = "always")
+      db_path = build_db_path
+    )
   ),
   # Roadmap: phases against today, gates ticked by the relics or a quest's
   # checkpoint (R/roadmap.R)
   tar_target(
     roadmap_tables,
     {
-      cps <- quest_checkpoints(oath_config, as_of = pdd_as_of(), data = list(
+      cps <- quest_checkpoints(oath_config, as_of = build_as_of, data = list(
         weight = weight_daily, strength = strength_sessions, rides = strava_rides,
         sessions = sessions_daily, climbs = strava_climb_efforts, events = relic_events))
-      write_roadmap_tables(roadmap_phases(oath_config, as_of = pdd_as_of()), roadmap_gates(oath_config, relics, cps),
-                           db_path = "db/health.db", checkpoints = cps)
-    },
-    cue = tar_cue(mode = "always")
+      write_roadmap_tables(roadmap_phases(oath_config, as_of = build_as_of), roadmap_gates(oath_config, relics, cps),
+                           db_path = build_db_path, checkpoints = cps)
+    }
   ),
 
   # ── Consistency: numbers two tabs show must agree (R/consistency.R) ─────────
-  # After every table it reads is written; stops the build on a mismatch.
+  # After every target that writes the database (a new writer goes in this
+  # list, unless one listed depends on it); stops the build on a mismatch.
+  # Runs on every build and returns the staging file's fingerprint: most
+  # writers return TRUE whatever they wrote, so their values don't tell
+  # targets that a table changed.
   tar_target(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables, home_week_table, data_flags, lift_ratios, freshness_table_db)
-      assert_views("db/health.db")
+           strength_forecast, strength_odds, riding_tables, home_week_table, data_flags, lift_ratios,
+           freshness_table_db, data_checks,
+           macrofactor_food_log, macrofactor_e1rm_sessions,
+           strava_hr_zones, climb_config_tables, fitness_tables,
+           year_plan_tables, long_ride_tables, decoupling_tables,
+           wrist_calibration_tables,
+           homogenisation_tables, analytics_tables, comparability_tables)
+      assert_views(build_db_path)
+      fingerprint_duckdb(build_db_path)
     },
     cue = tar_cue(mode = "always")
+  ),
+
+  # ── Publish: atomic swap onto db/health.db ──────────────────────────────────
+  # Runs only after view_checks, and so every DB-writing target, succeeds: a
+  # live Shiny app never reads a half-rebuilt database or hits write locks.
+  # Runs when view_checks' fingerprint changed, so every changed table is
+  # published and a no-op build doesn't touch db/health.db's mtime (keeping
+  # the app's query cache warm). Tracked as format = "file", so deleting
+  # db/health.db still republishes it automatically.
+  tar_target(
+    publish_db,
+    {
+      view_checks
+      publish_duckdb(build_db_path, publish_db_path)
+    },
+    format = "file"
   ),
 
   # ── Analytics: any two daily variables (R/analytics.R) ──────────────────────
@@ -596,14 +631,14 @@ list(
   tar_target(era_series_long, era_series(vitals_daily, device_steps)),
   tar_target(vitals_era_steps, estimate_era_steps(era_series_long)),
   tar_target(vitals_homogenised, homogenise_vitals(era_series_long, vitals_era_steps)),
-  tar_target(homogenisation_tables, write_homogenisation_tables(vitals_era_steps, db_path = "db/health.db")),
+  tar_target(homogenisation_tables, write_homogenisation_tables(vitals_era_steps, db_path = build_db_path)),
   tar_target(
     analytics_tables,
     write_analytics_tables(
       analytics_daily,
       e1rm_groups = e1rm_names(strength_sessions, goals_config$strength_forecast),
       presets = analytics_presets,
-      db_path = "db/health.db"
+      db_path = build_db_path
     )
   ),
   # Comparability: every series across a switch and its status (R/comparability.R);
@@ -616,10 +651,10 @@ list(
                         fc = goals_config$strength_forecast, ratios = lift_ratios$ratios)
   ),
   tar_target(comparability_tables, write_comparability_tables(comparability, comparability_spans(analytics_daily),
-                                                              db_path = "db/health.db")),
+                                                              db_path = build_db_path)),
   # Data checks against your own history (R/data_flags.R): a measured value
   # far from the days around it is flagged, never dropped. The reviewed
-  # flags are an optional file, read on every run.
+  # flags are an optional file, reread when it changes (reviewed_flags_stamp).
   tar_target(
     data_check_scores,
     score_data_checks(analytics_daily,
@@ -631,11 +666,10 @@ list(
     data_flags,
     write_data_flags(
       detect_data_flags(settings = data_check_settings(app_config),
-                        reviewed = read_reviewed_flags("config/data_flags_reviewed.csv"),
+                        reviewed = reviewed_flags,
                         scored = data_check_scores),
       scored = data_check_scores,
-      db_path = "db/health.db"),
-    cue = tar_cue(mode = "always")
+      db_path = build_db_path)
   ),
 
   # ── Marts ────────────────────────────────────────────────────────────────────
@@ -651,7 +685,7 @@ list(
            steps_daily, distance_daily, azm_daily, calories_daily, readiness_daily,
            sleep_score_daily, stress_score_daily, fitbit_weight, garmin_api_daily,
            strava_raw, macrofactor_raw, macrofactor_food_log, macrofactor_workout_sets)
-      run_data_checks(db_path = "db/health.db")
+      run_data_checks(db_path = build_db_path)
     }
   ),
   # Steps from the wrist device, Fitbit and Garmin eras (not MacroFactor's).
@@ -664,7 +698,7 @@ list(
     device_steps,
     {
       list(data_checks, steps_daily, garmin_api_daily)
-      run_sql(sql_device_steps, read_back = "device_steps", db_path = "db/health.db")
+      run_sql(sql_device_steps, read_back = "device_steps", db_path = build_db_path)
     }
   ),
   tar_target(sql_vitals_daily, "sql/marts/vitals_daily.sql", format = "file"),
@@ -673,7 +707,7 @@ list(
     {
       list(data_checks, rhr_daily, hrv_daily, rr_daily, spo2_daily, temperature_daily, fitbit_sleep_daily,
            garmin_api_daily)
-      run_sql(sql_vitals_daily, read_back = "vitals_daily", db_path = "db/health.db")
+      run_sql(sql_vitals_daily, read_back = "vitals_daily", db_path = build_db_path)
     }
   ),
 
@@ -690,27 +724,7 @@ list(
   tar_target(strava_laps, strava_raw$laps),
   tar_target(strava_segment_efforts, strava_raw$segment_efforts),
   tar_target(strava_segments, strava_raw$segments),
-  tar_target(strava_best_efforts, strava_raw$best_efforts),
-
-  # ── Join ─────────────────────────────────────────────────────────────────────
-  # Placeholder: extend as new daily-grain sources are added
-  tar_target(
-    daily,
-    macrofactor_daily %>%
-      full_join(azm_daily, by = "date") %>%
-      full_join(steps_daily, by = "date") %>%
-      full_join(distance_daily, by = "date") %>%
-      full_join(calories_daily, by = "date") %>%
-      full_join(hrv_daily, by = "date") %>%
-      full_join(rr_daily, by = "date") %>%
-      full_join(spo2_daily, by = "date") %>%
-      full_join(temperature_daily, by = "date") %>%
-      full_join(readiness_daily, by = "date") %>%
-      full_join(sleep_score_daily, by = "date") %>%
-      full_join(stress_score_daily, by = "date") %>%
-      full_join(rhr_daily, by = "date") %>%
-      full_join(garmin_api_daily, by = "date")
-  )
+  tar_target(strava_best_efforts, strava_raw$best_efforts)
 
 )
 
