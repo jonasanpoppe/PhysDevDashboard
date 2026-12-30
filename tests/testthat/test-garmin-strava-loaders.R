@@ -6,22 +6,23 @@ source(testthat::test_path("..", "..", "R", "run_sql.R"))
 sql_path <- function(name) testthat::test_path("..", "..", "sql", "staging", paste0(name, ".sql"))
 write_json_to <- function(x, ...) jsonlite::write_json(x, file.path(...), auto_unbox = TRUE, null = "null", digits = NA)
 
-test_that("Garmin: overlapping fetches give the first non-missing value per field", {
+test_that("Garmin: overlapping fetches keep the latest non-missing value per field", {
   dir <- withr::local_tempdir()
   write_json_to(list(
-    list(date = "2030-01-01", rhr = 50, steps = NULL, im_moderate = 10, im_vigorous = 5),
+    list(date = "2030-01-01", rhr = 50, steps = 6000, im_moderate = 10, im_vigorous = 5),
     list(date = "2030-01-02", rhr = 51, steps = 8000, hrv_status = "BALANCED")
   ), dir, "2030-01-01_2030-01-31_garmin_api.json")
-  # A later fetch: fills the missing steps, doesn't overwrite rhr, adds a field
-  # the SQL doesn't know (left out)
+  # A later fetch (later end date, even with an earlier start date): updates
+  # partial steps and rhr, keeps older non-NULL intensity minutes where NULL,
+  # and ignores a field the SQL doesn't know
   write_json_to(list(
-    list(date = "2030-01-01", rhr = 99, steps = 9000, new_field = 1)
-  ), dir, "2030-01-01_2030-02-28_garmin_api.json")
+    list(date = "2030-01-01", rhr = 52, steps = 9000, im_moderate = NULL, new_field = 1)
+  ), dir, "2029-12-15_2030-02-28_garmin_api.json")
 
   out <- run_sql(sql_path("garmin_api_daily"), list(garmin_dir = dir), "garmin_api_daily",
                  db_path = file.path(dir, "t.duckdb"))
   expect_equal(out$date, as.Date(c("2030-01-01", "2030-01-02")))
-  expect_equal(out$ga_rhr, c(50, 51))
+  expect_equal(out$ga_rhr, c(52, 51))
   expect_equal(out$ga_steps, c(9000, 8000))
   expect_equal(out$ga_im_total, c(20, NA))          # vigorous minutes count double
   expect_equal(out$ga_hrv_status, c(NA, "BALANCED"))

@@ -575,7 +575,8 @@ list(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
-           strength_forecast, riding_tables, home_week_table, data_flags, lift_ratios, freshness_table_db)
+           strength_forecast, strength_odds, riding_tables, home_week_table, data_flags, lift_ratios,
+           freshness_table_db)
       assert_views("db/health.db")
     },
     cue = tar_cue(mode = "always")
