@@ -149,15 +149,16 @@ test_that("fingerprint_duckdb follows the content, a leftover WAL included, and 
 })
 
 # view_checks and publish_db as _targets.R defines them, in a small project of
-# their own. Every target they name is a stub; two of them write a table and
+# their own. Every target they name is a stub; three of them write a table and
 # return TRUE whatever they wrote, as most writers do. targets then sees no
 # change in their value, which once left the published database a day behind.
 test_that("every build that changes the staging file is checked and published; a no-op build publishes nothing", {
   targets <- pipeline_targets()
   real <- targets[c("view_checks", "publish_db")]
   stubs <- setdiff(intersect(unlist(lapply(real, \(e) all.vars(e[[3]]))), names(targets)), names(real))
-  expect_true(all(c("home_week_table", "quest_tables") %in% stubs))
-  stubs <- setdiff(stubs, c("home_week_table", "quest_tables"))
+  writers <- c("home_week_table", "quest_tables", "analytics_tables")
+  expect_true(all(writers %in% stubs))
+  stubs <- setdiff(stubs, writers)
 
   dir <- withr::local_tempdir()
   root <- normalizePath(testthat::test_path("..", ".."))
@@ -177,16 +178,19 @@ test_that("every build that changes the staging file is checked and published; a
     "list(",
     '  tar_target(week_day, readLines("week_day.txt"), cue = tar_cue(mode = "always")),',
     '  tar_target(board_day, readLines("board_day.txt"), cue = tar_cue(mode = "always")),',
+    '  tar_target(analytics_day, readLines("analytics_day.txt"), cue = tar_cue(mode = "always")),',
     '  tar_target(home_week_table, write_day("home_week", week_day)),',
     '  tar_target(quest_tables, write_day("quest_board", board_day)),',
+    '  tar_target(analytics_tables, write_day("analytics_daily", analytics_day)),',
     sprintf("  tar_target(%s, TRUE),", stubs),
     paste0(vapply(real, \(e) paste(deparse(e), collapse = "\n"), character(1)), c(",", "")),
     ")"
   ), file.path(dir, "_targets.R"))
 
-  build <- function(week, board = week) {
+  build <- function(week, board = week, analytics = "2030-01-01") {
     writeLines(week, file.path(dir, "week_day.txt"))
     writeLines(board, file.path(dir, "board_day.txt"))
+    writeLines(analytics, file.path(dir, "analytics_day.txt"))
     withr::with_dir(dir, {
       suppressMessages(targets::tar_make(reporter = "silent"))
       p <- targets::tar_progress()
@@ -194,10 +198,10 @@ test_that("every build that changes the staging file is checked and published; a
     })
   }
   published <- file.path(dir, "db", "health.db")
-  published_day <- function() {
+  published_day <- function(table = "home_week") {
     con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), published, read_only = TRUE)
     on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
-    format(DBI::dbReadTable(con, "home_week")$as_of)
+    format(DBI::dbReadTable(con, table)$as_of)
   }
   state <- function() list(file.mtime(published), unname(tools::md5sum(published)))
 
@@ -224,6 +228,10 @@ test_that("every build that changes the staging file is checked and published; a
   # Agreeing again: published
   build("2030-01-03")
   expect_equal(published_day(), "2030-01-03")
+
+  # A table no check reads: what the checks return stays the same too
+  build("2030-01-03", analytics = "2030-01-02")
+  expect_equal(published_day("analytics_daily"), "2030-01-02")
 })
 
 test_that("optional_file_hash returns NA when absent and changes on edit", {
