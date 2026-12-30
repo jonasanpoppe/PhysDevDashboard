@@ -190,7 +190,8 @@ R/plot_<view>.R       the chart as a plain function, testable without Shiny
 - A page's module starts when the page is first opened (Home at once), and
   reads its marts once per session. After a rebuild with a session open, a
   page opened for the first time shows the new build while those opened
-  before keep the old one; a reload brings all pages to the same build.
+  before keep the old one (Track record also reads the measured values again
+  when you pick another series); a reload brings all pages to the same build.
   `query()` answers from a per-process cache keyed by the database file's
   modification time, so a new session doesn't reopen the database ~55
   times, and a rebuild empties it. Figures are cached app-wide with
