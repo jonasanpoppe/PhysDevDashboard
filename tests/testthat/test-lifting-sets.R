@@ -1,5 +1,6 @@
 source(testthat::test_path("..", "..", "R", "run_sql.R"))
 source(testthat::test_path("..", "..", "R", "e1rm.R"))
+source(testthat::test_path("..", "..", "R", "bodyweight.R"))
 source(testthat::test_path("..", "..", "R", "load_macrofactor_workouts.R"))
 source(testthat::test_path("..", "..", "R", "lifting_sets.R"))
 

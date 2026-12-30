@@ -114,7 +114,7 @@ private/           private specs and plans (gitignored)
 
 ## The pipeline
 
-`_targets.R` has six kinds of target, in this order:
+`_targets.R` has seven kinds of target, in this order:
 
 1. **File targets** (`format = "file"`): the landing files and folders. A
    changed file makes its downstream targets rerun; folders that receive new
@@ -138,8 +138,11 @@ private/           private specs and plans (gitignored)
    its first day with steps).
 5. **Analysis**: climb matching, effort metrics, the fitness and strength
    models, the Quest Board, relics, roadmap and scenarios.
-6. **The consistency check** (`view_checks`, last): numbers that two tabs
-   show must agree (`R/consistency.R`); the build stops when they don't.
+6. **The consistency check** (`view_checks`, on every build, after every
+   target that writes the database): numbers that two tabs show must agree
+   (`R/consistency.R`); the build stops when they don't.
+7. **Publishing** (`publish_db`, last): the checked database replaces
+   `db/health.db` when its content changed (see "The database").
 
 Loading is plain SQL run by DuckDB (`sql/staging`, `sql/marts`); `targets`
 keeps the analysis. `R/run_sql.R` runs one file; `{{name}}` placeholders take
@@ -164,7 +167,10 @@ downloaded on first use into `~/.duckdb` (once per machine, once per CI run).
   WAL, and publishes onto `db/health.db` via an atomic rename (`publish_db`
   in `_targets.R`, `publish_duckdb()` in `R/run_sql.R`). A running app never
   sees a half-rebuilt database or hits cross-process write locks; a failed
-  build leaves `db/health.db` untouched. `just build-clean` rebuilds the
+  build leaves `db/health.db` untouched. `view_checks` runs on every build
+  and returns the staging file's md5 (`fingerprint_duckdb()`): when it
+  changed, `publish_db` runs; when it didn't, `db/health.db` keeps its
+  modification time, and the app its cache. `just build-clean` rebuilds the
   staging file from scratch to drop any removed tables while `db/health.db`
   stays live.
 

@@ -162,7 +162,7 @@ Set up once:
   Garmin's first day with a count, the switch day included).
 - **Landing:** `data/landing/garmin/<from>_<to>_garmin_api.json`, one record
   per calendar date; overlapping ranges are merged in staging (per field,
-  the first non-missing value in file name order).
+  the latest fetch's non-missing value).
 - **Dates:** Garmin's `calendarDate`. Garmin assigns a night to the date you
   wake up, which matches the convention. Sleep start and end are stored as
   UTC and local.

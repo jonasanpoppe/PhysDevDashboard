@@ -6,7 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -20,17 +20,31 @@ class TestDateRangeAndOverlap(unittest.TestCase):
             start, end = fga.resolve_date_range(today=date(2030, 4, 15), output_dir=Path(d))
             self.assertEqual((start, end), (date(2030, 3, 16), date(2030, 4, 14)))
 
-    def test_weekly_fetch_overlaps_7_days_and_bridges_missed_weeks(self):
+    def test_weekly_fetch_overlaps_21_days_and_bridges_missed_weeks(self):
         with tempfile.TemporaryDirectory() as d:
             p = Path(d)
             (p / "2030-03-01_2030-04-07_garmin_api.json").write_text("[]")
-            # Normal 7-day cadence: starts 6 days before prior end (7-day overlap)
+            # Normal 7-day cadence: starts 20 days before prior end (21-day overlap)
             start, end = fga.resolve_date_range(today=date(2030, 4, 15), output_dir=p)
-            self.assertEqual((start, end), (date(2030, 4, 1), date(2030, 4, 14)))
+            self.assertEqual((start, end), (date(2030, 3, 18), date(2030, 4, 14)))
 
-            # Missed 3 weeks: automatically bridges the whole gap + 7-day overlap
+            # Missed 3 weeks: automatically bridges the whole gap + 21-day overlap
             start, end = fga.resolve_date_range(today=date(2030, 4, 29), output_dir=p)
-            self.assertEqual((start, end), (date(2030, 4, 1), date(2030, 4, 28)))
+            self.assertEqual((start, end), (date(2030, 3, 18), date(2030, 4, 28)))
+
+    def test_weekly_runs_fetch_each_day_four_times(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / "2030-01-01_2030-01-31_garmin_api.json").write_text("[]")
+            fetches = []
+            for week in range(1, 7):
+                start, end = fga.resolve_date_range(
+                    today=date(2030, 2, 1) + timedelta(weeks=week), output_dir=p)
+                (p / f"{start}_{end}_garmin_api.json").write_text("[]")
+                fetches.append((start, end))
+            for i in range(7):  # every day of the first new week
+                day = date(2030, 2, 1) + timedelta(days=i)
+                self.assertEqual(sum(s <= day <= e for s, e in fetches), 4, day)
 
     def test_auto_gap_is_capped_at_max_auto_days(self):
         with tempfile.TemporaryDirectory() as d:

@@ -110,7 +110,7 @@ doctor:
     done
     exit $fail
 
-# Fetch new data: Strava (incremental), Garmin (since last fetch with 7d
+# Fetch new data: Strava (incremental), Garmin (since last fetch with 21d
 # overlap), the weather along new rides (after Strava: it reads the streams),
 # and new MacroFactor exports from Google Drive
 fetch: fetch-strava fetch-garmin fetch-weather fetch-macrofactor
@@ -152,7 +152,7 @@ garmin-monitoring-hr *args:
     uv run python/extract_garmin_monitoring_hr.py {{args}}
 
 # Rebuild the database from data/landing/ (builds into db/health.db.staging,
-# validates, then swaps onto db/health.db atomically)
+# validates, then swaps onto db/health.db atomically if anything changed)
 build:
     Rscript -e 'targets::tar_make()'
 

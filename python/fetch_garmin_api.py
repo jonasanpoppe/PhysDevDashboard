@@ -7,7 +7,7 @@ Tokens are cached in ~/.garminconnect/garmin_tokens.json after the first login
 (credentials from GARMIN_EMAIL / GARMIN_PASSWORD, or prompted; MFA is prompted).
 
 Usage:
-  uv run python/fetch_garmin_api.py                          # since last fetch (with 7d overlap)
+  uv run python/fetch_garmin_api.py                          # since last fetch (with 21d overlap)
   uv run python/fetch_garmin_api.py --days 30                # explicit rolling window
   uv run python/fetch_garmin_api.py --start 2024-07-20       # from date to yesterday
   uv run python/fetch_garmin_api.py --start 2024-07-20 --end 2025-08-21  # specific range
@@ -30,7 +30,9 @@ TOKEN_DIR = Path.home() / ".garminconnect"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "landing" / "garmin"
 LOCK_FILE = OUTPUT_DIR / ".fetch.lock"
 RETRY_WAITS = (60, 180, 600)  # seconds to back off after a rate-limit error
-DEFAULT_OVERLAP_DAYS = 7      # re-fetch recent days so late watch syncs update
+# Re-fetch recent days: on a weekly run each day is fetched about four times, so
+# a late watch sync or a field whose call failed is still filled in
+DEFAULT_OVERLAP_DAYS = 21
 DEFAULT_INITIAL_DAYS = 30     # window when no prior fetch exists
 MAX_AUTO_DAYS = 90            # cap automatic gap-bridging; use --start for older backfills
 END_DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})_garmin_api\.json$")
@@ -314,7 +316,7 @@ def has_any_data(record: dict) -> bool:
 def main():
     parser = argparse.ArgumentParser(description="Fetch Garmin RHR, HRV & intensity minutes")
     parser.add_argument("--start", type=str, default=None,
-                        help="Start date (YYYY-MM-DD). Default: 7-day overlap before the last fetch.")
+                        help="Start date (YYYY-MM-DD). Default: 21-day overlap with the last fetch.")
     parser.add_argument("--end", type=str, default=None,
                         help="End date (YYYY-MM-DD). Default: yesterday.")
     parser.add_argument("--days", type=int, default=None,

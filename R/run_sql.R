@@ -55,9 +55,10 @@ run_data_checks <- function(dir = "sql/checks", db_path = "db/health.db") {
 }
 
 # Atomic DuckDB publishing: the pipeline writes every table into a staging file
-# (db/health.db.staging), runs view_checks against it, and publishes onto
-# db/health.db via a same-directory atomic rename so a running Shiny app never
-# hits cross-process write locks or reads a half-rebuilt database.
+# (db/health.db.staging), runs view_checks against it, and, when its content
+# changed, publishes onto db/health.db via a same-directory atomic rename so a
+# running Shiny app never hits cross-process write locks or reads a
+# half-rebuilt database.
 
 # Prepare the staging database before targets executes:
 # - Clean build (no targets metadata yet): drop any leftover staging file so
@@ -83,15 +84,31 @@ prepare_build_db <- function(build_path, publish_path, store = "_targets") {
   invisible(build_path)
 }
 
+# Write everything into the database file itself: no sidecar .wal is needed
+checkpoint_duckdb <- function(path) {
+  con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), path)
+  on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
+  DBI::dbExecute(con, "CHECKPOINT")
+  invisible(path)
+}
+
+# The md5 of a database file, after a checkpoint (a change still in the WAL
+# counts). view_checks returns it: most writers return TRUE whatever they
+# wrote, so targets can't tell from them that the database changed. A table
+# rewritten with the same rows may change it too: published once more, never
+# once too few.
+fingerprint_duckdb <- function(path) {
+  # Connecting would create an empty database
+  if (!file.exists(path)) stop("fingerprint_duckdb: missing database at ", path, call. = FALSE)
+  checkpoint_duckdb(path)
+  unname(tools::md5sum(path))
+}
+
 # Checkpoint the staging database so no sidecar .wal is needed, copy to a
 # sibling temporary file on the same filesystem, and atomically rename onto `to`.
 publish_duckdb <- function(from, to) {
   if (!file.exists(from)) stop("publish_duckdb: missing staging database at ", from, call. = FALSE)
-  con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), from)
-  tryCatch(
-    DBI::dbExecute(con, "CHECKPOINT"),
-    finally = DBI::dbDisconnect(con, shutdown = TRUE)
-  )
+  checkpoint_duckdb(from)
   if (identical(normalizePath(from, mustWork = FALSE),
                 normalizePath(to, mustWork = FALSE))) {
     return(invisible(to))

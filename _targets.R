@@ -9,8 +9,9 @@ tar_option_set(
   packages = c("readr", "readxl", "jsonlite", "duckdb", "dplyr", "tidyr", "purrr", "janitor", "stringr")
 )
 
-# Single writer into a staging file; publish_db checkpoints and atomically
-# renames onto db/health.db after view_checks passes (R/run_sql.R).
+# Single writer into a staging file; once view_checks passes, publish_db
+# atomically renames a copy onto db/health.db if the staging file changed
+# (R/run_sql.R).
 build_db_path <- Sys.getenv("PDD_BUILD_DB", "db/health.db.staging")
 publish_db_path <- Sys.getenv("PDD_PUBLISH_DB", "db/health.db")
 prepare_build_db(build_db_path, publish_db_path, store = tar_config_get("store"))
@@ -493,8 +494,8 @@ list(
              write_wrist_calibration_tables(wrist_calibration, wrist_pairs, db_path = build_db_path)),
 
   # ── Quests: the Quest Board on the Home tab (config/oath.yml, R/quests.R) ────
-  # Always rerun: the board counts days up to today (last 28 days, the
-  # year's pace), so it goes stale even when no data changes.
+  # The board counts days up to today (last 28 days, the year's pace), so it
+  # goes stale even when no data changes: it reruns on a new day (build_as_of).
   tar_target(oath_config_file, "config/oath.yml", format = "file"),
   # oath.yml with its numbers filled from goals.yml; stops on a conflict
   tar_target(oath_config, oath_from_config(yaml::read_yaml(oath_config_file), goals_config, lifts)),
@@ -577,34 +578,39 @@ list(
   ),
 
   # ── Consistency: numbers two tabs show must agree (R/consistency.R) ─────────
-  # After every table it reads is written; stops the build on a mismatch.
+  # After every target that writes the database (a new writer goes in this
+  # list, unless one listed depends on it); stops the build on a mismatch.
+  # Runs on every build and returns the staging file's fingerprint: most
+  # writers return TRUE whatever they wrote, so their values don't tell
+  # targets that a table changed.
   tar_target(
     view_checks,
     {
       list(quest_tables, scenario_tables, relic_tables, roadmap_tables, weight_tables, strength_tables,
            strength_forecast, strength_odds, riding_tables, home_week_table, data_flags, lift_ratios,
-           freshness_table_db)
+           freshness_table_db, data_checks,
+           macrofactor_food_log, macrofactor_e1rm_sessions,
+           strava_hr_zones, climb_config_tables, fitness_tables,
+           year_plan_tables, long_ride_tables, decoupling_tables,
+           wrist_calibration_tables,
+           homogenisation_tables, analytics_tables, comparability_tables)
       assert_views(build_db_path)
-    }
+      fingerprint_duckdb(build_db_path)
+    },
+    cue = tar_cue(mode = "always")
   ),
 
   # ── Publish: atomic swap onto db/health.db ──────────────────────────────────
-  # Runs only after view_checks and every DB-writing target succeed, so a live
-  # Shiny app never reads a half-rebuilt database or hits write locks. Tracked
-  # as format = "file" so same-day no-op builds don't touch db/health.db's
-  # mtime (keeping the app's query cache warm), while deleting db/health.db
-  # still republishes it automatically.
+  # Runs only after view_checks, and so every DB-writing target, succeeds: a
+  # live Shiny app never reads a half-rebuilt database or hits write locks.
+  # Runs when view_checks' fingerprint changed, so every changed table is
+  # published and a no-op build doesn't touch db/health.db's mtime (keeping
+  # the app's query cache warm). Tracked as format = "file", so deleting
+  # db/health.db still republishes it automatically.
   tar_target(
     publish_db,
     {
-      list(
-        view_checks, data_checks,
-        macrofactor_food_log, macrofactor_e1rm_sessions,
-        strava_hr_zones, climb_config_tables, fitness_tables,
-        year_plan_tables, long_ride_tables, decoupling_tables,
-        wrist_calibration_tables,
-        homogenisation_tables, analytics_tables, comparability_tables
-      )
+      view_checks
       publish_duckdb(build_db_path, publish_db_path)
     },
     format = "file"
@@ -648,7 +654,7 @@ list(
                                                               db_path = build_db_path)),
   # Data checks against your own history (R/data_flags.R): a measured value
   # far from the days around it is flagged, never dropped. The reviewed
-  # flags are an optional file, read on every run.
+  # flags are an optional file, reread when it changes (reviewed_flags_stamp).
   tar_target(
     data_check_scores,
     score_data_checks(analytics_daily,
