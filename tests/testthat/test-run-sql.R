@@ -128,3 +128,14 @@ test_that("_targets.R writes only to build_db_path and publishes after every DB 
   missing <- setdiff(writers, seen)
   expect_identical(missing, character())
 })
+
+test_that("optional_file_hash returns NA when absent and changes on edit", {
+  source(testthat::test_path("..", "..", "R", "common.R"), local = TRUE)
+  p <- file.path(withr::local_tempdir(), "opt.csv")
+  expect_true(is.na(optional_file_hash(p)))
+  writeLines("a", p)
+  h1 <- optional_file_hash(p)
+  expect_true(nzchar(h1) && !is.na(h1))
+  writeLines("b", p)
+  expect_false(identical(h1, optional_file_hash(p)))
+})

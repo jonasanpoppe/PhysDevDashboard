@@ -6,6 +6,13 @@
 # build frozen on one day (the demo database, built by demo/build_demo.R)
 pdd_as_of <- function() as.Date(Sys.getenv("PDD_AS_OF", as.character(Sys.Date())))
 
+# Content hash of an optional file (or NA when absent), so _targets.R can
+# track optional personal files without forcing downstream targets to run on
+# every build.
+optional_file_hash <- function(path) {
+  if (file.exists(path)) unname(tools::md5sum(path)) else NA_character_
+}
+
 # Numbers with a thousands separator: 2,000 and 82.4
 fmt_num <- function(x, digits = 0) {
   formatC(round(x, digits), format = "f", digits = digits, big.mark = ",")
