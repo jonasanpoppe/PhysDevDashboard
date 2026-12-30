@@ -7,7 +7,7 @@ Tokens are cached in ~/.garminconnect/garmin_tokens.json after the first login
 (credentials from GARMIN_EMAIL / GARMIN_PASSWORD, or prompted; MFA is prompted).
 
 Usage:
-  uv run python/fetch_garmin_api.py                          # since last fetch (with 21d overlap)
+  uv run python/fetch_garmin_api.py                          # since last fetch (with 21d overlap, at most 90 days)
   uv run python/fetch_garmin_api.py --days 30                # explicit rolling window
   uv run python/fetch_garmin_api.py --start 2024-07-20       # from date to yesterday
   uv run python/fetch_garmin_api.py --start 2024-07-20 --end 2025-08-21  # specific range
@@ -71,7 +71,13 @@ def resolve_date_range(
     initial_days: int = DEFAULT_INITIAL_DAYS,
     max_auto_days: int = MAX_AUTO_DAYS,
 ) -> tuple[date, date]:
-    """Compute inclusive (start_date, end_date), bridging any gap since the last fetch."""
+    """Compute inclusive (start_date, end_date).
+
+    Without start or days: from overlap_days before the last fetch's end, at
+    most max_auto_days in all. Days between the last fetch and the range that
+    the cap leaves out are printed with the command that fetches them: the next
+    run starts from this one's end and doesn't return to them.
+    """
     today = today or date.today()
     end_date = date.fromisoformat(end) if end else today - timedelta(days=1)
     if start is not None:
@@ -85,12 +91,17 @@ def resolve_date_range(
         if last_end is None:
             start_date = end_date - timedelta(days=initial_days - 1)
         else:
-            # Re-fetch overlap_days of the prior range and bridge any missed weeks
+            # Re-fetch overlap_days of the prior range and bridge missed weeks, up to the cap
             anchor = min(last_end, end_date)
             start_date = anchor - timedelta(days=overlap_days - 1)
             earliest = end_date - timedelta(days=max_auto_days - 1)
             if start_date < earliest:
                 start_date = earliest
+            gap_start, gap_end = last_end + timedelta(days=1), start_date - timedelta(days=1)
+            if gap_start <= gap_end:
+                print(f"⚠ Not fetched: {gap_start} → {gap_end} (an automatic fetch covers at most "
+                      f"{max_auto_days} days). To fetch them:\n"
+                      f"  uv run python/fetch_garmin_api.py --start {gap_start} --end {gap_end}")
     if start_date > end_date:
         raise ValueError(f"start date ({start_date}) is after end date ({end_date})")
     return start_date, end_date
@@ -316,7 +327,8 @@ def has_any_data(record: dict) -> bool:
 def main():
     parser = argparse.ArgumentParser(description="Fetch Garmin RHR, HRV & intensity minutes")
     parser.add_argument("--start", type=str, default=None,
-                        help="Start date (YYYY-MM-DD). Default: 21-day overlap with the last fetch.")
+                        help="Start date (YYYY-MM-DD). Default: 21-day overlap with the last fetch, "
+                             "at most 90 days in all.")
     parser.add_argument("--end", type=str, default=None,
                         help="End date (YYYY-MM-DD). Default: yesterday.")
     parser.add_argument("--days", type=int, default=None,

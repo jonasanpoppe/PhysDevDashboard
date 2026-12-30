@@ -1,6 +1,8 @@
 """Unit tests for python/fetch_garmin_api.py (synthetic data only, no network)."""
 
+import contextlib
 import fcntl
+import io
 import json
 import os
 import sys
@@ -53,6 +55,25 @@ class TestDateRangeAndOverlap(unittest.TestCase):
             start, end = fga.resolve_date_range(today=date(2030, 4, 15), output_dir=p, max_auto_days=90)
             self.assertEqual((end - start).days + 1, 90)
             self.assertEqual(end, date(2030, 4, 14))
+
+    def test_days_beyond_the_cap_are_named_with_the_command_that_fetches_them(self):
+        def printed(today, **kwargs):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                start, _ = fga.resolve_date_range(today=today, output_dir=p, **kwargs)
+            return start, out.getvalue()
+
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p / "2030-01-01_2030-01-31_garmin_api.json").write_text("[]")
+            start, out = printed(date(2030, 7, 1))
+            self.assertEqual(start, date(2030, 4, 2))
+            self.assertIn("--start 2030-02-01 --end 2030-04-01", out)
+            # One day too many, then none: the cap only shortens the overlap
+            self.assertIn("--start 2030-02-01 --end 2030-02-01", printed(date(2030, 5, 3))[1])
+            self.assertEqual(printed(date(2030, 5, 2)), (date(2030, 2, 1), ""))
+            # A normal week, and a range asked for
+            self.assertEqual(printed(date(2030, 2, 8))[1], "")
+            self.assertEqual(printed(date(2030, 7, 1), days=10)[1], "")
 
     def test_explicit_days_and_validation(self):
         with tempfile.TemporaryDirectory() as d:

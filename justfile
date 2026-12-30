@@ -111,7 +111,7 @@ doctor:
     exit $fail
 
 # Fetch new data: Strava (incremental), Garmin (since last fetch with 21d
-# overlap), the weather along new rides (after Strava: it reads the streams),
+# overlap, at most 90 days), the weather along new rides (after Strava: it reads the streams),
 # and new MacroFactor exports from Google Drive
 fetch: fetch-strava fetch-garmin fetch-weather fetch-macrofactor
 
