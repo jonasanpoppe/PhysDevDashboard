@@ -345,3 +345,31 @@ test_that("PDD_LOOK=corporate (the demo): plain words on the oath pages, neutral
     expect_no_match(as.character(output$`oath-page`$html), "oath-corporate")
   })
 })
+
+test_that("lazy module init starts hidden pages only on first visit or quest-card click", {
+  dir <- withr::local_tempdir()
+  fake <- write_fake_app_db(dir)
+  dir.create(file.path(dir, "relics"))
+  withr::local_envvar(PDD_DB = fake$db, PDD_RELIC_ART = file.path(dir, "relics"), PDD_LAZY_IN_TEST = "1")
+  app <- shiny::shinyAppDir(testthat::test_path("..", "..", "app"))
+  shiny::testServer(app, {
+    # Home starts immediately; hidden pages are not initialized yet
+    expect_match(as.character(output$`oath-page`$html), "The Wandering Squire")
+    expect_false(isTRUE(started[["reliquary"]]))
+    expect_false(isTRUE(started[["vitals"]]))
+    expect_false(isTRUE(started[["checks"]]))
+
+    # Navigating to Body > Vitals starts only vitals
+    session$setInputs(main = "body", body_page = "vitals")
+    expect_true(isTRUE(started[["vitals"]]))
+    expect_false(isTRUE(started[["weight"]]))
+    expect_false(isTRUE(started[["checks"]]))
+    session$setInputs(`vitals-metrics` = "rhr", `vitals-points` = TRUE, `vitals-range` = "all")
+    expect_gt(nchar(output$`vitals-plot`$src), 1000)
+
+    # Clicking a quest card starts its target page before switching
+    session$setInputs(`oath-goto` = list(tab = "reliquary", inputs = list()))
+    expect_true(isTRUE(started[["reliquary"]]))
+    expect_match(as.character(output$`reliquary-page`$html), "the Chalice")
+  })
+})
