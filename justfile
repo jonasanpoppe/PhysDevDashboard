@@ -110,9 +110,9 @@ doctor:
     done
     exit $fail
 
-# Fetch new data: Strava (incremental), Garmin (last 30 days), and the
-# weather along new rides (after Strava: it reads the streams), and new
-# MacroFactor exports from Google Drive
+# Fetch new data: Strava (incremental), Garmin (since last fetch with 7d
+# overlap), the weather along new rides (after Strava: it reads the streams),
+# and new MacroFactor exports from Google Drive
 fetch: fetch-strava fetch-garmin fetch-weather fetch-macrofactor
 
 fetch-strava:
@@ -259,9 +259,14 @@ goal-set path value reason:
 goal-accept reason:
     uv run python/goals_update.py accept --reason "{{ reason }}"
 
-# Run the R tests
+# Run the Python fetcher tests
+test-python:
+    uv run python -m unittest discover -s tests/python -v
+
+# Run the R and Python tests
 test:
     Rscript -e 'testthat::test_dir("tests/testthat", stop_on_failure = TRUE)'
+    just test-python
 
 # Turn on the pre-push leak guard (tools/hooks), once per clone
 hooks:

@@ -7,14 +7,18 @@ Tokens are cached in ~/.garminconnect/garmin_tokens.json after the first login
 (credentials from GARMIN_EMAIL / GARMIN_PASSWORD, or prompted; MFA is prompted).
 
 Usage:
-  uv run python/fetch_garmin_api.py                          # last 30 days
+  uv run python/fetch_garmin_api.py                          # since last fetch (with 7d overlap)
+  uv run python/fetch_garmin_api.py --days 30                # explicit rolling window
   uv run python/fetch_garmin_api.py --start 2024-07-20       # from date to yesterday
   uv run python/fetch_garmin_api.py --start 2024-07-20 --end 2025-08-21  # specific range
 """
 
 import argparse
+import fcntl
 import json
 import os
+import re
+import sys
 import time
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -24,7 +28,70 @@ from garminconnect import Garmin, GarminConnectTooManyRequestsError
 
 TOKEN_DIR = Path.home() / ".garminconnect"
 OUTPUT_DIR = Path(__file__).resolve().parent.parent / "data" / "landing" / "garmin"
+LOCK_FILE = OUTPUT_DIR / ".fetch.lock"
 RETRY_WAITS = (60, 180, 600)  # seconds to back off after a rate-limit error
+DEFAULT_OVERLAP_DAYS = 7      # re-fetch recent days so late watch syncs update
+DEFAULT_INITIAL_DAYS = 30     # window when no prior fetch exists
+MAX_AUTO_DAYS = 90            # cap automatic gap-bridging; use --start for older backfills
+END_DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})_garmin_api\.json$")
+
+
+def write_json(path: Path, data) -> None:
+    """Write atomically: a crash leaves either the old file or the new one."""
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2))
+    os.replace(tmp, path)
+
+
+def latest_fetched_date(output_dir: Path) -> date | None:
+    """Newest end date across existing *_garmin_api.json files, or None."""
+    if not output_dir.exists():
+        return None
+    dates = []
+    for p in output_dir.glob("*_garmin_api.json"):
+        m = END_DATE_RE.search(p.name)
+        if m:
+            try:
+                dates.append(date.fromisoformat(m.group(1)))
+            except ValueError:
+                continue
+    return max(dates) if dates else None
+
+
+def resolve_date_range(
+    *,
+    start: str | None = None,
+    end: str | None = None,
+    days: int | None = None,
+    today: date | None = None,
+    output_dir: Path = OUTPUT_DIR,
+    overlap_days: int = DEFAULT_OVERLAP_DAYS,
+    initial_days: int = DEFAULT_INITIAL_DAYS,
+    max_auto_days: int = MAX_AUTO_DAYS,
+) -> tuple[date, date]:
+    """Compute inclusive (start_date, end_date), bridging any gap since the last fetch."""
+    today = today or date.today()
+    end_date = date.fromisoformat(end) if end else today - timedelta(days=1)
+    if start is not None:
+        start_date = date.fromisoformat(start)
+    elif days is not None:
+        if days < 1:
+            raise ValueError("--days must be at least 1")
+        start_date = end_date - timedelta(days=days - 1)
+    else:
+        last_end = latest_fetched_date(output_dir)
+        if last_end is None:
+            start_date = end_date - timedelta(days=initial_days - 1)
+        else:
+            # Re-fetch overlap_days of the prior range and bridge any missed weeks
+            anchor = min(last_end, end_date)
+            start_date = anchor - timedelta(days=overlap_days - 1)
+            earliest = end_date - timedelta(days=max_auto_days - 1)
+            if start_date < earliest:
+                start_date = earliest
+    if start_date > end_date:
+        raise ValueError(f"start date ({start_date}) is after end date ({end_date})")
+    return start_date, end_date
 
 
 def call(fn, *args):
@@ -56,24 +123,43 @@ def lock_token_dir() -> None:
             f.chmod(0o600)
 
 
-def authenticate() -> Garmin:
+def authenticate(non_interactive: bool = False) -> Garmin:
     """Authenticate with Garmin Connect, reusing saved tokens when possible."""
     lock_token_dir()
     tokenstore = str(TOKEN_DIR)
     try:
         garmin = Garmin()
         garmin.login(tokenstore)
+        lock_token_dir()
         print("✓ Authenticated with saved tokens")
         return garmin
     except Exception as e:
         print(f"No usable saved session ({e}) — logging in with credentials.")
 
-    email = os.getenv("GARMIN_EMAIL") or input("Garmin email: ")
-    password = os.getenv("GARMIN_PASSWORD") or getpass("Garmin password: ")
+    interactive = (not non_interactive) and sys.stdin.isatty()
+    email = os.getenv("GARMIN_EMAIL")
+    password = os.getenv("GARMIN_PASSWORD")
+    if not interactive:
+        if not email or not password:
+            sys.exit(
+                "Garmin saved tokens expired and no interactive terminal is available; "
+                "run `just fetch-garmin` in a terminal to sign in."
+            )
+        def _fail_mfa():
+            sys.exit(
+                "Garmin login requires MFA in non-interactive mode; "
+                "run `just fetch-garmin` in a terminal to refresh tokens."
+            )
+        prompt_mfa = _fail_mfa
+    else:
+        email = email or input("Garmin email: ")
+        password = password or getpass("Garmin password: ")
+        prompt_mfa = lambda: input("Garmin MFA code: ")
+
     garmin = Garmin(
         email=email,
         password=password,
-        prompt_mfa=lambda: input("Garmin MFA code: "),
+        prompt_mfa=prompt_mfa,
     )
     garmin.login()
 
@@ -228,39 +314,55 @@ def has_any_data(record: dict) -> bool:
 def main():
     parser = argparse.ArgumentParser(description="Fetch Garmin RHR, HRV & intensity minutes")
     parser.add_argument("--start", type=str, default=None,
-                        help="Start date (YYYY-MM-DD). Default: 30 days ago.")
+                        help="Start date (YYYY-MM-DD). Default: 7-day overlap before the last fetch.")
     parser.add_argument("--end", type=str, default=None,
                         help="End date (YYYY-MM-DD). Default: yesterday.")
+    parser.add_argument("--days", type=int, default=None,
+                        help="Number of days ending on --end (overrides automatic overlap).")
     parser.add_argument("--pause", type=float, default=1.0,
                         help="Seconds to wait between days. Default: 1.")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="Never prompt for credentials or MFA (for scheduled runs).")
     args = parser.parse_args()
 
-    end_date = datetime.strptime(args.end, "%Y-%m-%d").date() if args.end else date.today() - timedelta(days=1)
-    start_date = datetime.strptime(args.start, "%Y-%m-%d").date() if args.start else end_date - timedelta(days=29)
+    try:
+        start_date, end_date = resolve_date_range(
+            start=args.start, end=args.end, days=args.days, output_dir=OUTPUT_DIR
+        )
+    except ValueError as e:
+        sys.exit(f"Invalid date range: {e}")
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    garmin = authenticate()
+    with open(LOCK_FILE, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("Another Garmin fetch is already running.")
+        # Clean up leftovers from any prior crashed write
+        for stale in OUTPUT_DIR.glob("*.json.tmp"):
+            stale.unlink()
 
-    total_days = (end_date - start_date).days + 1
-    print(f"Fetching {total_days} days: {start_date} → {end_date}")
+        garmin = authenticate(non_interactive=args.non_interactive)
 
-    records = []
-    for i in range(total_days):
-        d = start_date + timedelta(days=i)
-        print(f"  [{i+1}/{total_days}] {d}", end=" … ")
-        record = fetch_day(garmin, d)
-        records.append(record)
-        has_data = has_any_data(record)
-        print("✓" if has_data else "—", flush=True)
-        time.sleep(args.pause)
+        total_days = (end_date - start_date).days + 1
+        print(f"Fetching {total_days} days: {start_date} → {end_date}")
 
-    # Write single JSON file with all records
-    out_file = OUTPUT_DIR / f"{start_date}_{end_date}_garmin_api.json"
-    with open(out_file, "w") as f:
-        json.dump(records, f, indent=2)
+        records = []
+        for i in range(total_days):
+            d = start_date + timedelta(days=i)
+            print(f"  [{i+1}/{total_days}] {d}", end=" … ")
+            record = fetch_day(garmin, d)
+            records.append(record)
+            has_data = has_any_data(record)
+            print("✓" if has_data else "—", flush=True)
+            time.sleep(args.pause)
 
-    filled = sum(1 for r in records if has_any_data(r))
-    print(f"\n✓ Wrote {len(records)} records ({filled} with data) → {out_file}")
+        # Write atomically so a crash never leaves a truncated JSON in landing/
+        out_file = OUTPUT_DIR / f"{start_date}_{end_date}_garmin_api.json"
+        write_json(out_file, records)
+
+        filled = sum(1 for r in records if has_any_data(r))
+        print(f"\n✓ Wrote {len(records)} records ({filled} with data) → {out_file}")
 
 
 if __name__ == "__main__":
