@@ -57,6 +57,17 @@ FROM (
 )
 WHERE n > 1 OR k IS NULL;
 
+-- Required non-null keys on multi-row tables (many rows per day are valid)
+INSERT INTO data_checks
+SELECT 'stop', 'null key', t, detail
+FROM (
+  SELECT 'macrofactor_workout_sets' t, 'missing date or exercise (' || count(*) || ' rows)' detail
+  FROM macrofactor_workout_sets WHERE date IS NULL OR exercise IS NULL HAVING count(*) > 0
+  UNION ALL
+  SELECT 'macrofactor_food_log', 'missing date or food_name (' || count(*) || ' rows)'
+  FROM macrofactor_food_log WHERE date IS NULL OR food_name IS NULL HAVING count(*) > 0
+);
+
 SELECT error('data checks failed: ' || string_agg(table_name || ': ' || detail, '; ' ORDER BY table_name, detail))
 FROM (SELECT * FROM data_checks WHERE severity = 'stop' LIMIT 10)
 HAVING count(*) > 0;
@@ -98,7 +109,18 @@ FROM (
   UNION ALL SELECT 'macrofactor_daily', 'weight_kg',               date, weight_kg,               30,     250 FROM macrofactor_daily
   UNION ALL SELECT 'macrofactor_daily', 'trend_weight_kg',         date, trend_weight_kg,         30,     250 FROM macrofactor_daily
   UNION ALL SELECT 'fitbit_weight',     'weight_kg',               date, weight_kg,               30,     250 FROM fitbit_weight
+  UNION ALL SELECT 'fitbit_weight',     'fat_percent',             date, fat_percent,              3,      70 FROM fitbit_weight
   UNION ALL SELECT 'macrofactor_daily', 'calories_kcal',           date, calories_kcal,            0,   10000 FROM macrofactor_daily
+  UNION ALL SELECT 'macrofactor_daily', 'protein_g',               date, protein_g,                0,     500 FROM macrofactor_daily
+  UNION ALL SELECT 'macrofactor_daily', 'carbs_g',                 date, carbs_g,                  0,    1500 FROM macrofactor_daily
+  UNION ALL SELECT 'macrofactor_daily', 'fat_g',                   date, fat_g,                    0,     500 FROM macrofactor_daily
+  -- Food log and lifting sets
+  UNION ALL SELECT 'macrofactor_food_log',     'calories_kcal',    date, calories_kcal,            0,    5000 FROM macrofactor_food_log
+  UNION ALL SELECT 'macrofactor_food_log',     'protein_g',        date, protein_g,                0,     400 FROM macrofactor_food_log
+  UNION ALL SELECT 'macrofactor_workout_sets', 'load_kg',          date, load_kg,                  0,     500 FROM macrofactor_workout_sets
+  UNION ALL SELECT 'macrofactor_workout_sets', 'reps',             date, reps,                     0,     100 FROM macrofactor_workout_sets
+  UNION ALL SELECT 'macrofactor_workout_sets', 'rir',              date, rir,                      0,      10 FROM macrofactor_workout_sets
+  UNION ALL SELECT 'macrofactor_workout_sets', 'e1rm_kg',          date, e1rm_kg,                  0,     600 FROM macrofactor_workout_sets
   UNION ALL SELECT 'strava_activities', 'avg_hr',                  date, avg_hr,                  30,     230 FROM strava_activities
   UNION ALL SELECT 'strava_activities', 'max_hr',                  date, max_hr,                  30,     230 FROM strava_activities
   UNION ALL SELECT 'strava_activities', 'distance_m',              date, distance_m,               0, 1000000 FROM strava_activities

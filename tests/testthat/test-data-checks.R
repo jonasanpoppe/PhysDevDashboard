@@ -71,3 +71,23 @@ test_that("implausible values are kept, listed and raised as a warning", {
   on.exit(DBI::dbDisconnect(con, shutdown = TRUE))
   expect_equal(DBI::dbGetQuery(con, "SELECT count(*) AS n FROM fitbit_rhr_daily")$n, 2)
 })
+
+test_that("workout sets and food log: missing keys stop; implausible loads/RIR/kcal warn", {
+  db <- contract_db()
+  exec(db, "INSERT INTO macrofactor_workout_sets (date, exercise, load_kg, reps, rir, e1rm_kg)
+            VALUES ('2030-01-01', NULL, 100, 5, 2, 120)")
+  expect_error(run_data_checks(checks_dir, db_path = db), "macrofactor_workout_sets: missing date or exercise")
+
+  db <- contract_db()
+  exec(db, "INSERT INTO macrofactor_food_log (date, food_name, calories_kcal, protein_g)
+            VALUES (NULL, 'Oats', 300, 10)")
+  expect_error(run_data_checks(checks_dir, db_path = db), "macrofactor_food_log: missing date or food_name")
+
+  db <- contract_db()
+  exec(db, "INSERT INTO macrofactor_workout_sets (date, exercise, load_kg, reps, rir, e1rm_kg)
+            VALUES ('2030-01-01', 'Bench', -10, 5, 12, 120)")
+  exec(db, "INSERT INTO macrofactor_food_log (date, food_name, calories_kcal, protein_g)
+            VALUES ('2030-01-02', 'Mega Meal', 9000, 50)")
+  expect_warning(out <- run_data_checks(checks_dir, db_path = db), "3 implausible values kept")
+  expect_setequal(out$table_name, c("macrofactor_workout_sets", "macrofactor_food_log"))
+})

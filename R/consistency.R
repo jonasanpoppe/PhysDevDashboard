@@ -116,17 +116,20 @@ check_views <- function(con) {
       if (length(t)) same("km a week, even pace", "Engine tab (km a year / 52)", t / 52, "Home, this week", hw$km_pace)
     }
   }
-  # A variant ratio Scenarios borrows ("the squat curve × 0.85") is the one
-  # Strength shows as set for a variant of that lift (strength_variant_ratios)
-  if (has("quest_scenarios") && has("strength_variant_ratios")) {
-    sc <- get("SELECT id, summary FROM quest_scenarios")
+  # A variant ratio Scenarios borrows is the one Strength shows as set for that
+  # variant (strength_variant_ratios). Read structured columns (variant_lift,
+  # variant_ratio) rather than parsing summary prose so copy edits can't blind it.
+  if (has("quest_scenarios") && has("strength_variant_ratios") &&
+      all(c("variant_lift", "variant_ratio") %in% DBI::dbListFields(con, "quest_scenarios"))) {
+    sc <- get("SELECT id, variant_lift, variant_ratio FROM quest_scenarios WHERE variant_ratio IS NOT NULL")
     vr <- get("SELECT variant, lift, configured FROM strength_variant_ratios")
-    m <- regmatches(sc$summary, regexec("the (\\w+) curve × ([0-9.]+)", sc$summary))
-    for (i in which(lengths(m) == 3)) {
-      lift <- m[[i]][2]; used <- as.numeric(m[[i]][3])
-      set <- vr$configured[vr$lift == lift & !is.na(vr$configured)]
-      same(sprintf("variant ratio (%s)", sc$id[i]), "Scenarios", used, "Strength, variant ratios",
-           if (length(set) && any(abs(set - used) < 1e-9)) used else set[1])
+    for (i in seq_len(nrow(sc))) {
+      ex <- qb$exercise[qb$id == sc$id[i]]
+      set <- vr$configured[vr$lift == sc$variant_lift[i] &
+                           (!length(ex) || is.na(ex[1]) || vr$variant == ex[1]) &
+                           !is.na(vr$configured)]
+      same(sprintf("variant ratio (%s)", sc$id[i]), "Scenarios", sc$variant_ratio[i],
+           "Strength, variant ratios", if (length(set)) set[1] else NA_real_)
     }
   }
   # The odds of a strength target by its date (Milestone 1.6: Target
