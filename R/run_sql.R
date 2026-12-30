@@ -53,3 +53,60 @@ run_data_checks <- function(dir = "sql/checks", db_path = "db/health.db") {
   }
   invisible(checks)
 }
+
+# Atomic DuckDB publishing: the pipeline writes every table into a staging file
+# (db/health.db.staging), runs view_checks against it, and publishes onto
+# db/health.db via a same-directory atomic rename so a running Shiny app never
+# hits cross-process write locks or reads a half-rebuilt database.
+
+# Prepare the staging database before targets executes:
+# - Clean build (no targets metadata yet): drop any leftover staging file so
+#   removed tables never linger as orphans.
+# - Incremental build where staging was removed: seed it from the published DB
+#   so unchanged upstream tables skipped by targets remain available to SQL marts.
+prepare_build_db <- function(build_path, publish_path, store = "_targets") {
+  dir.create(dirname(build_path), recursive = TRUE, showWarnings = FALSE)
+  if (identical(normalizePath(build_path, mustWork = FALSE),
+                normalizePath(publish_path, mustWork = FALSE))) {
+    return(invisible(build_path))
+  }
+  meta <- file.path(store, "meta", "meta")
+  if (!file.exists(meta)) {
+    for (p in c(build_path, paste0(build_path, ".wal"))) {
+      if (file.exists(p)) unlink(p)
+    }
+  } else if (!file.exists(build_path) && file.exists(publish_path)) {
+    if (!file.copy(publish_path, build_path, overwrite = TRUE)) {
+      stop("prepare_build_db: failed to seed ", build_path, " from ", publish_path, call. = FALSE)
+    }
+  }
+  invisible(build_path)
+}
+
+# Checkpoint the staging database so no sidecar .wal is needed, copy to a
+# sibling temporary file on the same filesystem, and atomically rename onto `to`.
+publish_duckdb <- function(from, to) {
+  if (!file.exists(from)) stop("publish_duckdb: missing staging database at ", from, call. = FALSE)
+  con <- DBI::dbConnect(duckdb::duckdb(shared_home = FALSE), from)
+  tryCatch(
+    DBI::dbExecute(con, "CHECKPOINT"),
+    finally = DBI::dbDisconnect(con, shutdown = TRUE)
+  )
+  if (identical(normalizePath(from, mustWork = FALSE),
+                normalizePath(to, mustWork = FALSE))) {
+    return(invisible(to))
+  }
+  dir.create(dirname(to), recursive = TRUE, showWarnings = FALSE)
+  tmp <- sprintf("%s.tmp.%d", to, Sys.getpid())
+  on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  if (!file.copy(from, tmp, overwrite = TRUE)) {
+    stop("publish_duckdb: failed to copy ", from, " to ", tmp, call. = FALSE)
+  }
+  if (!file.rename(tmp, to)) {
+    stop("publish_duckdb: failed to rename ", tmp, " to ", to, call. = FALSE)
+  }
+  wal <- paste0(to, ".wal")
+  if (file.exists(wal)) unlink(wal)
+  message("✓ published ", to, " (", round(file.size(to) / 1e6, 1), " MB)")
+  invisible(to)
+}

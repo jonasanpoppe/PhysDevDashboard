@@ -159,9 +159,14 @@ downloaded on first use into `~/.duckdb` (once per machine, once per CI run).
 - DuckDB allows **one read-write process or several read-only ones**, never
   both. The pipeline is the writer; the app opens a read-only connection per
   query and closes it at once, so a running app never blocks a build.
-- Tables are written in place. A table whose loader is removed stays in the
-  file until dropped or until the file is rebuilt from scratch (planned: build
-  into a new file, then swap it in atomically).
+- The pipeline writes every table into a staging file
+  (`db/health.db.staging`), runs `view_checks` against it, checkpoints the
+  WAL, and publishes onto `db/health.db` via an atomic rename (`publish_db`
+  in `_targets.R`, `publish_duckdb()` in `R/run_sql.R`). A running app never
+  sees a half-rebuilt database or hits cross-process write locks; a failed
+  build leaves `db/health.db` untouched. `just build-clean` rebuilds the
+  staging file from scratch to drop any removed tables while `db/health.db`
+  stays live.
 
 ## The app
 

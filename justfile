@@ -151,8 +151,15 @@ fetch-macrofactor:
 garmin-monitoring-hr *args:
     uv run python/extract_garmin_monitoring_hr.py {{args}}
 
-# Rebuild the database from data/landing/ (R loaders in _targets.R for now)
+# Rebuild the database from data/landing/ (builds into db/health.db.staging,
+# validates, then swaps onto db/health.db atomically)
 build:
+    Rscript -e 'targets::tar_make()'
+
+# Clean rebuild from scratch (drops _targets and staging DB to remove any
+# orphaned tables; db/health.db stays live until publish_db succeeds)
+build-clean:
+    rm -rf _targets db/health.db.staging db/health.db.staging.wal
     Rscript -e 'targets::tar_make()'
 
 # Build db/fixture.db from a synthetic MacroFactor export (no personal data)
